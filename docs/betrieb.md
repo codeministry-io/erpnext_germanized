@@ -83,6 +83,7 @@ jobs:
       - banking
       - insights
       # - crm # optional, see docs/apps.md
+      - bankbote
       - briefbote
       - steuerbote
 ```
