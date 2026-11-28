@@ -116,6 +116,7 @@ services:
             --install-app pdf_on_submit \
             --install-app banking \
             --install-app insights \
+            --install-app bankbote \
             --install-app briefbote \
             --install-app steuerbote \
             --set-default "$$SITE_NAME";

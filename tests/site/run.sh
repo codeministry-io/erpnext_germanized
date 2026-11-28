@@ -205,6 +205,41 @@ if [[ " ${names[*]} " == *" insights "* ]]; then
 	echo "the site has the shipped workbooks $(jq -r 'join(" ")' <<<"$shipped")"
 fi
 
+# Bankbote gives its role rights on Bank Transaction and Bank Account through Frappe's permission API on install and
+# on every migrate, as rules in Custom DocPerm; its own DocType Bank Statement holds the rights of the role as
+# standard permissions. A fresh site must hold exactly these rights, and the ping of its API the pinned version.
+# bench execute prints a string it returns without its quotes.
+if [[ " ${names[*]} " == *" bankbote "* ]]; then
+	step "Bankbote: the DocType Bank Statement, the ping of its API and the role Bankbote with its rights"
+	exists=$(bench_output --site "$SITE" execute frappe.db.exists --args '["DocType", "Bank Statement"]' | tail -n 1)
+	[[ "$exists" == "Bank Statement" ]] || fail "$SITE has no DocType Bank Statement: $exists"
+	echo "$SITE has the DocType Bank Statement"
+	release=$(jq -r '.[] | select(.url == "https://github.com/encircle360-oss/bankbote") | .branch' "$apps_json")
+	ping=$(bench_output --site "$SITE" execute bankbote.api.ping | tail -n 1)
+	jq -e --arg version "${release#v}" '.app == "bankbote" and .version == $version' <<<"$ping" >/dev/null ||
+		fail "bankbote.api.ping answered $ping, not the version of the pinned tag $release"
+	echo "bankbote.api.ping answers $ping"
+	role=$(bench_output --site "$SITE" execute frappe.db.exists --args '["Role", "Bankbote"]' | tail -n 1)
+	[[ "$role" == Bankbote ]] || fail "$SITE has no role Bankbote: $role"
+	# The rights of the role per DocType, in the order of the flags of a rule.
+	rights_of_bankbote() {
+		bench_output --site "$SITE" execute frappe.get_all --args "[\"$1\"]" \
+			--kwargs '{"filters": {"role": "Bankbote"}, "fields": ["*"]}' | tail -n 1 |
+			jq -c '[.[] | . as $rule | {key: .parent, value: [("select", "read", "write", "create", "delete",
+				"submit", "cancel", "amend", "report", "export", "import", "share", "print", "email")
+				| select($rule[.] == 1)]}] | from_entries'
+	}
+	standard=$(rights_of_bankbote DocPerm) || fail "the standard permissions of the role Bankbote could not be read"
+	[[ "$standard" == '{"Bank Statement":["read","create"]}' ]] ||
+		fail "the role Bankbote has the standard permissions $standard, not read and create on Bank Statement"
+	echo "the role Bankbote has the standard permissions $standard"
+	custom=$(rights_of_bankbote "Custom DocPerm") || fail "the rules of the role Bankbote could not be read"
+	expected='{"Bank Account":["read"],"Bank Transaction":["read","create","submit"]}'
+	[[ $(jq -cS . <<<"$custom") == "$expected" ]] ||
+		fail "the role Bankbote has the rules $custom in Custom DocPerm, not $expected"
+	echo "the role Bankbote has the rules $custom in Custom DocPerm"
+fi
+
 step "making $SITE the default site"
 in_bench bench use "$SITE"
 

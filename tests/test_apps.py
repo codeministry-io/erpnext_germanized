@@ -25,6 +25,7 @@ ERPNEXT = App("https://github.com/frappe/erpnext", "v16.60.0")
 HRMS = App("https://github.com/frappe/hrms", "v16.60.0")
 STEUERBOTE = App("https://github.com/encircle360-oss/steuerbote", "v0.1.1")
 BRIEFBOTE = App("https://github.com/encircle360-oss/briefbote", "v0.1.0")
+BANKBOTE = App("https://github.com/encircle360-oss/bankbote", "v0.4.0")
 INSIGHTS = App("https://github.com/frappe/insights", "v3.51.0")
 CRM = App("https://github.com/frappe/crm", "v16.5.0")
 GERMANY_URL = "https://github.com/alyf-de/erpnext_germany"
@@ -219,6 +220,11 @@ def test_steuerbote_keeps_its_own_version_numbers():
 def test_briefbote_keeps_its_own_version_numbers():
 	assert BRIEFBOTE.url in INDEPENDENTLY_VERSIONED
 	assert validate((ERPNEXT, BRIEFBOTE), "v16.60.2") == []
+
+
+def test_bankbote_keeps_its_own_version_numbers():
+	assert BANKBOTE.url in INDEPENDENTLY_VERSIONED
+	assert validate((ERPNEXT, BANKBOTE), "v16.61.0") == []
 
 
 def test_insights_keeps_its_own_version_numbers():
