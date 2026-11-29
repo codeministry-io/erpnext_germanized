@@ -21,6 +21,10 @@
 #   node_modules of the frontends inside the apps and the build tools in node_modules of each app, among them
 #   the esbuild binaries; Socket.IO with what it requires, the libraries the browser loads from
 #   /assets/<app>/node_modules and what saving a Website Theme needs stay (germanized/node_modules.py)
+# - the ENTRYPOINT runs image/germanized-entrypoint.sh of this repository after frappe_docker's entrypoint.sh, which
+#   execs it with the command: for the web server it runs Frappe's Flow server next to gunicorn, every other command
+#   it execs unchanged; a RUN of its own in the backend stage creates the directory flow-server of the bench, which
+#   holds the socket of the Flow server
 # The upstream instructions are otherwise unchanged; hadolint findings in them are ignored per instruction
 # with the reason, so the next upstream release can be compared line by line.
 #
@@ -247,6 +251,10 @@ RUN chmod g=u /home/frappe/frappe-bench && \
   cp -r /home/frappe/frappe-bench/sites/assets /home/frappe/frappe-bench/assets && \
   rm -rf /home/frappe/frappe-bench/sites/assets
 
+# Not in frappe_docker: Frappe's Flow server keeps its socket in flow-server of the bench. A named volume mounted there
+# shares it with the workers and takes owner and mode from this directory of the image, so it has to exist.
+RUN mkdir -m 775 /home/frappe/frappe-bench/flow-server
+
 VOLUME [ \
   "/home/frappe/frappe-bench/sites", \
   "/home/frappe/frappe-bench/logs" \
@@ -263,6 +271,9 @@ ADD --checksum=sha256:194a7225d6fb0a49dc0591d1ac450e3ff8060b93ee4a47be503ef40e61
   https://raw.githubusercontent.com/frappe/frappe_docker/v4.2.0/resources/core/start.sh \
   /usr/local/bin/start.sh
 RUN chmod 755 /usr/local/bin/start.sh
+
+# Not in frappe_docker: the entrypoint of this repository, which frappe_docker's entrypoint.sh runs with the command.
+COPY --chmod=755 image/germanized-entrypoint.sh /usr/local/bin/germanized-entrypoint.sh
 
 USER frappe
 
@@ -281,6 +292,6 @@ LABEL org.opencontainers.image.title="erpnext_germanized" \
   org.opencontainers.image.version="${VERSION}" \
   org.opencontainers.image.base.name="docker.io/library/python:${PYTHON_VERSION}-slim-${DEBIAN_BASE}"
 
-ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]
+ENTRYPOINT ["/usr/local/bin/entrypoint.sh", "/usr/local/bin/germanized-entrypoint.sh"]
 
 CMD ["start.sh"]

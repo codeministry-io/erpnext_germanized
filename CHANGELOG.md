@@ -4,6 +4,21 @@ Alle nennenswerten Änderungen an erpnext_germanized stehen in dieser Datei. Das
 
 ## Unveröffentlicht
 
+### Hinzugefügt
+
+- **Der Flow-Server von Frappe läuft im Container des Webservers.** Flow, das Modul für Agenten in Frappe ab v16.61.0, braucht einen Dienst je Bench, den Flow-Server, und erreicht ihn nur über den Socket `/home/frappe/frappe-bench/flow-server/flow.sock`. Bisher startete ihn nur `bench migrate` oder `bench new-site` in dem Container, in dem der Befehl lief, und mit dem Container endete er; nach jedem Neustart meldete Flow „flow server unreachable“. Jetzt startet das Image ihn neben gunicorn, wenn der Befehl `gunicorn` oder `start.sh` ist, mit `bench flow-server serve` im überwachten Modus, den es in `common_site_config.json` als `flow_server_manager: supervisor` einträgt, und startet ihn mit wachsender Pause von 1 bis 60 Sekunden neu, wenn er endet. Vor dem ersten Start wartet es, bis `common_site_config.json` `db_host` und `redis_queue` nennt. Alle anderen Befehle, also Worker, Scheduler, `bench`, `configurator` und `create-site`, laufen wie bisher. `GERMANIZED_FLOW_SERVER=off` schaltet den Start ab; zurück zur Vorgabe von Frappe geht es dann mit `bench set-config -g flow_server_manager local`. Einzelheiten in [Betrieb](docs/betrieb.md#flow-server).
+- `examples/compose.yaml` hat das Volume `flow-server` in `backend`, `queue-short`, `queue-long` und `scheduler`, so dass auch Hintergrund-Werkzeuge und Trigger von Flow den Flow-Server erreichen. Wer das Beispiel schon nutzt, übernimmt das Volume mit in seine `compose.yaml`.
+- Der Site-Test prüft den Flow-Server: Er läuft im Backend und meldet die Site, kommt nach einem `kill` wieder, ein Ende mit Status 3 oder 4 und verwaiste Prozesse, die so enden, lassen gunicorn weiterlaufen, ein Worker erreicht ihn über das Volume als die Site, `bench migrate` in einem anderen Container lässt ihn stehen, `docker stop` endet mit Status 0, und mit `GERMANIZED_FLOW_SERVER=off` läuft gunicorn allein. Den Chat selbst prüft er nicht, der braucht einen Anbieter von Sprachmodellen.
+
+### Geändert
+
+- **PID 1 im Container des Webservers ist `germanized-entrypoint.sh`, nicht mehr gunicorn.** Das Skript reicht die Signale an gunicorn weiter und endet mit dessen Exit-Status; `docker stop` und SIGTERM von Kubernetes beenden gunicorn wie bisher. gunicorn als PID 1 hielte jeden verwaisten Prozess des Containers, der endet, für einen seiner Worker und beendete den Webserver, wenn einer mit Status 3 oder 4 endet. Mit `GERMANIZED_FLOW_SERVER=off` bleibt gunicorn PID 1.
+- `ENTRYPOINT` ist `["/usr/local/bin/entrypoint.sh", "/usr/local/bin/germanized-entrypoint.sh"]`: erst das unveränderte Skript von frappe_docker, dann das dieses Repositories aus `image/`. Wer den Entrypoint überschreibt, wie `configurator` und `create-site` im Beispiel, bekommt keinen Flow-Server.
+
+### Bekannte Grenzen
+
+- **Kubernetes mit dem Helm-Chart:** Der Flow-Server läuft im Pod von gunicorn, und der Chat von Flow funktioniert. Die Pods der Worker erreichen seinen Socket nicht, denn das Chart teilt nur die Volumes `sites` und `logs`. Hintergrund-Werkzeuge von Flow liefern deshalb kein Ergebnis, und Trigger von Flow nach Zeitplan oder bei Ereignissen eines Dokuments starten keine Sitzung; beide scheitern im Worker mit „flow server unreachable“. Siehe [Flow-Server auf Kubernetes](docs/betrieb.md#flow-server-auf-kubernetes).
+
 ## [16.61.0-8] - 2026-11-29
 
 ### Hinzugefügt

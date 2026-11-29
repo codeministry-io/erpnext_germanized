@@ -224,6 +224,10 @@ def test_downloads_are_the_urls_of_add_with_destination_and_checksum():
 	]
 
 
+def test_a_containerfile_of_comments_only_is_all_header():
+	assert header("# one\n\n#two\n") == "one\ntwo"
+
+
 def test_header_is_the_text_of_the_comments_before_the_first_instruction():
 	assert header(FILES) == (
 		"syntax=docker/dockerfile:1\nThe image of a test.\nChanged against upstream:\n- scripts/start.sh"
