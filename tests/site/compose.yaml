@@ -1,5 +1,7 @@
 # Services of tests/site/run.sh: MariaDB and Redis for the test site, and the image under test as one-off
-# bench containers, gunicorn backend, Socket.IO server and nginx frontend that share the sites volume.
+# bench containers, gunicorn backend, a worker, Socket.IO server and nginx frontend that share the sites volume.
+# The backend runs Frappe's Flow server next to gunicorn; it and the worker share the volume flow-server with its
+# socket, as in examples/compose.yaml.
 # The passwords exist only for this throwaway site.
 name: erpnext-germanized-site-test
 
@@ -48,6 +50,23 @@ services:
 
   backend:
     <<: *image-under-test
+    volumes:
+      - sites:/home/frappe/frappe-bench/sites
+      - flow-server:/home/frappe/frappe-bench/flow-server
+
+  # A worker reaches the Flow server of the backend only through the socket in the shared volume.
+  queue:
+    <<: *image-under-test
+    command: ["bench", "worker", "--queue", "short,default,long"]
+    volumes:
+      - sites:/home/frappe/frappe-bench/sites
+      - flow-server:/home/frappe/frappe-bench/flow-server
+
+  # The backend with the Flow server switched off, which must start gunicorn exactly as without it.
+  backend-flow-off:
+    <<: *image-under-test
+    environment:
+      GERMANIZED_FLOW_SERVER: "off"
 
   # The Socket.IO server runs on the Node.js packages that are left after the build stage removed the rest.
   socketio:
@@ -77,3 +96,4 @@ services:
 
 volumes:
   sites:
+  flow-server:

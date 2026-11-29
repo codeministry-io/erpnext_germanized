@@ -1,6 +1,6 @@
 # Architektur
 
-erpnext_germanized ist ein Rezept für ein Image, keine eigene App. Das Rezept besteht aus `apps.json` mit den Apps und ihren Tags, dem `Containerfile` aus frappe_docker und `build.sh` für den lokalen Build. Ins Image kommt kein eigener Code dieses Repositories, nur Frappe, die Apps aus `apps.json` und ihre Laufzeit. Diese Seite beschreibt, wie das Image entsteht und was darin steckt. Den Betrieb beschreibt [Betrieb](betrieb.md), Werkzeuge und CI [Entwicklung](entwicklung.md).
+erpnext_germanized ist ein Rezept für ein Image, keine eigene App. Das Rezept besteht aus `apps.json` mit den Apps und ihren Tags, dem `Containerfile` aus frappe_docker und `build.sh` für den lokalen Build. Ins Image kommt aus diesem Repository nur ein Startskript, `image/germanized-entrypoint.sh`, das den Flow-Server von Frappe neben dem Webserver betreibt; alles andere sind Frappe, die Apps aus `apps.json` und ihre Laufzeit. Diese Seite beschreibt, wie das Image entsteht und was darin steckt. Den Betrieb beschreibt [Betrieb](betrieb.md), Werkzeuge und CI [Entwicklung](entwicklung.md).
 
 ## Das Rezept und sein Ursprung
 
@@ -12,8 +12,9 @@ Das `Containerfile` ist `images/custom/Containerfile` aus [frappe_docker](https:
 - **Das Paket von wkhtmltopdf wird geprüft.** Nach dem Laden vergleicht der Build seine SHA-256-Summe mit `WKHTMLTOPDF_SHA256_AMD64` oder `WKHTMLTOPDF_SHA256_ARM64`, je nach Plattform, und bricht ab, wenn sie nicht passt. Das Release von wkhtmltopdf veröffentlicht keine Summen; die Vorgaben stammen aus den geladenen Paketen und ändern sich mit `WKHTMLTOPDF_VERSION` und `WKHTMLTOPDF_DISTRO`.
 - **OCI-Labels** beschreiben das Image, siehe [Labels](#labels).
 - **Ein eigener `RUN` in der Stufe `builder` entfernt die Node.js-Pakete, die nach dem Build niemand lädt**, siehe [Node.js-Pakete nach dem Build](#nodejs-pakete-nach-dem-build).
+- **Ein eigenes Startskript nach dem Entrypoint von frappe_docker:** `ENTRYPOINT` ruft `entrypoint.sh` von frappe_docker mit `/usr/local/bin/germanized-entrypoint.sh` aus `image/` auf. `entrypoint.sh` verlinkt die Assets und führt das Skript mit dem Befehl des Containers aus. Für den Webserver betreibt es daneben den Flow-Server, jeden anderen Befehl führt es unverändert mit `exec` aus, siehe [Flow-Server](betrieb.md#flow-server). Ein eigener `RUN` der Stufe `backend` legt dafür das Verzeichnis `flow-server` der Bench an, in dem der Socket des Flow-Servers liegt.
 
-Die Startskripte und die nginx-Vorlage, die das Original aus seinem Verzeichnis `resources/core` kopiert, kommen unverändert aus derselben Version von frappe_docker. Das `Containerfile` lädt sie beim Build und prüft dabei ihre SHA-256-Summe. Der Kopf des `Containerfile` nennt jede Abweichung vom Original, damit sich die nächste Version von frappe_docker Zeile für Zeile vergleichen lässt.
+Die Startskripte und die nginx-Vorlage, die das Original aus seinem Verzeichnis `resources/core` kopiert, kommen unverändert aus derselben Version von frappe_docker. Das `Containerfile` lädt sie beim Build und prüft dabei ihre SHA-256-Summe. Der Kopf des `Containerfile` nennt jede Abweichung vom Original, damit sich die nächste Version von frappe_docker Zeile für Zeile vergleichen lässt. Tests in `tests/` prüfen, dass alle Dateien von frappe_docker aus einem Release mit Prüfsumme kommen, dass `ENTRYPOINT` zuerst `entrypoint.sh` von frappe_docker und dann das Skript dieses Repositories nennt und dass der Kopf und die Pfade des Workflows Image jede Datei nennen, die das Image aus diesem Repository übernimmt.
 
 ## Stufen des Containerfile
 
@@ -64,7 +65,8 @@ Neue Tags zeigen auf einen Index mit einem Image je Plattform. Für ein solches 
 | Bench | `/home/frappe/frappe-bench` mit `apps/`, der Python-Umgebung `env/`, `sites/`, `logs/` und den Assets unter `assets/`; Arbeitsverzeichnis des Images |
 | Benutzer | `frappe`, UID 1000, Gruppe 0; das Image läuft nicht als root |
 | Volumes | `/home/frappe/frappe-bench/sites` und `/home/frappe/frappe-bench/logs` |
-| Entrypoint | `/usr/local/bin/entrypoint.sh` verlinkt beim Start die Assets des Images nach `sites/assets` und führt dann den Befehl aus. So passen die Assets im Volume immer zum laufenden Image. |
+| Entrypoint | `/usr/local/bin/entrypoint.sh` verlinkt beim Start die Assets des Images nach `sites/assets` und führt dann `/usr/local/bin/germanized-entrypoint.sh` mit dem Befehl aus. So passen die Assets im Volume immer zum laufenden Image. Das Skript führt jeden Befehl außer dem Webserver unverändert aus. |
+| Flow-Server | Beim Befehl `gunicorn` oder `start.sh` bleibt `germanized-entrypoint.sh` PID 1, startet gunicorn und daneben `bench flow-server serve` und startet den Flow-Server neu, wenn er endet; Socket unter `/home/frappe/frappe-bench/flow-server`. `GERMANIZED_FLOW_SERVER=off` schaltet das ab. Einzelheiten in [Betrieb](betrieb.md#flow-server). |
 | Befehl (Vorgabe) | `start.sh` startet gunicorn auf Port 8000. `GUNICORN_WORKERS` (Vorgabe 2), `GUNICORN_THREADS` (4) und `GUNICORN_TIMEOUT` (120 Sekunden) steuern ihn. |
 | Frontend | `nginx-entrypoint.sh` startet nginx auf Port 8080 (`NGINX_LISTEN_PORT`). nginx liefert Assets und Dateien aus und leitet alles andere an `BACKEND` und `SOCKETIO` weiter, siehe [Betrieb](betrieb.md#reverse-proxy). |
 | Websocket | `node /home/frappe/frappe-bench/apps/frappe/socketio.js` auf Port 9000, sofern `socketio_port` in `common_site_config.json` keinen anderen nennt |

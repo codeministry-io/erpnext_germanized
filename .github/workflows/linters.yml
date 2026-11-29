@@ -30,8 +30,8 @@ jobs:
           cache-dependency-path: requirements-dev.txt
 
       - name: Run pre-commit on all files
-        # The hooks include shellcheck, which covers build.sh and the scripts of the site test. zizmor runs in
-        # its own job below, with the online audits the hook does not have.
+        # The hooks include shellcheck, which covers build.sh, the entrypoint of the image and the scripts of the
+        # site test. zizmor runs in its own job below, with the online audits the hook does not have.
         env:
           SKIP: zizmor
         run: |

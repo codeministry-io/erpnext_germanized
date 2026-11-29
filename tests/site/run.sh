@@ -263,6 +263,172 @@ login=$("${compose[@]}" exec -T backend curl -fsS -H "Host: $SITE" http://localh
 grep -qi '<html' <<<"$login" || fail "the login page of the backend is no HTML"
 echo "the login page is HTML"
 
+# The backend runs Frappe's Flow server next to gunicorn (image/germanized-entrypoint.sh): the script stays PID 1, keeps
+# bench flow-server serve running and leaves supervised mode recorded in common_site_config.json, so that no other
+# process starts a Flow server of its own (frappe/flow/daemon/lifecycle.py). Only the reachability and the life cycle
+# of the Flow server are checked; a chat needs a model provider.
+flow_server_status() {
+	"${compose[@]}" exec -T "$1" bench flow-server status 2>/dev/null
+}
+
+# Wait until the Flow server answers in a running service, for up to a minute.
+wait_for_flow_server() {
+	local service=$1 status=""
+	for _ in {1..30}; do
+		status=$(flow_server_status "$service") || status=""
+		if [[ "$status" == "flow server running on "* ]]; then
+			printf '%s\n' "$status"
+			return 0
+		fi
+		sleep 2
+	done
+	fail "the Flow server does not answer in $service within a minute: $status"
+}
+
+# The process of the Flow server in the backend; empty while the keeper restarts it.
+flow_server_pid() {
+	"${compose[@]}" exec -T backend cat flow-server/daemon.pid 2>/dev/null || true
+}
+
+# Wait for the Flow server to run under a new process after the one given has ended.
+wait_for_new_flow_server() {
+	local old=$1 pid
+	for _ in {1..60}; do
+		pid=$(flow_server_pid)
+		if [[ -n "$pid" && "$pid" != "$old" ]] && wait_for_flow_server backend >/dev/null; then
+			echo "the Flow server runs again as process $pid"
+			return 0
+		fi
+		sleep 1
+	done
+	fail "the keeper did not start the Flow server again after process $old ended"
+}
+
+# Wait for the line of the keeper about an exit with the given status, beyond those already in the log.
+wait_for_flow_server_exit() {
+	local code=$1 seen=$2
+	for _ in {1..60}; do
+		if (($("${compose[@]}" logs --no-color backend | grep -c "the Flow server exited with status $code,") > seen)); then
+			return 0
+		fi
+		sleep 1
+	done
+	fail "the keeper did not report an exit of the Flow server with status $code"
+}
+
+exits_logged() {
+	"${compose[@]}" logs --no-color backend | grep -c "the Flow server exited with status $1," || true
+}
+
+expect_backend_answers() {
+	local pong
+	[[ -n $("${compose[@]}" ps --status running --quiet backend) ]] || fail "the backend stopped: $1"
+	pong=$("${compose[@]}" exec -T backend curl -fsS -H "Host: $SITE" http://localhost:8000/api/method/ping) ||
+		fail "the backend does not answer: $1"
+	[[ "$pong" == *'"pong"'* ]] || fail "the backend answered the ping with $pong: $1"
+}
+
+# The command lines of the processes of a service, without the shell that lists them.
+processes() {
+	# shellcheck disable=SC2016 # expanded by the shell inside the container
+	"${compose[@]}" exec -T "$1" sh -c 'for process in /proc/[0-9]*; do
+		[ "$process" = "/proc/$$" ] && continue
+		tr "\0" " " <"$process/cmdline" 2>/dev/null && echo
+	done'
+}
+
+step "Flow server: started next to gunicorn, supervised, for $SITE"
+pid1=$("${compose[@]}" exec -T backend sh -c 'tr "\0" " " </proc/1/cmdline')
+[[ "$pid1" == "bash /usr/local/bin/germanized-entrypoint.sh start.sh"* ]] ||
+	fail "PID 1 of the backend is $pid1, not germanized-entrypoint.sh"
+echo "PID 1 of the backend is $pid1"
+status=$(wait_for_flow_server backend)
+echo "$status"
+[[ "$status" == *"sites: $SITE" ]] || fail "the Flow server does not serve $SITE: $status"
+manager=$("${compose[@]}" exec -T backend jq -r '.flow_server_manager // empty' sites/common_site_config.json)
+[[ "$manager" == supervisor ]] || fail "common_site_config.json has flow_server_manager ${manager:-unset}, not supervisor"
+echo "common_site_config.json has flow_server_manager supervisor"
+
+step "Flow server: the keeper starts it again after it was killed"
+pid=$(flow_server_pid)
+[[ -n "$pid" ]] || fail "the backend has no flow-server/daemon.pid"
+# The image has no kill program, only the one built into the shell.
+"${compose[@]}" exec -T backend sh -c "kill -KILL $pid"
+wait_for_new_flow_server "$pid"
+
+# gunicorn stops the web server when any child of its master exits with status 3 or 4, so neither the Flow server
+# nor an orphan of the container, both of which PID 1 reaps, may be a child of gunicorn. The stub takes the place of
+# the Flow server for one start each and exits with the status.
+step "Flow server: exits with status 3 and 4 leave the web server running"
+for code in 3 4; do
+	seen=$(exits_logged "$code")
+	pid=$(flow_server_pid)
+	"${compose[@]}" exec -T backend sh -c "mv env/bin/flow env/bin/flow.site-test &&
+		printf '#!/bin/sh\nexit $code\n' >env/bin/flow && chmod 755 env/bin/flow && kill -KILL $pid"
+	wait_for_flow_server_exit "$code" "$seen"
+	"${compose[@]}" exec -T backend mv -f env/bin/flow.site-test env/bin/flow
+	echo "the Flow server exited with status $code"
+	expect_backend_answers "after the Flow server exited with status $code"
+	wait_for_new_flow_server "$pid"
+done
+"${compose[@]}" exec -d backend sh -c '(sleep 1; exit 3) & (sleep 1; exit 4) & exit 0'
+sleep 3
+expect_backend_answers "after two orphans exited with status 3 and 4"
+echo "the backend answers after two orphans exited with status 3 and 4"
+# shellcheck disable=SC2016 # expanded by the shell inside the container
+zombies=$("${compose[@]}" exec -T backend sh -c 'for stat in /proc/[0-9]*/stat; do
+	[ "$(cut -d " " -f 3 "$stat" 2>/dev/null)" = Z ] && echo "$stat"; done; true')
+[[ -z "$zombies" ]] || fail "the backend has zombies: $zombies"
+echo "the backend has no zombies"
+
+step "Flow server: a worker reaches it through the volume flow-server"
+"${compose[@]}" up --detach --no-deps queue
+wait_for_flow_server queue
+socket=$("${compose[@]}" exec -T queue stat -c '%a %U' flow-server/flow.sock)
+echo "the socket has mode and owner $socket"
+healthy=$("${compose[@]}" exec -T queue bench --site "$SITE" execute frappe.flow.daemon.lifecycle.healthy | tail -n 1)
+[[ "$healthy" == true ]] || fail "the Flow server is not healthy for the worker: $healthy"
+echo "frappe.flow.daemon.lifecycle.healthy answers $healthy in the worker"
+# Deleting a session the Flow server does not know is answered with 404 only once the secret of the site is accepted,
+# which _delete_server_session takes for success.
+deleted=$("${compose[@]}" exec -T queue bench --site "$SITE" execute \
+	frappe.flow.doctype.flow_session.flow_session._delete_server_session --args '["site-test-no-session"]' 2>&1) ||
+	fail "the worker cannot call the Flow server as $SITE: $deleted"
+echo "the worker calls the Flow server as $SITE with the secret of the site"
+"${compose[@]}" rm --stop --force queue
+
+step "Flow server: bench migrate in another container leaves it alone"
+pid=$(flow_server_pid)
+migrate=$(in_bench bench --site "$SITE" migrate 2>&1) || fail "bench migrate failed: $migrate"
+if grep -q "flow server not running" <<<"$migrate"; then
+	fail "bench migrate reported the Flow server: $(grep "flow server" <<<"$migrate")"
+fi
+[[ "$(flow_server_pid)" == "$pid" ]] || fail "bench migrate replaced the Flow server of the backend"
+wait_for_flow_server backend
+
+step "Flow server: docker stop ends the backend gracefully, and it comes back after a start"
+started=$SECONDS
+"${compose[@]}" stop backend
+stopped=$((SECONDS - started))
+code=$(docker inspect --format '{{.State.ExitCode}}' "$("${compose[@]}" ps --all --quiet backend)")
+[[ "$code" == 0 ]] || fail "the backend ended with status $code after docker stop, not 0"
+echo "the backend ended with status 0 after $stopped s"
+"${compose[@]}" start backend
+wait_for backend http://localhost:8000/api/method/ping -H "Host: $SITE" >/dev/null
+wait_for_flow_server backend
+
+step "Flow server: GERMANIZED_FLOW_SERVER=off starts gunicorn alone"
+"${compose[@]}" up --detach --no-deps backend-flow-off
+wait_for backend-flow-off http://localhost:8000/api/method/ping -H "Host: $SITE" >/dev/null
+pid1=$("${compose[@]}" exec -T backend-flow-off sh -c 'tr "\0" " " </proc/1/cmdline')
+[[ "$pid1" == */env/bin/gunicorn\ * ]] || fail "PID 1 of the backend with the switch off is $pid1, not gunicorn"
+echo "PID 1 is $pid1"
+if processes backend-flow-off | grep -q "/env/bin/flow serve"; then
+	fail "the backend with the switch off runs a Flow server"
+fi
+echo "no Flow server runs"
+"${compose[@]}" rm --stop --force backend-flow-off
+
 # Engine.IO answers the opening request of a client with its session before any authentication.
 step "socketio: node socketio.js on the Node.js packages left after the build"
 "${compose[@]}" up --detach --no-deps socketio
