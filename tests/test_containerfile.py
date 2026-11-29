@@ -2,9 +2,15 @@ import pytest
 
 from germanized.containerfile import (
 	PIN_ARGS,
+	Download,
 	arg_default,
 	base_image,
+	copied_files,
+	downloads,
+	entrypoint,
 	frappe_tag,
+	header,
+	instructions,
 	pins,
 	set_arg_default,
 	split_digest,
@@ -147,3 +153,78 @@ def test_set_arg_default_needs_exactly_one_default():
 		set_arg_default(TEXT, "MISSING", "1")
 	with pytest.raises(ValueError, match="more than once"):
 		set_arg_default("ARG NODE_VERSION=24\nARG NODE_VERSION=22\n", "NODE_VERSION", "26")
+
+
+FILES = """\
+# syntax=docker/dockerfile:1
+
+# The image of a test.
+#   Changed against upstream:
+#   - scripts/start.sh
+
+FROM base AS backend
+COPY --from=builder --chown=frappe:0 /home/frappe/bench /home/frappe/bench
+ADD --checksum=sha256:0123 --chmod=755 \\
+  https://example.com/v1/entrypoint.sh \\
+  /usr/local/bin/entrypoint.sh
+add https://example.com/v1/notes.txt /notes.txt
+ADD local.tar /opt/
+COPY --chmod=755 scripts/start.sh \\
+  # a comment line inside an instruction belongs to none
+  /usr/local/bin/start.sh
+COPY a.json b.json /etc/test/
+ENTRYPOINT ["/bin/old"]
+entrypoint ["/usr/local/bin/entrypoint.sh", "/usr/local/bin/start.sh"]
+CMD ["start"]
+"""
+
+
+def test_instructions_join_continued_lines_and_leave_out_comments_and_blank_lines():
+	assert instructions("# c\n\nRUN a \\\n  # c\n\n  b\nUSER frappe\n") == [
+		("RUN", "a b"),
+		("USER", "frappe"),
+	]
+
+
+def test_an_instruction_continued_at_the_end_of_the_text_is_kept():
+	assert instructions("RUN a \\\n") == [("RUN", "a")]
+
+
+def test_instructions_name_their_keyword_in_upper_case():
+	assert instructions("  copy a b\n") == [("COPY", "a b")]
+
+
+def test_entrypoint_is_the_exec_form_of_the_last_entrypoint():
+	assert entrypoint(FILES) == ["/usr/local/bin/entrypoint.sh", "/usr/local/bin/start.sh"]
+
+
+@pytest.mark.parametrize("form", ["/bin/start", '["/bin/start", 1]', '{"a": 1}', "[unclosed"])
+def test_an_entrypoint_in_shell_form_is_an_error(form):
+	with pytest.raises(ValueError, match="the ENTRYPOINT of the Containerfile is not in exec form"):
+		entrypoint(f"ENTRYPOINT {form}\n")
+
+
+def test_a_containerfile_without_entrypoint_is_an_error():
+	with pytest.raises(ValueError, match="the Containerfile has no ENTRYPOINT"):
+		entrypoint("CMD start\n")
+
+
+def test_copied_files_are_the_sources_from_the_build_context_with_their_destination():
+	assert copied_files(FILES) == [
+		("scripts/start.sh", "/usr/local/bin/start.sh"),
+		("a.json", "/etc/test/"),
+		("b.json", "/etc/test/"),
+	]
+
+
+def test_downloads_are_the_urls_of_add_with_destination_and_checksum():
+	assert downloads(FILES) == [
+		Download("https://example.com/v1/entrypoint.sh", "/usr/local/bin/entrypoint.sh", "sha256:0123"),
+		Download("https://example.com/v1/notes.txt", "/notes.txt", None),
+	]
+
+
+def test_header_is_the_text_of_the_comments_before_the_first_instruction():
+	assert header(FILES) == (
+		"syntax=docker/dockerfile:1\nThe image of a test.\nChanged against upstream:\n- scripts/start.sh"
+	)
