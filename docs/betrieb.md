@@ -188,7 +188,7 @@ Auf Kubernetes gilt dieselbe Reihenfolge: Sicherung über `jobs.backup`, neues `
 
 ## Flow-Server
 
-Frappe bringt ab v16.61.0 Flow mit, ein Modul für Agenten mit Chat, Werkzeugen und Triggern. Frappe spricht dafür mit einem eigenen Dienst je Bench, dem Flow-Server (`bench flow-server`), und zwar nur über den Unix-Socket `/home/frappe/frappe-bench/flow-server/flow.sock` (`DaemonClient.for_site` in `frappe/flow/daemon/client.py`, `socket_path` in `frappe/flow/daemon/lifecycle.py`). Ohne laufenden Flow-Server antwortet Flow mit „flow server unreachable“.
+Frappe bringt ab v16.60.0 Flow mit, ein Modul für Agenten mit Chat, Werkzeugen und Triggern. Frappe spricht dafür mit einem eigenen Dienst je Bench, dem Flow-Server (`bench flow-server`), und zwar nur über den Unix-Socket `/home/frappe/frappe-bench/flow-server/flow.sock` (`DaemonClient.for_site` in `frappe/flow/daemon/client.py`, `socket_path` in `frappe/flow/daemon/lifecycle.py`). Ohne laufenden Flow-Server antwortet Flow mit „flow server unreachable“.
 
 **Start.** Das Image startet den Flow-Server im Container des Webservers, also wenn der Befehl `gunicorn` oder `start.sh` ist, wie im Dienst `backend` und im Pod von gunicorn des Helm-Charts. Nach jedem Neustart des Containers läuft er wieder, ohne dass jemand etwas tun muss. Dafür sorgt `image/germanized-entrypoint.sh`, das `entrypoint.sh` von frappe_docker nach dem Verlinken der Assets aufruft:
 
