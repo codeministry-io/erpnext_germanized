@@ -36,6 +36,10 @@
     "branch": "v16.5.0"
   },
   {
+    "url": "https://github.com/encircle360-oss/bankbote",
+    "branch": "v0.4.0"
+  },
+  {
     "url": "https://github.com/encircle360-oss/briefbote",
     "branch": "v0.3.1"
   },

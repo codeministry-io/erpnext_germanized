@@ -83,6 +83,7 @@ jobs:
       - banking
       - insights
       # - crm # optional, see docs/apps.md
+      - bankbote
       - briefbote
       - steuerbote
 ```
@@ -170,6 +171,8 @@ Ein Update ist ein Wechsel des Image-Tags. Die Daten bleiben in den Volumes, `be
 7. **Wartungsmodus ausschalten:** `docker compose exec backend bench --site <site> set-maintenance-mode off`.
 
 Schlägt die Migration fehl, bleibt der Wartungsmodus an. Das Log von `bench migrate` nennt den Patch, der gescheitert ist.
+
+**Neue App aus dem Image installieren:** `bench --site <site> install-app <app>` nimmt nur Apps, die in `sites/apps.txt` stehen, und diese Datei liegt im Volume `sites`, nicht im Image. Nach dem Update auf ein Image mit einer neuen App nennt sie die App erst, wenn sie neu geschrieben ist. Das Beispiel für docker compose schreibt sie bei jedem `docker compose up` im Dienst `configurator`, das Helm-Chart im Job `jobs.configure`, solange er eingeschaltet ist. Wo dieser Job abgeschaltet ist, meldet bench `App <app> not in apps.txt`; dann vorher in einem Pod des Backends im Verzeichnis des Bench `ls -1 apps > sites/apps.txt` ausführen, wie es der Job tut.
 
 **Zurück zur vorigen Version** geht es nur mit der Sicherung aus Schritt 2. `bench migrate` ändert die Datenbank, und die Patches von Frappe und den Apps laufen nur vorwärts: Das vorige Tag allein läuft nicht sicher auf einer migrierten Datenbank. Also das vorige Tag eintragen, `docker compose up -d` und die Site aus der Sicherung wiederherstellen.
 

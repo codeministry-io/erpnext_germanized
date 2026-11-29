@@ -166,7 +166,46 @@ Installieren und entfernen: Wer CRM will, nimmt `--install-app crm` nach `insigh
 docker compose exec backend bench --site <site> install-app crm
 ```
 
+Meldet bench dabei „App crm not in apps.txt“, fehlt die App in der Liste im Volume `sites`, siehe [Updates](betrieb.md#updates).
+
 Entfernen geht mit `bench --site <site> uninstall-app crm`. Das löscht alle Daten von CRM auf der Site, also vorher sichern, siehe [Sicherungen](betrieb.md#sicherungen).
+
+## Bankbote
+
+- **Repository:** [encircle360-oss/bankbote](https://github.com/encircle360-oss/bankbote) von der encircle360 GmbH, Lizenz AGPL-3.0-or-later
+- **Name in bench:** `bankbote`
+- **Dokumentation:** [Die App für ERPNext](https://github.com/encircle360-oss/bankbote/blob/v0.4.0/docs/app.md) und [docs](https://github.com/encircle360-oss/bankbote/tree/v0.4.0/docs) im Repository
+- **Ein Repository, zwei Teile:** An der Wurzel liegt die Frappe-App `bankbote`, unter `connector/` der Dienst Bankbote Connector, mit einer Version und einem Tag für beide. `bench get-app` klont das ganze Repository, installiert wird nur das Python-Paket `bankbote/`. Der Connector ist nicht im Image; er läuft als eigener Dienst neben dem Hibiscus Server.
+
+Bankbote bringt elektronische Kontoauszüge von einem Hibiscus Server nach ERPNext 16. Die App gibt ERPNext einen eigenen Beleg für die Auszüge, die Rolle des Dienstbenutzers und die Methode, über die der Bankbote Connector einen Auszug liefert:
+
+| Was | Name | Wofür |
+|---|---|---|
+| DocType | Kontoauszug (Bank Statement) | ein Auszug als private PDF-Datei an einem Bankkonto des Unternehmens; ein Bankkonto hält jeden Inhalt nur einmal |
+| Rolle | `Bankbote` | die Rolle des Dienstbenutzers, mit dem der Connector liefert |
+| API | `bankbote.api.ping`, `bankbote.api.deliver_statement` | die installierte Version der App und die Lieferung eines Auszugs |
+| Verbindungen am Bankkonto | Gruppe „Kontoauszüge“ | die Auszüge eines Bankkontos im Formular des Bankkontos, neben dem, was ERPNext dort zeigt |
+| Arbeitsbereich und Seitenleiste | Bankbote | Kontoauszüge, Banktransaktionen und Bankkonten, mit einem Eintrag in der Leiste von ERPNext und dem Kasten „Über Bankbote“ mit der installierten Version |
+
+Ohne den Connector tut die App nichts von selbst: Sie hat keine geplanten Aufgaben, schickt keine E-Mails und ergänzt Dokumente von ERPNext weder um Felder noch um Skripte. Umsätze liefert der Connector als eingereichte Banktransaktionen (Bank Transaction) über die REST-API von ERPNext, mit oder ohne die App. An die App liefert der Connector ab v0.4.0 für jedes Ziel, das `statement-mode` auf `document` setzt; vorgegeben bleibt `attachment`, also Auszüge als private Anhänge am Bankkonto ohne die App. Siehe [Anhang oder Dokument](https://github.com/encircle360-oss/bankbote/blob/v0.4.0/docs/betrieb.md#anhang-oder-dokument) und [Kontoauszüge von Anhängen auf Dokumente umstellen](https://github.com/encircle360-oss/bankbote/blob/v0.4.0/docs/betrieb.md#kontoauszüge-von-anhängen-auf-dokumente-umstellen).
+
+**Status: in Entwicklung, noch nicht einsatzfähig.** Gegen eine echte Bank und ein produktives ERPNext ist Bankbote noch nicht gelaufen, siehe [README von Bankbote](https://github.com/encircle360-oss/bankbote/blob/v0.4.0/README.md).
+
+**Rechte von Bank Transaction und Bank Account.** Bei der Installation und bei jedem `bench migrate` gibt die App der Rolle `Bankbote` Read, Create und Submit auf Bank Transaction und Read auf Bank Account. Sie setzt diese Rechte über dieselbe Schnittstelle von Frappe, die der Role Permissions Manager benutzt: Die erste Regel an einem DocType kopiert dessen Standardrechte einmal nach Custom DocPerm, und alle anderen Rollen behalten, was sie hatten. Von da an gelten die Rechte dieser beiden DocTypes auf der Site als angepasst, so wie nach einer Änderung von Hand. Ändert ERPNext später die Standardrechte von Bank Transaction oder Bank Account, kommt das auf einer solchen Site nicht mehr von selbst an, sondern erst, wenn jemand im Role Permissions Manager für den DocType „Zurücksetzen“ wählt; der nächste `bench migrate` setzt danach die Regel der Rolle `Bankbote` wieder. Die App nimmt nie ein Recht weg. Auf Kontoauszüge hat die Rolle Read und Create aus der Definition des DocTypes. Einzelheiten in [Die Rolle Bankbote](https://github.com/encircle360-oss/bankbote/blob/v0.4.0/docs/app.md#die-rolle-bankbote).
+
+Einrichtung: Den Dienstbenutzer anlegen und ihm die Rolle `Bankbote` geben, wie [Der Dienstbenutzer in ERPNext](https://github.com/encircle360-oss/bankbote/blob/v0.4.0/docs/betrieb.md#der-dienstbenutzer-in-erpnext) es beschreibt; die Rechte der Rolle setzt die App selbst. Die Konfiguration des Connectors steht in der [Dokumentation von Bankbote](https://github.com/encircle360-oss/bankbote/tree/v0.4.0/docs).
+
+Auf einer bestehenden Site installiert man die App nach dem Update auf ein Image mit Bankbote so:
+
+```bash
+docker compose exec backend bench --site <site> install-app bankbote
+```
+
+Meldet bench dabei „App bankbote not in apps.txt“, fehlt die App in der Liste im Volume `sites`, siehe [Updates](betrieb.md#updates).
+
+Entfernen geht mit `bench --site <site> uninstall-app bankbote`. Frappe löscht dann den DocType Bank Statement mit seiner Tabelle, den Arbeitsbereich und die Seitenleiste, die App ihren Eintrag in der Leiste und den Kasten „Über Bankbote“. Es bleiben die Dateien der Kontoauszüge als private Dateien und die Rolle `Bankbote` mit ihren Rechten auf Bank Transaction und Bank Account, siehe [Entfernen](https://github.com/encircle360-oss/bankbote/blob/v0.4.0/docs/app.md#entfernen).
+
+Im Image: Der Site-Test prüft, dass die App installiert ist, dass der DocType Bank Statement und die Rolle `Bankbote` da sind, dass `bankbote.api.ping` die Version des gepinnten Tags nennt und dass die Rolle genau die Rechte der Absätze oben hat.
 
 ## Briefbote
 
@@ -248,6 +287,7 @@ Für Steuermeldungen gilt der [Haftungsausschluss von Steuerbote](https://github
 - **Insights, ERPNext und HRMS:** Insights importiert die Arbeitsmappen, die ERPNext und HRMS mitbringen, und die Standard-Dashboards öffnen in ihrer Fassung für Insights, solange „Dashboards“ in den Systemeinstellungen auf Insights steht.
 - **CRM und Insights:** CRM v16.5.0 bringt selbst eine Arbeitsmappe „CRM“ für Insights mit (`crm/fcrm/insights_workbook`), die Insights bei der Installation von CRM importiert.
 - **CRM und ERPNext:** CRM legt auf Wunsch Kunden in ERPNext an und gleicht Artikel ab, siehe [CRM](#crm). Lead und Chance von ERPNext bleiben daneben bestehen; welches CRM eine Firma nutzt, entscheidet sie.
+- **Bankbote und banking:** Die Banktransaktionen, die der Bankbote Connector liefert, gleicht der Bankabgleich Beta von banking ab wie Umsätze aus anderen Quellen.
 - **Briefbote, eu_einvoice und erpnext_pdf-on-submit:** eu_einvoice bettet sein XML auch in das PDF eines Druckformats von Briefbote ein, wenn es über den PDF-Download entsteht. PDF on Submit hängt beim Buchen ein PDF mit dem Druckformat seiner Einstellungen an; mit „Rechnung“ entsteht so das PDF, das aufbewahrt wird.
 
 ## Nicht im Image

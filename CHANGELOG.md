@@ -4,6 +4,18 @@ Alle nennenswerten Änderungen an erpnext_germanized stehen in dieser Datei. Das
 
 ## Unveröffentlicht
 
+## [16.61.0-8] - 2026-11-29
+
+### Hinzugefügt
+
+- [Bankbote v0.4.0](https://github.com/encircle360-oss/bankbote/releases/tag/v0.4.0), neu im Image: elektronische Kontoauszüge als eigener Beleg Kontoauszug (Bank Statement), je Auszug eine private PDF-Datei an einem Bankkonto des Unternehmens, dazu die Rolle `Bankbote` für den Dienstbenutzer, die API `bankbote.api.ping` und `bankbote.api.deliver_statement`, die Gruppe „Kontoauszüge“ in den Verbindungen eines Bankkontos und der Arbeitsbereich „Bankbote“ mit dem Kasten „Über Bankbote“; Lizenz AGPL-3.0-or-later. Liefern kann die Auszüge der Dienst Bankbote Connector aus demselben Repository, der sie von einem Hibiscus Server liest und nicht im Image ist; ohne ihn tut die App nichts von selbst. An die App liefert der Connector ab v0.4.0 für jedes Ziel, das `statement-mode` auf `document` setzt; vorgegeben bleibt `attachment`, also Auszüge als private Anhänge am Bankkonto ohne die App. Bankbote ist noch in Entwicklung und nicht einsatzfähig. Bankbote hat eine eigene Versionsreihe und steht in `INDEPENDENTLY_VERSIONED`, so dass `bump` es innerhalb der Hauptversion 0 anhebt. Neue Sites bekommen es mit `--install-app bankbote` aus dem Beispiel, bestehende Sites mit `bench --site <site> install-app bankbote` nach dem Update; meldet bench „App bankbote not in apps.txt“, siehe [Betrieb](docs/betrieb.md#updates). Einzelheiten in [Apps](docs/apps.md#bankbote).
+- **Rechte von Bank Transaction und Bank Account auf Sites mit Bankbote.** Bei der Installation und bei jedem `bench migrate` gibt Bankbote der Rolle `Bankbote` Read, Create und Submit auf Bank Transaction und Read auf Bank Account, über die Schnittstelle von Frappe, die auch der Role Permissions Manager benutzt. Dabei kopiert Frappe die Standardrechte dieser beiden DocTypes einmal nach Custom DocPerm; alle anderen Rollen behalten, was sie hatten. Von da an gelten die Rechte dieser DocTypes auf der Site als angepasst: Ändert ERPNext später ihre Standardrechte, kommt das auf der Site nicht mehr von selbst an, sondern erst nach „Zurücksetzen“ im Role Permissions Manager; der nächste `bench migrate` setzt danach die Regel der Rolle `Bankbote` wieder. Siehe [Die Rolle Bankbote](https://github.com/encircle360-oss/bankbote/blob/v0.4.0/docs/app.md#die-rolle-bankbote).
+- Der Site-Test prüft Bankbote: DocType Bank Statement und Rolle `Bankbote` stehen auf der Site, `bankbote.api.ping` nennt die Version des Tags aus `apps.json`, und die Rolle hat genau Read und Create auf Bank Statement, Read, Create und Submit auf Bank Transaction und Read auf Bank Account.
+
+### Behoben
+
+- Dokumentation: [Betrieb](docs/betrieb.md#updates) sagt, dass `bench install-app` eine neue App aus dem Image nur nimmt, wenn sie in `sites/apps.txt` im Volume `sites` steht, wer die Datei schreibt und was zu tun ist, wo der Job `jobs.configure` des Helm-Charts abgeschaltet ist. Das betrifft Sites, die Insights oder CRM nach dem Update auf 16.61.0-7 installieren.
+
 ## [16.61.0-7] - 2026-11-27
 
 ### Hinzugefügt
