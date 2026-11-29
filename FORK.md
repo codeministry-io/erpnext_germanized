@@ -7,6 +7,12 @@ keinem Abgleich.
 > **Geschichte.** Vom 2026-11-23 bis zum 2026-11-24 brachte der Fork arm64 und die Kürzung von `node_modules`; beides hat
 > upstream übernommen (#33, #39), und der Fork war ab dem 2026-11-24 archiviert. Seit dem 2026-11-25 läuft er wieder,
 > diesmal für **Frappe Insights** (codeministry-io/cm-k8s-cluster, Spec 018), bis ein upstream-Release Insights enthält.
+>
+> **Stand 2026-11-29.** Upstream enthält Insights seit 16.61.0-7; der Betrieb läuft seither wieder auf
+> `ghcr.io/encircle360-oss/erpnext_germanized` (Schritt 1 unter „Rückweg auf das upstream-Image“). `fork-image.yml` und
+> `upstream-sync.yml` sind abgeschaltet (Schritt 2), `fork/extra-apps.json` ist leer. Archiviert wird der Fork nicht:
+> er bleibt als Werkstatt-Repo für Beiträge an upstream stehen. Abgeglichen wird bis auf Weiteres von Hand, wie in
+> „Wie der Fork upstream folgt“ beschrieben.
 
 ## Warum es den Fork gibt
 
