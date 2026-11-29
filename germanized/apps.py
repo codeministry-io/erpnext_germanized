@@ -18,6 +18,7 @@ INDEPENDENTLY_VERSIONED = frozenset(
 		"https://github.com/encircle360-oss/steuerbote",
 		"https://github.com/encircle360-oss/briefbote",
 		"https://github.com/encircle360-oss/bankbote",
+		"https://github.com/encircle360-oss/automatisierungsbote",
 		"https://github.com/frappe/insights",
 	}
 )

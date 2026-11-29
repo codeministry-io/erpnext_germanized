@@ -208,6 +208,47 @@ Entfernen geht mit `bench --site <site> uninstall-app bankbote`. Frappe löscht 
 
 Im Image: Der Site-Test prüft, dass die App installiert ist, dass der DocType Bank Statement und die Rolle `Bankbote` da sind, dass `bankbote.api.ping` die Version des gepinnten Tags nennt und dass die Rolle genau die Rechte der Absätze oben hat.
 
+## Automatisierungsbote
+
+- **Repository:** [encircle360-oss/automatisierungsbote](https://github.com/encircle360-oss/automatisierungsbote) von der encircle360 GmbH, Lizenz AGPL-3.0-or-later
+- **Name in bench:** `automatisierungsbote`
+- **Dokumentation:** [Dokumentation](https://github.com/encircle360-oss/automatisierungsbote/blob/v0.1.0/docs/de/index.md) und [README](https://github.com/encircle360-oss/automatisierungsbote/blob/v0.1.0/README.de.md) im Repository, auf Deutsch und Englisch
+- **Versionen:** eine eigene Versionsreihe ab v0.1.0, im Image v0.1.0. Die App steht wie Steuerbote, Briefbote und Bankbote in `INDEPENDENTLY_VERSIONED`, `bump` hebt sie innerhalb der Hauptversion 0 an.
+- **Voraussetzungen:** Frappe 16 und ERPNext 16 (`required_apps` und `[tool.bench.frappe-dependencies]`), Python 3.14 wie im Image.
+- **Optional.** Automatisierungsbote ist im Image, aber die Beispiele installieren es nicht, siehe unten.
+
+Automatisierungsbote automatisiert Geschäftsvorfälle in ERPNext nach Regeln. Nach seinem [README](https://github.com/encircle360-oss/automatisierungsbote/blob/v0.1.0/README.de.md) durchläuft jede Entscheidung feste Prüfungen, landet in einer Prüfliste, wenn sie nicht sicher ist, und wird in einem Entscheidungsprotokoll festgehalten. Das erste Paket, Buchhaltung, bucht aus Bank- und PayPal-Daten: Umbuchungen zwischen eigenen Konten, die Zahlung einer offenen Rechnung, Gebühren sowie Zahlungen an Behörden und Löhne gegen gebuchte Verbindlichkeiten.
+
+**Status: im Aufbau, noch nichts ist einsatzfähig.** Die App lässt sich auf ERPNext 16 installieren und zeigt ihren Arbeitsbereich, automatisiert aber nichts; ihr README bittet, sie nicht auf einer Site mit echten Daten zu installieren und nicht für die echte Buchhaltung zu verwenden, siehe [Haftungsausschluss](https://github.com/encircle360-oss/automatisierungsbote/blob/v0.1.0/README.de.md#haftungsausschluss).
+
+Was die App auf einer Site anlegt:
+
+| Was | Name | Wofür |
+|---|---|---|
+| DocTypes des Kerns | Regel (Automation Rule) mit Bedingung (Automation Rule Condition), Entscheidung (Automation Decision) mit Prüfung (Automation Decision Check), Automatisierungs-Einstellungen (Automation Company Settings) | Regelversionen, die ein Manager schreibt und freigibt; das Entscheidungsprotokoll, das nur die App schreibt; die Einstellungen je Unternehmen mit seinem handelnden Benutzer |
+| DocTypes des Pakets Buchhaltung | Einstellungen für Bankbuchungen (Bank Posting Settings) mit Gesperrte Gegenseite (Bank Posting Stop Counterparty) | die Einstellungen des Pakets je Unternehmen mit ihrer Sperrliste |
+| Rollen | Automatisierungsbote Manager, Automatisierungsbote | wer Regeln freigibt und Entscheidungen bearbeitet; der handelnde Benutzer, in dessen Namen die App Dokumente erzeugt |
+| Felder an ERPNext | `automation_decision` an Buchungssatz (Journal Entry) und Zahlung (Payment Entry) | verknüpft einen Beleg des Pakets mit der Entscheidung, für die er gebucht wurde; schreibgeschützt, die einzigen Felder, die die App DocTypes von ERPNext hinzufügt |
+| Hooks | `on_submit` jedes Dokuments, ein geplanter Durchlauf alle 15 Minuten | die Engine, die gebuchte Dokumente im Hintergrund auswertet, siehe unten |
+| Arbeitsbereich und Seitenleiste | Automatisierungsbote | mit der Karte „Offene Vorschläge“, einem Eintrag in der Leiste des Desks und dem Kasten „Über Automatisierungsbote“ mit der installierten Version |
+
+Die Rollen und die Felder `automation_decision` legt die App bei der Installation und bei jedem `bench migrate` an. Der Hook auf das Buchen gilt für jedes Dokument der Site, lässt das Buchen aber nie scheitern und plant eine Auswertung nur ein, wenn ein Auslöser eines Pakets gilt, für das Paket Buchhaltung also für gebuchte Banktransaktionen (Bank Transaction), und das Unternehmen in seinen Automatisierungs-Einstellungen Dokumente auswertet. Ohne solche Einstellungen wertet die App nichts aus. Ausgewertet wird als handelnder Benutzer des Unternehmens im Hintergrund, also in einem Worker; automatisch ausgeführt wird nur ein sicherer Fall einer Regel im Modus Automatisch, solange das Unternehmen die automatische Ausführung erlaubt; sonst bleibt es bei einer Entscheidung im Protokoll, etwa einem Vorschlag in der Prüfliste. Siehe [Engine](https://github.com/encircle360-oss/automatisierungsbote/blob/v0.1.0/docs/de/engine.md) und [Betrieb](https://github.com/encircle360-oss/automatisierungsbote/blob/v0.1.0/docs/de/operation.md).
+
+- **Mit oder ohne Bankbote.** Das Paket Buchhaltung liest die Banktransaktion aus den Standardfeldern von ERPNext 16. Die strukturierten Felder, die [Bankbote](#bankbote) ab v0.7.0 an Bank Transaction anlegt, etwa `bankbote_end_to_end_id` und `bankbote_paypal_bank_reference_id`, liest es zusätzlich, wo die Site sie hat; ohne sie ist der Wert unbekannt. Siehe [Was das Paket liest](https://github.com/encircle360-oss/automatisierungsbote/blob/v0.1.0/docs/de/accounting.md#was-das-paket-liest).
+- **Modellschritte sind optional.** Eine Regel kann einem Sprachmodell eine begrenzte Frage stellen, nur wenn das Unternehmen Modellschritte in seinen Automatisierungs-Einstellungen erlaubt. Die Modelle richtet man im Flow-Modul von Frappe mit Flow Provider und Flow Model ein; die App bringt dafür keinen eigenen DocType mit und ruft das Modell im Hintergrundauftrag auf, ohne den Flow-Server. Welches Modell verwendet wird, und damit, wohin die Fakten gehen, die eine Vorlage sendet, wählt der Betreiber. Siehe [Modellschritte](https://github.com/encircle360-oss/automatisierungsbote/blob/v0.1.0/docs/de/model-steps.md#einrichtung).
+
+Installieren und entfernen: Wer Automatisierungsbote ausprobieren will, nimmt `--install-app automatisierungsbote` nach `bankbote` in `create-site` von [examples/compose.yaml](../examples/compose.yaml) oder `automatisierungsbote` in die Liste des Helm-Beispiels in [Betrieb](betrieb.md#auf-kubernetes) auf, oder installiert es auf einer bestehenden Site:
+
+```bash
+docker compose exec backend bench --site <site> install-app automatisierungsbote
+```
+
+Meldet bench dabei „App automatisierungsbote not in apps.txt“, fehlt die App in der Liste im Volume `sites`, siehe [Updates](betrieb.md#updates).
+
+Entfernen geht mit `bench --site <site> uninstall-app automatisierungsbote`. Frappe löscht dann die Tabellen der DocTypes der App, das Entscheidungsprotokoll eingeschlossen, und das Modul mit Arbeitsbereich und Seitenleiste; die App entfernt ihren Eintrag in der Leiste, den Kasten „Über Automatisierungsbote“, die Felder `automation_decision` an Buchungssatz und Zahlung, beide Rollen mit jeder Zuweisung und jedem Recht, Historie und Zeitleiste ihrer DocTypes, den geplanten Durchlauf mit seinem Protokoll und die Einträge der Engine im Error Log (`automatisierungsbote/install.py`). Das löscht alle Daten der App auf der Site, also vorher sichern, siehe [Sicherungen](betrieb.md#sicherungen).
+
+Im Image: Der Site-Test installiert die App mit allen anderen auf einer frischen Site und prüft, dass sie mit der Version des gepinnten Tags installiert ist, dass ihre DocTypes, ihre beiden Rollen, ihr Arbeitsbereich und die Felder `automation_decision` an Buchungssatz und Zahlung da sind. Zum Schluss entfernt er sie mit `bench --site <site> uninstall-app automatisierungsbote --yes` und prüft, dass DocTypes, Rollen, Arbeitsbereich und Felder weg sind, dass `bench migrate` danach durchläuft und dass das Backend die Site weiter ausliefert.
+
 ## Briefbote
 
 - **Repository:** [encircle360-oss/briefbote](https://github.com/encircle360-oss/briefbote), Lizenz AGPL-3.0-or-later
@@ -289,6 +330,7 @@ Für Steuermeldungen gilt der [Haftungsausschluss von Steuerbote](https://github
 - **CRM und Insights:** CRM v16.5.0 bringt selbst eine Arbeitsmappe „CRM“ für Insights mit (`crm/fcrm/insights_workbook`), die Insights bei der Installation von CRM importiert.
 - **CRM und ERPNext:** CRM legt auf Wunsch Kunden in ERPNext an und gleicht Artikel ab, siehe [CRM](#crm). Lead und Chance von ERPNext bleiben daneben bestehen; welches CRM eine Firma nutzt, entscheidet sie.
 - **Bankbote und banking:** Die Banktransaktionen, die der Bankbote Connector liefert, gleicht der Bankabgleich Beta von banking ab wie Umsätze aus anderen Quellen.
+- **Automatisierungsbote und Bankbote:** Das Paket Buchhaltung von Automatisierungsbote liest die strukturierten Bankdaten, die Bankbote an Bank Transaction anlegt und der Bankbote Connector füllt, wo die Site sie hat, siehe [Automatisierungsbote](#automatisierungsbote).
 - **Briefbote, eu_einvoice und erpnext_pdf-on-submit:** eu_einvoice bettet sein XML auch in das PDF eines Druckformats von Briefbote ein, wenn es über den PDF-Download entsteht. PDF on Submit hängt beim Buchen ein PDF mit dem Druckformat seiner Einstellungen an; mit „Rechnung“ entsteht so das PDF, das aufbewahrt wird.
 
 ## Nicht im Image

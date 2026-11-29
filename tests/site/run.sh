@@ -242,6 +242,49 @@ if [[ " ${names[*]} " == *" bankbote "* ]]; then
 	echo "the role Bankbote has the rules $custom in Custom DocPerm"
 fi
 
+# Automatisierungsbote makes the DocTypes and the workspace of its module, its two roles and the custom field
+# automation_decision on Journal Entry and Payment Entry on install and on every migrate (automatisierungsbote/install.py).
+# The app is optional, so the test removes it again at its end.
+readonly AUTOMATISIERUNGSBOTE_DOCTYPES='["Automation Company Settings","Automation Decision","Automation Decision Check","Automation Rule","Automation Rule Condition","Bank Posting Settings","Bank Posting Stop Counterparty"]'
+readonly AUTOMATISIERUNGSBOTE_ROLES='["Automatisierungsbote","Automatisierungsbote Manager"]'
+readonly AUTOMATISIERUNGSBOTE_FIELDS='["Journal Entry","Payment Entry"]'
+
+# The sorted values of a field of the documents that match the filters, as a JSON list. bench execute prints nothing
+# for an empty list, and only a failure of bench is an error.
+sorted_values() {
+	local output
+	output=$(bench_output --site "$SITE" execute frappe.get_all --args "[\"$1\"]" \
+		--kwargs "{\"filters\": $2, \"pluck\": \"$3\"}") || return 1
+	output=$(sed -n '/^\[/p' <<<"$output" | tail -n 1)
+	jq -c sort <<<"${output:-[]}"
+}
+
+# What a site holds of Automatisierungsbote, one list per line: DocTypes, roles, workspaces and the DocTypes that carry
+# its custom field.
+automatisierungsbote_parts() {
+	sorted_values DocType '{"module": "Automatisierungsbote"}' name &&
+		sorted_values Role '{"name": ["in", ["Automatisierungsbote", "Automatisierungsbote Manager"]]}' name &&
+		sorted_values Workspace '{"name": "Automatisierungsbote"}' name &&
+		sorted_values "Custom Field" '{"fieldname": "automation_decision"}' dt
+}
+
+if [[ " ${names[*]} " == *" automatisierungsbote "* ]]; then
+	step "Automatisierungsbote: its version, DocTypes, roles, workspace and the field automation_decision"
+	release=$(jq -r '.[] | select(.url == "https://github.com/encircle360-oss/automatisierungsbote") | .branch' "$apps_json")
+	# bench execute prints a string it returns without its quotes.
+	version=$(bench_output --site "$SITE" execute frappe.db.get_value \
+		--args '["Installed Application", {"app_name": "automatisierungsbote"}, "app_version"]' | tail -n 1)
+	[[ "$version" == "${release#v}" ]] ||
+		fail "$SITE has Automatisierungsbote in the version $version, not the one of the pinned tag $release"
+	echo "$SITE has Automatisierungsbote ${release#v}"
+	parts=$(automatisierungsbote_parts) || fail "the parts of Automatisierungsbote on $SITE could not be read"
+	expected=$(printf '%s\n' "$AUTOMATISIERUNGSBOTE_DOCTYPES" "$AUTOMATISIERUNGSBOTE_ROLES" '["Automatisierungsbote"]' \
+		"$AUTOMATISIERUNGSBOTE_FIELDS")
+	[[ "$parts" == "$expected" ]] ||
+		fail "$SITE holds of Automatisierungsbote the DocTypes, roles, workspace and fields $parts, not $expected"
+	printf '%s\n' "$parts"
+fi
+
 step "making $SITE the default site"
 in_bench bench use "$SITE"
 
@@ -548,7 +591,8 @@ echo "nginx serves $theme_url with the custom SCSS compiled against Bootstrap"
 # What users print: ERPNext's own format of the Sales Invoice and every format of Briefbote and Steuerbote, downloaded
 # through nginx with both generators, the way the print view does it; the formats of Briefbote also directly, with
 # their fonts and the glyph advances of Chromium measured (tests/site/site_test_printouts.py). The seeds of the apps
-# write the documents; the step comes last because they complete the setup of the site. The service site is nginx
+# write the documents; the step comes after every other check of the site with all apps because they complete its
+# setup. The service site is nginx
 # under the name of the site on port 80, which wkhtmltopdf in the backend loads the print stylesheet from.
 step "printouts: ERPNext, Briefbote and Steuerbote as PDF with wkhtmltopdf and Chromium"
 "${compose[@]}" up --detach --no-deps site
@@ -572,3 +616,26 @@ fi
 	--workdir /home/frappe/frappe-bench/sites --volume "$here:/opt/site-test:ro" \
 	--env PYTHONPATH=/opt/site-test --env PYTHONDONTWRITEBYTECODE=1 \
 	bench -m site_test_printouts "$SITE" "http://$SITE" || fail "a printout failed"
+
+# Removing an optional app must leave a site that migrates and serves: Frappe drops the tables and the module of
+# Automatisierungsbote, and the app removes its roles and its custom fields on Journal Entry and Payment Entry.
+if [[ " ${names[*]} " == *" automatisierungsbote "* ]]; then
+	step "Automatisierungsbote: uninstall-app and bench migrate leave a working site"
+	removed=$(in_bench bench --site "$SITE" uninstall-app automatisierungsbote --yes 2>&1) ||
+		fail "bench uninstall-app automatisierungsbote failed: $removed"
+	installed=$(bench_output --site "$SITE" list-apps --format json | sed -n '/^{/,$p')
+	if jq -e --arg site "$SITE" '.[$site] | index("automatisierungsbote")' <<<"$installed" >/dev/null; then
+		fail "Automatisierungsbote is still installed on $SITE: $removed"
+	fi
+	parts=$(automatisierungsbote_parts) || fail "the parts of Automatisierungsbote on $SITE could not be read"
+	[[ "$parts" == $'[]\n[]\n[]\n[]' ]] ||
+		fail "$SITE still holds DocTypes, roles, workspace or fields of Automatisierungsbote: $parts"
+	echo "$SITE holds no DocType, role, workspace or field of Automatisierungsbote"
+	migrate=$(in_bench bench --site "$SITE" migrate 2>&1) || fail "bench migrate after the removal failed: $migrate"
+	echo "bench migrate ran through"
+	expect_backend_answers "after Automatisierungsbote was removed"
+	login=$("${compose[@]}" exec -T backend curl -fsS -H "Host: $SITE" http://localhost:8000/login) ||
+		fail "the backend does not serve the login page after Automatisierungsbote was removed"
+	grep -qi '<html' <<<"$login" || fail "the login page is no HTML after Automatisierungsbote was removed"
+	echo "the backend answers the ping and serves the login page"
+fi
