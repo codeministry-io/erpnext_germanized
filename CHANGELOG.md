@@ -4,6 +4,17 @@ Alle nennenswerten Änderungen an erpnext_germanized stehen in dieser Datei. Das
 
 ## Unveröffentlicht
 
+## [16.61.0-11] - 2026-11-29
+
+### Hinzugefügt
+
+- [Automatisierungsbote v0.1.0](https://github.com/encircle360-oss/automatisierungsbote/releases/tag/v0.1.0), neu im Image und optional: Die App automatisiert Geschäftsvorfälle in ERPNext nach Regeln, jede Entscheidung durchläuft feste Prüfungen, landet in einer Prüfliste, wenn sie nicht sicher ist, und wird in einem Entscheidungsprotokoll festgehalten; das erste Paket bucht aus Bank- und PayPal-Daten. Lizenz AGPL-3.0-or-later. **Automatisierungsbote ist im Aufbau, noch nichts davon ist einsatzfähig**, und sein README bittet, die App nicht auf einer Site mit echten Daten zu installieren. Die Beispiele installieren sie deshalb nicht, und auf Sites ohne die App ändert sich nichts. Wer sie auf einer Test-Site ausprobieren will, ergänzt `--install-app automatisierungsbote` nach `bankbote` oder installiert sie mit `bench --site <site> install-app automatisierungsbote`; meldet bench „App automatisierungsbote not in apps.txt“, siehe [Betrieb](docs/betrieb.md#updates). Bei der Installation und bei jedem `bench migrate` legt die App ihre Rollen `Automatisierungsbote Manager` und `Automatisierungsbote` und das Feld `automation_decision` an Buchungssatz und Zahlung an; dazu kommen ihre DocTypes, ein Hook auf das Buchen jedes Dokuments und ein geplanter Durchlauf alle 15 Minuten, die nur für Unternehmen mit eigenen Automatisierungs-Einstellungen etwas auswerten. Die App arbeitet mit oder ohne Bankbote und liest dessen strukturierte Bankdaten an Bank Transaction, wo die Site sie hat; Modellschritte sind optional und nutzen die Flow Models von Frappe. Entfernen mit `bench --site <site> uninstall-app automatisierungsbote` löscht alle ihre Daten. Automatisierungsbote hat eine eigene Versionsreihe und steht in `INDEPENDENTLY_VERSIONED`, so dass `bump` es innerhalb der Hauptversion 0 anhebt. Einzelheiten in [Apps](docs/apps.md#automatisierungsbote).
+- Der Site-Test installiert Automatisierungsbote mit allen anderen Apps und prüft die installierte Version, die DocTypes, die beiden Rollen, den Arbeitsbereich und die Felder `automation_decision` an Journal Entry und Payment Entry. Zum Schluss entfernt er die App mit `bench --site <site> uninstall-app automatisierungsbote --yes` und prüft, dass nichts davon bleibt, dass `bench migrate` danach durchläuft und dass das Backend die Site weiter ausliefert.
+
+### Geändert
+
+- Der Hinweis zum Status im README nennt das Image `16.61.0-11`.
+
 ## [16.61.0-10] - 2026-11-29
 
 ### Geändert
