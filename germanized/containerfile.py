@@ -1,6 +1,9 @@
-"""The pins of the Containerfile: the defaults of its ARG instructions and the image of its first FROM."""
+"""The pins of the Containerfile: the defaults of its ARG instructions and the image of its first FROM; and the
+files it takes into the image, its ENTRYPOINT and its header."""
 
+import json
 import re
+from dataclasses import dataclass
 from pathlib import Path
 
 CONTAINERFILE = Path("Containerfile")
@@ -73,3 +76,94 @@ def split_digest(reference: str) -> tuple[str, str | None]:
 def pins(text: str) -> dict[str, str]:
 	"""The defaults of the build arguments in PIN_ARGS, in that order."""
 	return {name: arg_default(text, name) for name in PIN_ARGS}
+
+
+@dataclass(frozen=True)
+class Download:
+	"""A file that an ADD instruction fetches from a URL."""
+
+	url: str
+	destination: str
+	checksum: str | None
+
+
+def instructions(text: str) -> list[tuple[str, str]]:
+	"""Each instruction as its keyword in upper case and its arguments, continued lines joined, comments left out."""
+	found = []
+	current = ""
+	for line in text.splitlines():
+		stripped = line.strip()
+		if not stripped or stripped.startswith("#"):
+			continue
+		if stripped.endswith("\\"):
+			current += stripped.removesuffix("\\").strip() + " "
+			continue
+		current += stripped
+		found.append(current)
+		current = ""
+	if current.strip():
+		found.append(current.strip())
+	return [
+		(keyword.upper(), arguments.strip()) for keyword, _, arguments in (i.partition(" ") for i in found)
+	]
+
+
+def entrypoint(text: str) -> list[str]:
+	"""The command of the last ENTRYPOINT, which has to be in exec form."""
+	found = [arguments for keyword, arguments in instructions(text) if keyword == "ENTRYPOINT"]
+	if not found:
+		raise ValueError("the Containerfile has no ENTRYPOINT")
+	try:
+		command = json.loads(found[-1])
+	except json.JSONDecodeError:
+		command = None
+	if not isinstance(command, list) or not all(isinstance(word, str) for word in command):
+		raise ValueError("the ENTRYPOINT of the Containerfile is not in exec form")
+	return command
+
+
+def _paths(keyword: str, text: str) -> list[tuple[list[str], list[str]]]:
+	"""The flags and the paths of each instruction with the keyword."""
+	found = []
+	for name, arguments in instructions(text):
+		if name == keyword:
+			words = arguments.split()
+			found.append(
+				([w for w in words if w.startswith("--")], [w for w in words if not w.startswith("--")])
+			)
+	return found
+
+
+def copied_files(text: str) -> list[tuple[str, str]]:
+	"""The source in the build context and the destination of each file that a COPY without --from takes."""
+	return [
+		(source, paths[-1])
+		for flags, paths in _paths("COPY", text)
+		if not any(flag.startswith("--from=") for flag in flags)
+		for source in paths[:-1]
+	]
+
+
+def downloads(text: str) -> list[Download]:
+	"""The files that ADD fetches from a URL, with destination and the checksum of --checksum, None without one."""
+	found = []
+	for flags, paths in _paths("ADD", text):
+		checksums = [flag.removeprefix("--checksum=") for flag in flags if flag.startswith("--checksum=")]
+		found.extend(
+			Download(source, paths[-1], checksums[0] if checksums else None)
+			for source in paths[:-1]
+			if "://" in source
+		)
+	return found
+
+
+def header(text: str) -> str:
+	"""The comment lines before the first instruction, without their #."""
+	lines = []
+	for line in text.splitlines():
+		stripped = line.strip()
+		if stripped and not stripped.startswith("#"):
+			break
+		if stripped:
+			lines.append(stripped.removeprefix("#").strip())
+	return "\n".join(lines)

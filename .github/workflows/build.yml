@@ -8,6 +8,7 @@ on:
       - apps.json
       - build.sh
       - germanized/**
+      - image/**
       - tests/site/**
       - LICENSES/**
       - .github/actions/**
@@ -18,6 +19,7 @@ on:
       - apps.json
       - build.sh
       - germanized/**
+      - image/**
       - tests/site/**
       - LICENSES/**
       - .github/actions/**

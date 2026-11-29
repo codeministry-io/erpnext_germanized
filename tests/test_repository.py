@@ -6,14 +6,25 @@ from pathlib import Path
 import pytest
 
 from germanized.apps import load_apps, validate
-from germanized.containerfile import base_image, frappe_tag, pins, split_digest
+from germanized.containerfile import (
+	base_image,
+	copied_files,
+	downloads,
+	entrypoint,
+	frappe_tag,
+	header,
+	pins,
+	split_digest,
+)
 from germanized.versions import write_apps
 
 ROOT = Path(__file__).resolve().parents[1]
 APPS_JSON = ROOT / "apps.json"
 CONTAINERFILE = ROOT / "Containerfile"
+IMAGE_WORKFLOW = ROOT / ".github" / "workflows" / "build.yml"
 PRE_COMMIT_CONFIG = ROOT / ".pre-commit-config.yaml"
 REQUIREMENTS_DEV = ROOT / "requirements-dev.txt"
+FRAPPE_DOCKER_FILES = "https://raw.githubusercontent.com/frappe/frappe_docker/"
 
 
 def hook_revisions() -> dict[str, str]:
@@ -90,3 +101,69 @@ def test_the_labels_name_the_image_its_maker_and_where_to_read_about_it():
 		"documentation": f"{repository}#readme",
 	}
 	assert labels["description"].startswith("ERPNext 16 for German companies")
+
+
+def frappe_docker_downloads() -> dict[str, str]:
+	"""The destination of each file the Containerfile fetches from frappe_docker, by its path in the release."""
+	fetched = {}
+	for download in downloads(CONTAINERFILE.read_text(encoding="utf-8")):
+		if download.url.startswith(FRAPPE_DOCKER_FILES):
+			_, path = download.url.removeprefix(FRAPPE_DOCKER_FILES).split("/", 1)
+			fetched[path] = download.destination
+	return fetched
+
+
+def test_the_files_of_frappe_docker_come_unchanged_from_one_release():
+	# The header lists every change against frappe_docker; its scripts stay as published, so that the next release
+	# can be compared with them and a changed file fails the build.
+	fetched = [
+		download
+		for download in downloads(CONTAINERFILE.read_text(encoding="utf-8"))
+		if download.url.startswith(FRAPPE_DOCKER_FILES)
+	]
+	assert len({download.url.removeprefix(FRAPPE_DOCKER_FILES).split("/")[0] for download in fetched}) == 1
+	assert all(download.checksum for download in fetched)
+	assert {
+		"resources/core/main-entrypoint.sh",
+		"resources/core/start.sh",
+	} <= frappe_docker_downloads().keys()
+
+
+def test_the_entrypoint_runs_the_one_of_frappe_docker_and_then_the_one_of_this_repository():
+	# frappe_docker's entrypoint links the assets and execs its arguments, which start with the script of this
+	# repository, so docker compose and the Helm chart keep the ENTRYPOINT when they set only the command.
+	text = CONTAINERFILE.read_text(encoding="utf-8")
+	assert entrypoint(text) == [
+		frappe_docker_downloads()["resources/core/main-entrypoint.sh"],
+		"/usr/local/bin/germanized-entrypoint.sh",
+	]
+	assert ("image/germanized-entrypoint.sh", "/usr/local/bin/germanized-entrypoint.sh") in copied_files(text)
+
+
+def test_the_header_names_every_file_the_image_takes_from_this_repository():
+	text = CONTAINERFILE.read_text(encoding="utf-8")
+	sources = [source for source, _ in copied_files(text)]
+	assert sources
+	for source in sources:
+		assert (ROOT / source).is_file()
+		assert source in header(text)
+
+
+def workflow_paths() -> list[list[str]]:
+	"""The path filters of the workflow Image, one list per event."""
+	text = IMAGE_WORKFLOW.read_text(encoding="utf-8")
+	return [
+		re.findall(r"^\s*- (\S+)$", block, re.MULTILINE)
+		for block in re.findall(r"^\s*paths:\n((?:\s*- \S+\n)+)", text, re.MULTILINE)
+	]
+
+
+def test_the_image_is_built_and_tested_when_a_file_it_takes_from_this_repository_changes():
+	filters = workflow_paths()
+	assert len(filters) == 2
+	for source, _ in copied_files(CONTAINERFILE.read_text(encoding="utf-8")):
+		for paths in filters:
+			assert any(
+				source == path or (path.endswith("/**") and source.startswith(path.removesuffix("**")))
+				for path in paths
+			), f"{source} is not in the paths of {IMAGE_WORKFLOW.name}"

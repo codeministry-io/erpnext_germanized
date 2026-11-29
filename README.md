@@ -16,6 +16,7 @@ Elektronische Kontoauszüge bringt die enthaltene App [Bankbote](https://github.
 - **Deutsche Apps.** Registerangaben, Prüfung der USt-IdNr., Summen- und Saldenliste, DATEV-Export, E-Rechnungen nach XRechnung und ZUGFeRD, Bankanbindung, elektronische Kontoauszüge, die Steuermeldungen an ELSTER von der Umsatzsteuer-Voranmeldung bis zur E-Bilanz und Druckformate nach DIN 5008 kommen als eigene Apps dazu, siehe [Enthaltene Apps](#enthaltene-apps).
 - **Versionen aus `apps.json`.** Jede App ist auf ein Release-Tag gepinnt, nie auf einen Branch; erpnext_germany vorübergehend auf ein Tag eines Forks, siehe unten. `apps.json` ist die einzige Liste der Apps. Das Tag von Frappe steht als Vorgabe von `FRAPPE_BRANCH` im `Containerfile`.
 - **Updates durch Tag-Wechsel.** Ein Update ist ein anderes Image-Tag und danach `bench migrate`. Sites, Dateien und Datenbank liegen in Volumes und bleiben erhalten.
+- **Flow ohne Handgriffe.** Im Container des Webservers startet das Image den Flow-Server von Frappe, den das Agenten-Modul Flow ab Frappe v16.61.0 braucht, und startet ihn neu, wenn er endet, auch nach jedem Neustart des Containers. Mit docker compose erreichen ihn auch Worker und Scheduler; auf Kubernetes mit dem Helm-Chart nur der Pod des Webservers. `GERMANIZED_FLOW_SERVER=off` schaltet das ab, siehe [Betrieb](docs/betrieb.md#flow-server).
 - **Site-Test in der CI.** Vor jeder Veröffentlichung installiert die CI alle Apps auf einer frischen Site, druckt mit wkhtmltopdf und mit Chromium die Formate von ERPNext, Briefbote und Steuerbote und prüft, dass das Backend antwortet. Ein Image, das den Test nicht besteht, wird nicht veröffentlicht.
 - **SBOM und Provenance.** Zu jedem veröffentlichten Image erzeugt die CI eine Stückliste der enthaltenen Pakete (SBOM) und eine signierte Herkunftsangabe (Build Provenance), die `gh attestation verify` prüft.
 - **`linux/amd64` und `linux/arm64`.** Releases nach 16.60.0-12 und `main` gibt es für beide Plattformen: Ihre Tags nennen einen Index mit je einem Image, und Docker wählt das passende. Die Releases bis 16.60.0-12 gibt es nur für `linux/amd64`. Die CI baut jede Plattform nativ und lässt den Site-Test auf jeder laufen. ERiC für Steuerbote gibt es nur für Linux x86_64: Prüfen, Testsenden und Senden über ERiC gehen nur mit `linux/amd64`, die Abgabe als XML-Datei über Mein ELSTER geht auch mit `linux/arm64`, siehe [Steuerbote](docs/apps.md#steuerbote).
@@ -118,7 +119,7 @@ Was beim Hinzufügen oder Entfernen einer App sonst zu tun ist, steht in [Entwic
 ## Dokumentation
 
 - [Architektur](docs/architektur.md): Stufen des Containerfile, `apps.json` als Build-Secret, Inhalt des Images, Herkunft der deutschen Teile
-- [Betrieb](docs/betrieb.md): docker compose, Kubernetes, Volumes, Sicherungen, Updates, Scheduler und Worker, Reverse Proxy
+- [Betrieb](docs/betrieb.md): docker compose, Kubernetes, Volumes, Sicherungen, Updates, Scheduler und Worker, Flow-Server, Reverse Proxy
 - [Versionierung](docs/versionierung.md): Tags, Revisionen, Release-Prozess, Pinnen
 - [Apps](docs/apps.md): jede App mit Zweck, Lizenz, deutschen Besonderheiten und Einrichtung
 - [Entwicklung](docs/entwicklung.md): Aufbau, Werkzeuge, Tests, CI, lokaler Build, Apps hinzufügen und entfernen
