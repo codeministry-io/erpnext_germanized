@@ -4,6 +4,13 @@ Alle nennenswerten Änderungen an erpnext_germanized stehen in dieser Datei. Das
 
 ## Unveröffentlicht
 
+## [16.61.0-10] - 2026-11-29
+
+### Geändert
+
+- [Bankbote v0.7.0](https://github.com/encircle360-oss/bankbote/releases/tag/v0.7.0): Die App legt an Bank Transaction den Abschnitt „Strukturierte Bankdaten“ mit eigenen Feldern an (Ende-zu-Ende-Referenz, Mandatsreferenz, Gläubiger-ID, Geschäftsvorfallcode mit Ergänzung, Purpose Code, PayPals Bankreferenz, ID des zugehörigen PayPal-Vorgangs, Originalwährung und Originalbetrag), und `bankbote.api.ping` nennt sie. `bench migrate` legt die Felder an; sie sind nur lesbar, und nichts in ERPNext hängt von ihnen ab. Gefüllt werden sie vom Bankbote Connector ab v0.7.0, der nicht im Image ist. Zwischen v0.5.0 und v0.7.0 hat sich an der App sonst nichts geändert; die Änderungen von v0.5.1 und v0.6.0 betreffen den Connector.
+- Der Site-Test prüft, dass `bankbote.api.ping` die Felder für strukturierte Bankdaten nennt.
+
 ## [16.61.0-9] - 2026-11-29
 
 ### Hinzugefügt

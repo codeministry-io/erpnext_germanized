@@ -218,6 +218,8 @@ if [[ " ${names[*]} " == *" bankbote "* ]]; then
 	ping=$(bench_output --site "$SITE" execute bankbote.api.ping | tail -n 1)
 	jq -e --arg version "${release#v}" '.app == "bankbote" and .version == $version' <<<"$ping" >/dev/null ||
 		fail "bankbote.api.ping answered $ping, not the version of the pinned tag $release"
+	jq -e '(.bank_transaction_fields | index("bankbote_end_to_end_id")) != null and (.bank_transaction_fields | index("bankbote_paypal_bank_reference_id")) != null' <<<"$ping" >/dev/null ||
+		fail "bankbote.api.ping names no structured fields of Bank Transaction: $ping"
 	echo "bankbote.api.ping answers $ping"
 	role=$(bench_output --site "$SITE" execute frappe.db.exists --args '["Role", "Bankbote"]' | tail -n 1)
 	[[ "$role" == Bankbote ]] || fail "$SITE has no role Bankbote: $role"
