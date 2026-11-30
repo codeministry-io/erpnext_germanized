@@ -41,7 +41,7 @@ Der Default-Branch ist `fork`. `main` bleibt ein unveränderter Spiegel von upst
   Der Betrieb (cm-k8s-cluster) folgt diesen Tags per Renovate.
 - **Spur im Repository:** Zu jedem veröffentlichten Image gehört ein annotierter Git-Tag `cm/<version>-cm<n>`, dessen
   Nachricht den Lauf nennt. Ein Build, dessen Site-Test scheitert, veröffentlicht weder Image noch Git-Tag.
-- **Konflikte:** `CHANGELOG.md` und `README.md` übernimmt der Abgleich immer in der Fassung von upstream. Jede andere
+- **Konflikte:** `CHANGELOG.md`, `README.md`, `apps.json` und `docs/apps.md` übernimmt der Abgleich immer in der Fassung von upstream. Jede andere
   Datei mit Konflikt lässt den Lauf scheitern und öffnet ein Issue mit Tag und Dateiliste; gepusht wird dann nichts.
   Gelöst wird von Hand, mit dem Tag aus dem Issue:
 
@@ -49,7 +49,7 @@ Der Default-Branch ist `fork`. `main` bleibt ein unveränderter Spiegel von upst
   git fetch upstream --tags
   git switch fork && git pull
   git merge --no-ff <tag>                       # Konflikte lösen
-  git checkout <tag> -- CHANGELOG.md README.md
+  git checkout <tag> -- CHANGELOG.md README.md apps.json docs/apps.md
   echo <tag> > fork/upstream-tag
   git commit -am "merge upstream <tag>"
   git push origin fork
