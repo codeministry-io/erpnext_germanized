@@ -183,7 +183,7 @@ Auf Kubernetes gilt dieselbe Reihenfolge: Sicherung über `jobs.backup`, neues `
 
 ## Scheduler und Worker
 
-- **Scheduler.** Der Dienst `scheduler` (`bench schedule`) startet die geplanten Jobs aller Sites. Davon hängen etwa Versand und Abruf von E-Mails ab, ebenso die regelmäßige Prüfung der USt-IdNr. in erpnext_germany: Der Scheduler legt die Prüfungen an, die Abfrage bei VIES läuft dann als Hintergrundjob in der Queue `long`. Der Einrichtungsassistent schaltet den Scheduler einer Site ein. Den Zustand zeigt `docker compose exec backend bench --site <site> scheduler status`.
+- **Scheduler.** Der Dienst `scheduler` (`bench schedule`) startet die geplanten Jobs aller Sites. Davon hängen etwa Versand und Abruf von E-Mails ab, ebenso die Wartezeit der Bestätigung der USt-IdNr. nach einer Änderung des Partners in Steuerbote (ein Eintrag alle fünf Minuten) und die regelmäßige Prüfung der USt-IdNr. in erpnext_germany: Der Scheduler legt die Prüfungen an, die Abfrage bei VIES läuft dann als Hintergrundjob in der Queue `long`. Der Einrichtungsassistent schaltet den Scheduler einer Site ein. Den Zustand zeigt `docker compose exec backend bench --site <site> scheduler status`.
 - **Worker.** Hintergrundjobs laufen in den Diensten `queue-short` und `queue-long`. Lange Jobs, etwa die Übermittlung von Steuerbote und die Prüfung der USt-IdNr. bei VIES, laufen in der Queue `long`, im Beispiel also nur im Dienst `queue-long`. Fehlen die Worker, bleiben Hintergrundjobs liegen, etwa PDFs von PDF on Submit, die im Hintergrund entstehen sollen. `docker compose exec backend bench --site <site> show-pending-jobs` zeigt, was wartet.
 - Mehr Last verteilt sich auf zusätzliche Worker: `docker compose up -d --scale queue-short=2`.
 
