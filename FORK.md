@@ -11,8 +11,12 @@ keinem Abgleich.
 > **Stand 2026-11-29.** Upstream enthält Insights seit 16.61.0-7; der Betrieb läuft seither wieder auf
 > `ghcr.io/encircle360-oss/erpnext_germanized` (Schritt 1 unter „Rückweg auf das upstream-Image“). `fork-image.yml` und
 > `upstream-sync.yml` sind abgeschaltet (Schritt 2), `fork/extra-apps.json` ist leer. Archiviert wird der Fork nicht:
-> er bleibt als Werkstatt-Repo für Beiträge an upstream stehen. Abgeglichen wird bis auf Weiteres von Hand, wie in
-> „Wie der Fork upstream folgt“ beschrieben.
+> er bleibt als Werkstatt-Repo für Beiträge an upstream stehen.
+>
+> **Seit dem 2026-11-30** gleicht `upstream-sync.yml` wieder täglich ab: neuestes upstream-Tag nach `fork`, `main` als
+> Spiegel vorgespult. Ein Image entsteht dabei nicht, solange `fork-image.yml` abgeschaltet ist; der Lauf startet es
+> nur, wenn es aktiv ist. Pushen darf er mit dem Secret `UPSTREAM_SYNC_TOKEN` (fine-grained PAT, Contents und
+> Workflows schreiben), ohne es scheitert er, sobald upstream einen Workflow ändert.
 
 ## Warum es den Fork gibt
 
@@ -29,7 +33,7 @@ Der Default-Branch ist `fork`. `main` bleibt ein unveränderter Spiegel von upst
 
 | Workflow | Wann | Was |
 |---|---|---|
-| `upstream-sync.yml` | täglich 05:23 UTC und auf Knopfdruck | merged das neueste upstream-Tag **direkt** nach `fork`, ohne Pull Request, und startet `fork-image.yml` |
+| `upstream-sync.yml` | täglich 05:23 UTC und auf Knopfdruck | merged das neueste upstream-Tag **direkt** nach `fork`, ohne Pull Request, spult `main` vor und startet `fork-image.yml`, sofern aktiv |
 | `fork-image.yml` | nach jedem Abgleich, bei jedem Push auf `fork` und montags | baut mit den zusätzlichen Apps, führt den Site-Test aus und veröffentlicht nur danach `ghcr.io/codeministry-io/erpnext_germanized:<version>-cm<n>` |
 
 - **Version und Revision:** `<version>` ist das upstream-Tag aus `fork/upstream-tag` ohne `v`, etwa `16.61.0-6`.

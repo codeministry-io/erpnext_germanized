@@ -2,9 +2,14 @@ name: Upstream sync
 
 # Only in the fork codeministry-io/erpnext_germanized, never meant for upstream. Every day (or on demand) it merges
 # the newest release tag of encircle360-oss/erpnext_germanized straight into the branch fork, without a pull
-# request, and starts fork-image.yml, which builds and tests <version>-cm1. CHANGELOG.md and README.md always take
-# upstream's version: the fork keeps its own notes in FORK.md. Any other conflict fails the run, pushes nothing and
-# opens an issue naming the tag and the files. See FORK.md.
+# request, and starts fork-image.yml, which builds and tests <version>-cm1, but only while that workflow is enabled
+# (it is off while the fork is a workshop, see FORK.md). It also fast-forwards main, the plain mirror of upstream's
+# main. CHANGELOG.md and README.md always take upstream's version: the fork keeps its own notes in FORK.md. Any other
+# conflict fails the run, pushes nothing and opens an issue naming the tag and the files. See FORK.md.
+#
+# Token: a GITHUB_TOKEN may not push commits that change .github/workflows/. The secret UPSTREAM_SYNC_TOKEN
+# (fine-grained PAT of codeministry for the forks: Contents and Workflows read/write) can; without it the run fails
+# exactly when upstream touched a workflow.
 #
 # A second job checks whether upstream already ships what the fork exists for; once it does, the fork can go.
 on:
@@ -128,12 +133,33 @@ jobs:
         if: steps.merge.outcome == 'success'
         env:
           GH_TOKEN: ${{ github.token }}
+          PUSH_TOKEN: ${{ secrets.UPSTREAM_SYNC_TOKEN || github.token }}
           NEWEST: ${{ steps.tag.outputs.newest }}
         run: |
           # A plain push, never forced: if fork moved since the checkout, the push fails and tomorrow's run retries.
-          git push --quiet "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/heads/$BASE"
-          gh workflow run fork-image.yml --repo "$GITHUB_REPOSITORY" --ref "$BASE"
-          echo "merged $NEWEST onto $BASE, fork-image.yml builds ${NEWEST#v}-cm1" | tee -a "$GITHUB_STEP_SUMMARY"
+          git push --quiet "https://x-access-token:${PUSH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/heads/$BASE"
+          if [[ $(gh workflow view fork-image.yml --repo "$GITHUB_REPOSITORY" --json state --jq .state) == active ]]; then
+            gh workflow run fork-image.yml --repo "$GITHUB_REPOSITORY" --ref "$BASE"
+            echo "merged $NEWEST onto $BASE, fork-image.yml builds ${NEWEST#v}-cm1" | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo "merged $NEWEST onto $BASE; fork-image.yml is disabled, no image" | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Fast-forward main, the mirror of upstream
+        if: always() && steps.tag.outcome == 'success'
+        env:
+          PUSH_TOKEN: ${{ secrets.UPSTREAM_SYNC_TOKEN || github.token }}
+        run: |
+          git fetch --quiet --no-tags "$UPSTREAM_REPO" main
+          upstream=$(git rev-parse FETCH_HEAD)
+          git fetch --quiet --no-tags origin main
+          if ! git merge-base --is-ancestor origin/main "$upstream"; then
+            echo "::error::main has commits upstream does not have; it must stay a plain mirror. Nothing pushed."
+            exit 1
+          fi
+          git push --quiet "https://x-access-token:${PUSH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" \
+            "$upstream:refs/heads/main"
+          echo "main: upstream ${upstream:0:7}" | tee -a "$GITHUB_STEP_SUMMARY"
 
   exit-condition:
     name: Check whether the fork can go
