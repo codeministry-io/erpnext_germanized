@@ -4,6 +4,15 @@ Alle nennenswerten Änderungen an erpnext_germanized stehen in dieser Datei. Das
 
 ## Unveröffentlicht
 
+## [16.61.0-15] - 2026-11-30
+
+### Geändert
+
+- [Bankbote v0.8.1](https://github.com/encircle360-oss/bankbote/releases/tag/v0.8.1): Der Bankabgleich zeigt das Dokument eines Kandidaten neben der Buchung, vergleicht den Namen der Gegenseite Wort für Wort mit den Namen und Aliasen der Parteien, ohne Ähnlichkeitswert, und markiert die passenden Wörter in der Zeile. Er ordnet die Kandidaten nach ihren Belegen, zeigt schwache blass und IBANs vollständig, zählt bis zu 5.000 offene Zeilen und nimmt als Geldtransitkonto nur noch ein einfaches Aktivkonto; Einstellungen mit einem anderen Konto behalten es und warnen beim nächsten Speichern. Dazu die Befunde des ersten Tests im Browser. Für PayPal-Zeilen trägt das Feld des Geschäftsvorfallcodes jetzt auch den T-Code, wenn der Connector ab v0.8.1 liefert; die App beschreibt das Feld entsprechend. Neue DocTypes, Seiten oder Rollen kommen nicht dazu, und die Rechte der Rolle `Bankbote` bleiben, wie sie waren. Einzelheiten in [Apps](docs/apps.md#bankbote).
+- [Automatisierungsbote v0.5.0](https://github.com/encircle360-oss/automatisierungsbote/releases/tag/v0.5.0), weiter optional und von den Beispielen nicht installiert: die Partei der Gegenseite aus den Stammdaten und SEPA-Kennungen aus der Beschreibung, die Aktionen Zahlung an die Partei einer IBAN, Buchung auf ein festes Konto, Rücklastschriften und Zahlungen an Finanzamt und Gemeinde, Verweis-Parameter, Rückfall-Aktionen und die Werte einer Bedingung aus den Zeilen gewählt. Ein Mensch kann bestätigen, was nur der Automatik verwehrt ist, und eine unbekannte IBAN für die Partei merken lassen; ein Wechsel des Modus wertet wartende Entscheidungen erneut aus, und neuere Fassungen der Startregeln, etwa für Nettolöhne und Sozialversicherung, werden als Entwurf angeboten. Die App legt bei der Installation und bei jedem `bench migrate` Indizes auf IBAN und Kontonummer von Bankkonto an und entfernt sie beim Deinstallieren; neue DocTypes, Auswertungen, Druckformate oder Rollen kommen nicht dazu. Einzelheiten in [Apps](docs/apps.md#automatisierungsbote).
+- Der Site-Test ist unverändert: Keine der beiden Versionen bringt etwas mit, das sich nach der Installation über seinen Namen prüfen ließe; was er für Bankbote und Automatisierungsbote prüft, gilt weiter.
+- Die Links zu Bankbote zeigen auf v0.8.1, die zu Automatisierungsbote auf v0.5.0. Der Hinweis zum Status im README nennt das Image `16.61.0-15`.
+
 ## [16.61.0-14] - 2026-11-30
 
 ### Geändert
