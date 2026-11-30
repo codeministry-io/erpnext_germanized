@@ -207,13 +207,22 @@ fi
 
 # Bankbote gives its role rights on Bank Transaction and Bank Account through Frappe's permission API on install and
 # on every migrate, as rules in Custom DocPerm; its own DocType Bank Statement holds the rights of the role as
-# standard permissions. A fresh site must hold exactly these rights, and the ping of its API the pinned version.
+# standard permissions. A fresh site must hold exactly these rights, and the ping of its API the pinned version. Its
+# second module brings the page of the reconciliation workbench and the DocTypes of its settings.
 # bench execute prints a string it returns without its quotes.
 if [[ " ${names[*]} " == *" bankbote "* ]]; then
-	step "Bankbote: the DocType Bank Statement, the ping of its API and the role Bankbote with its rights"
+	step "Bankbote: its DocTypes, the reconciliation workbench, the ping of its API and the role Bankbote with its rights"
 	exists=$(bench_output --site "$SITE" execute frappe.db.exists --args '["DocType", "Bank Statement"]' | tail -n 1)
 	[[ "$exists" == "Bank Statement" ]] || fail "$SITE has no DocType Bank Statement: $exists"
 	echo "$SITE has the DocType Bank Statement"
+	for doctype in "Reconciliation Settings" "Reconciliation Discount Account"; do
+		exists=$(bench_output --site "$SITE" execute frappe.db.exists --args "[\"DocType\", \"$doctype\"]" | tail -n 1)
+		[[ "$exists" == "$doctype" ]] || fail "$SITE has no DocType $doctype: $exists"
+		echo "$SITE has the DocType $doctype"
+	done
+	page=$(bench_output --site "$SITE" execute frappe.db.exists --args '["Page", "reconciliation-workbench"]' | tail -n 1)
+	[[ "$page" == reconciliation-workbench ]] || fail "$SITE has no page reconciliation-workbench: $page"
+	echo "$SITE has the page reconciliation-workbench"
 	release=$(jq -r '.[] | select(.url == "https://github.com/encircle360-oss/bankbote") | .branch' "$apps_json")
 	ping=$(bench_output --site "$SITE" execute bankbote.api.ping | tail -n 1)
 	jq -e --arg version "${release#v}" '.app == "bankbote" and .version == $version' <<<"$ping" >/dev/null ||
@@ -242,13 +251,13 @@ if [[ " ${names[*]} " == *" bankbote "* ]]; then
 	echo "the role Bankbote has the rules $custom in Custom DocPerm"
 fi
 
-# Automatisierungsbote makes the DocTypes, the Script Reports, the print format and the workspace of its module, its two
-# roles and the custom field automation_decision on Journal Entry and Payment Entry on install and on every migrate
-# (automatisierungsbote/install.py). The app is optional, so the test removes it again at its end.
+# Automatisierungsbote makes the DocTypes, the Script Reports, the print format and the workspace of its module, its
+# three roles and the custom field automation_decision on Journal Entry and Payment Entry on install and on every
+# migrate (automatisierungsbote/install.py). The app is optional, so the test removes it again at its end.
 readonly AUTOMATISIERUNGSBOTE_DOCTYPES='["Automation Company Settings","Automation Decision","Automation Decision Check","Automation Rule","Automation Rule Condition","Bank Posting Settings","Bank Posting Stop Counterparty"]'
 readonly AUTOMATISIERUNGSBOTE_REPORTS='["Automatic Postings by Month","Open Money in Transit","Rule Register","Shadow Comparison"]'
 readonly AUTOMATISIERUNGSBOTE_PRINT_FORMATS='["Rule Sheet"]'
-readonly AUTOMATISIERUNGSBOTE_ROLES='["Automatisierungsbote","Automatisierungsbote Manager"]'
+readonly AUTOMATISIERUNGSBOTE_ROLES='["Automatisierungsbote","Automatisierungsbote Manager","Automatisierungsbote Reviewer"]'
 readonly AUTOMATISIERUNGSBOTE_FIELDS='["Journal Entry","Payment Entry"]'
 
 # The sorted values of a field of the documents that match the filters, as a JSON list. bench execute prints nothing
@@ -267,7 +276,7 @@ automatisierungsbote_parts() {
 	sorted_values DocType '{"module": "Automatisierungsbote"}' name &&
 		sorted_values Report '{"module": "Automatisierungsbote"}' name &&
 		sorted_values "Print Format" '{"module": "Automatisierungsbote"}' name &&
-		sorted_values Role '{"name": ["in", ["Automatisierungsbote", "Automatisierungsbote Manager"]]}' name &&
+		sorted_values Role '{"name": ["in", ["Automatisierungsbote", "Automatisierungsbote Manager", "Automatisierungsbote Reviewer"]]}' name &&
 		sorted_values Workspace '{"name": "Automatisierungsbote"}' name &&
 		sorted_values "Custom Field" '{"fieldname": "automation_decision"}' dt
 }
