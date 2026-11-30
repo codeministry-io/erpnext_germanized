@@ -461,7 +461,7 @@ Ohne Protokoll: ERPNext Germany Settings, E Invoice Settings, DATEV Unternehmen 
 
 - **Beiträge:** `frappe.get_hooks(key)` hängt Listen aller Apps in Installationsreihenfolge aneinander und führt Dicts je Schlüssel zusammen. Muster in ERPNext: `for method_name in frappe.get_hooks("get_matching_queries"): frappe.get_attr(method_name)(…)`, gefüttert von banking; außerdem `company_data_to_be_ignored` (gefüttert von Steuerbote und HRMS) und `standard_queries` [S41, S46, S48].
 - **Steuerbote** nutzt `company_data_to_be_ignored`, `doc_events["File"]`, einen täglichen Auftrag, nach Modul gefilterte `fixtures` und `add_to_apps_screen` [S48].
-- **Menü:** Frappe 16 liest `Dock` aus `<app>/dock/<name>/<name>.json` und `Sidebar` aus App oder Modul; Steuerbotes Dock hängt „Steuern“ in die Leiste von ERPNext und öffnet eine Seitenleiste mit dem Arbeitsbereich [S48].
+- **Menü:** Frappe 16 liest `Dock` aus `<app>/dock/<name>/<name>.json` und `Sidebar` aus App oder Modul; Steuerbotes Dock hängt „Steuerbote“ (bis v0.15.3 „Steuern“) in die Leiste von ERPNext und öffnet eine Seitenleiste mit dem Arbeitsbereich [S48].
 - **Änderungen an Formularen:** `track_changes` 1 schreibt je Speichern eine Version, deren `data` `changed`, `added`, `removed` und `row_changed` hält [S38]. Den Feldtyp „Markdown Editor“ gibt es [S39].
 
 ### 4.8 Lücken und Umgang
