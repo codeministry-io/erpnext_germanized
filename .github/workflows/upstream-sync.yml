@@ -29,8 +29,10 @@ env:
   BASE: fork
   LABEL: upstream-sync
   ASSIGNEE: codeministry
-  # Files upstream rewrites with every release and the fork never needs to change.
-  TAKE_UPSTREAM: CHANGELOG.md README.md
+  # Files upstream rewrites with every release and the fork never needs to change. apps.json and docs/apps.md carry
+  # the app versions of each release; the fork adds its apps through fork/extra-apps.json and never edits them, but
+  # the release tags sit off upstream's main, so a merge sees an older base there and conflicts on every version line.
+  TAKE_UPSTREAM: CHANGELOG.md README.md apps.json docs/apps.md
 
 jobs:
   sync:
