@@ -4,6 +4,15 @@ Alle nennenswerten Änderungen an erpnext_germanized stehen in dieser Datei. Das
 
 ## Unveröffentlicht
 
+## [16.61.0-13] - 2026-11-30
+
+### Geändert
+
+- [Automatisierungsbote v0.3.0](https://github.com/encircle360-oss/automatisierungsbote/releases/tag/v0.3.0), weiter optional und von den Beispielen nicht installiert: vier Auswertungen, die nur lesen, was die App entschieden und gebucht hat (Automatische Buchungen je Monat, Geldtransit offen, Schattenvergleich, Regelverzeichnis), und das Druckformat Regelblatt an Regel für die Verfahrensdokumentation. Der geplante Durchlauf sieht die offenen Entscheidungen der letzten 60 Tage von sich aus erneut an und hält eine neue Generation nur fest, wenn sich das Ergebnis in der Sache unterscheidet. Auf einer Entscheidung ohne zutreffende Regel oder mit einem Beleg eines Menschen legt „Regel daraus anlegen“ einen vorbelegten Regelentwurf im Modus Schatten an, ohne zu speichern. Eine Regel mit unbekannten Bedingungen ist nur noch Kandidat, wenn das Bekannte sie stützt, und die Startregel für Bankgebühren nimmt auch den Abschluss des Kontos; eine Site, die die Startregeln schon geladen hat, ändert ihre Gebührenregel von Hand. Entscheidungen nennen Parteien mit Namen und Nummer, sagen, ob ihr Beleg vorgeschlagen oder gebucht ist, und zeigen bei einer abweichenden Schattenentscheidung den gebuchten Beleg neben dem vorgeschlagenen. Die App bringt dafür vier Script Reports und ein Druckformat ihres Moduls mit, keinen neuen DocType und kein neues Feld. Ihr README nennt den Stand jetzt so: im Aufbau, noch nicht einsatzfähig; die App entscheidet gebuchte Banktransaktionen nach Regeln, im Schattenbetrieb, als Vorschlag für eine Person oder, wenn sich eine Regel bewährt hat, automatisch, und ist bisher nur auf Testsites gelaufen; sie gehört weiter nicht auf eine Site mit echten Daten. README und [Apps](docs/apps.md#automatisierungsbote) geben diesen Stand wieder, statt zu sagen, die App automatisiere nichts.
+- Der Site-Test prüft für Automatisierungsbote auch die vier Auswertungen und das Druckformat seines Moduls, nach der Installation und nach dem Entfernen.
+- Die Links auf die Haftungsausschlüsse von Steuerbote und Briefbote im README zeigen auf die gepinnten Tags: [Steuerbote v0.15.3](https://github.com/encircle360-oss/steuerbote/blob/v0.15.3/README.md#haftungsausschluss) und [Briefbote v0.3.1](https://github.com/encircle360-oss/briefbote/blob/v0.3.1/docs/haftungsausschluss.md), wie die Links in [Apps](docs/apps.md). Die Links zu Automatisierungsbote zeigen auf v0.3.0.
+- Der Hinweis zum Status im README nennt das Image `16.61.0-13`.
+
 ## [16.61.0-12] - 2026-11-30
 
 ### Geändert

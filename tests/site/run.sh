@@ -242,10 +242,12 @@ if [[ " ${names[*]} " == *" bankbote "* ]]; then
 	echo "the role Bankbote has the rules $custom in Custom DocPerm"
 fi
 
-# Automatisierungsbote makes the DocTypes and the workspace of its module, its two roles and the custom field
-# automation_decision on Journal Entry and Payment Entry on install and on every migrate (automatisierungsbote/install.py).
-# The app is optional, so the test removes it again at its end.
+# Automatisierungsbote makes the DocTypes, the Script Reports, the print format and the workspace of its module, its two
+# roles and the custom field automation_decision on Journal Entry and Payment Entry on install and on every migrate
+# (automatisierungsbote/install.py). The app is optional, so the test removes it again at its end.
 readonly AUTOMATISIERUNGSBOTE_DOCTYPES='["Automation Company Settings","Automation Decision","Automation Decision Check","Automation Rule","Automation Rule Condition","Bank Posting Settings","Bank Posting Stop Counterparty"]'
+readonly AUTOMATISIERUNGSBOTE_REPORTS='["Automatic Postings by Month","Open Money in Transit","Rule Register","Shadow Comparison"]'
+readonly AUTOMATISIERUNGSBOTE_PRINT_FORMATS='["Rule Sheet"]'
 readonly AUTOMATISIERUNGSBOTE_ROLES='["Automatisierungsbote","Automatisierungsbote Manager"]'
 readonly AUTOMATISIERUNGSBOTE_FIELDS='["Journal Entry","Payment Entry"]'
 
@@ -259,17 +261,19 @@ sorted_values() {
 	jq -c sort <<<"${output:-[]}"
 }
 
-# What a site holds of Automatisierungsbote, one list per line: DocTypes, roles, workspaces and the DocTypes that carry
-# its custom field.
+# What a site holds of Automatisierungsbote, one list per line: DocTypes, reports, print formats, roles, workspaces and
+# the DocTypes that carry its custom field.
 automatisierungsbote_parts() {
 	sorted_values DocType '{"module": "Automatisierungsbote"}' name &&
+		sorted_values Report '{"module": "Automatisierungsbote"}' name &&
+		sorted_values "Print Format" '{"module": "Automatisierungsbote"}' name &&
 		sorted_values Role '{"name": ["in", ["Automatisierungsbote", "Automatisierungsbote Manager"]]}' name &&
 		sorted_values Workspace '{"name": "Automatisierungsbote"}' name &&
 		sorted_values "Custom Field" '{"fieldname": "automation_decision"}' dt
 }
 
 if [[ " ${names[*]} " == *" automatisierungsbote "* ]]; then
-	step "Automatisierungsbote: its version, DocTypes, roles, workspace and the field automation_decision"
+	step "Automatisierungsbote: its version, DocTypes, reports, print format, roles, workspace and the field automation_decision"
 	release=$(jq -r '.[] | select(.url == "https://github.com/encircle360-oss/automatisierungsbote") | .branch' "$apps_json")
 	# bench execute prints a string it returns without its quotes.
 	version=$(bench_output --site "$SITE" execute frappe.db.get_value \
@@ -278,10 +282,11 @@ if [[ " ${names[*]} " == *" automatisierungsbote "* ]]; then
 		fail "$SITE has Automatisierungsbote in the version $version, not the one of the pinned tag $release"
 	echo "$SITE has Automatisierungsbote ${release#v}"
 	parts=$(automatisierungsbote_parts) || fail "the parts of Automatisierungsbote on $SITE could not be read"
-	expected=$(printf '%s\n' "$AUTOMATISIERUNGSBOTE_DOCTYPES" "$AUTOMATISIERUNGSBOTE_ROLES" '["Automatisierungsbote"]' \
+	expected=$(printf '%s\n' "$AUTOMATISIERUNGSBOTE_DOCTYPES" "$AUTOMATISIERUNGSBOTE_REPORTS" \
+		"$AUTOMATISIERUNGSBOTE_PRINT_FORMATS" "$AUTOMATISIERUNGSBOTE_ROLES" '["Automatisierungsbote"]' \
 		"$AUTOMATISIERUNGSBOTE_FIELDS")
 	[[ "$parts" == "$expected" ]] ||
-		fail "$SITE holds of Automatisierungsbote the DocTypes, roles, workspace and fields $parts, not $expected"
+		fail "$SITE holds of Automatisierungsbote the DocTypes, reports, print formats, roles, workspace and fields $parts, not $expected"
 	printf '%s\n' "$parts"
 fi
 
@@ -618,7 +623,8 @@ fi
 	bench -m site_test_printouts "$SITE" "http://$SITE" || fail "a printout failed"
 
 # Removing an optional app must leave a site that migrates and serves: Frappe drops the tables and the module of
-# Automatisierungsbote, and the app removes its roles and its custom fields on Journal Entry and Payment Entry.
+# Automatisierungsbote with the reports, print formats and workspace linked to it, and the app removes its roles and its
+# custom fields on Journal Entry and Payment Entry.
 if [[ " ${names[*]} " == *" automatisierungsbote "* ]]; then
 	step "Automatisierungsbote: uninstall-app and bench migrate leave a working site"
 	removed=$(in_bench bench --site "$SITE" uninstall-app automatisierungsbote --yes 2>&1) ||
@@ -628,9 +634,9 @@ if [[ " ${names[*]} " == *" automatisierungsbote "* ]]; then
 		fail "Automatisierungsbote is still installed on $SITE: $removed"
 	fi
 	parts=$(automatisierungsbote_parts) || fail "the parts of Automatisierungsbote on $SITE could not be read"
-	[[ "$parts" == $'[]\n[]\n[]\n[]' ]] ||
-		fail "$SITE still holds DocTypes, roles, workspace or fields of Automatisierungsbote: $parts"
-	echo "$SITE holds no DocType, role, workspace or field of Automatisierungsbote"
+	[[ "$parts" == $'[]\n[]\n[]\n[]\n[]\n[]' ]] ||
+		fail "$SITE still holds DocTypes, reports, print formats, roles, workspace or fields of Automatisierungsbote: $parts"
+	echo "$SITE holds no DocType, report, print format, role, workspace or field of Automatisierungsbote"
 	migrate=$(in_bench bench --site "$SITE" migrate 2>&1) || fail "bench migrate after the removal failed: $migrate"
 	echo "bench migrate ran through"
 	expect_backend_answers "after Automatisierungsbote was removed"
