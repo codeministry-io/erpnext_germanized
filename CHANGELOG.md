@@ -4,6 +4,15 @@ Alle nennenswerten Änderungen an erpnext_germanized stehen in dieser Datei. Das
 
 ## Unveröffentlicht
 
+## [16.61.0-12] - 2026-11-30
+
+### Geändert
+
+- [Automatisierungsbote v0.2.0](https://github.com/encircle360-oss/automatisierungsbote/releases/tag/v0.2.0), weiter optional und von den Beispielen nicht installiert: Das Formular einer Entscheidung liest sich so, wie eine Buchhalterin sie beurteilt, mit einer Überschrift in zwei Sätzen, dem Dokument, dem vorgeschlagenen Beleg mit seinen Zeilen in Soll und Haben, den Gründen in einfachen Sätzen und den Prüfungen mit den nicht bestandenen zuerst; die Liste der Entscheidungen zeigt je Zeile Datum, Betrag, Gegenseite, einen kurzen Text des Dokuments und den Titel der Regel. Die eigenen Banken und die Verbindlichkeiten der Einstellungen für Bankbuchungen und die Parameter einer Regel werden in Editoren bearbeitet statt als JSON. Ein Verbindlichkeitskonto vom Kontotyp Tax mit der Kontenart Passiva darf jetzt für die Zahlung einer Verbindlichkeit genannt werden; jede andere Steuerzeile bleibt abgelehnt. Die App bringt dafür keinen neuen DocType und kein neues Feld mit; sie faltet die Abschnitte der Entscheidung (Automation Decision) zusammen und hat neue Methoden für die Darstellung und die Editoren. Ihr README nennt den Stand unverändert: im Aufbau, noch nichts ist einsatzfähig, die App automatisiert nichts und gehört nicht auf eine Site mit echten Daten. Einzelheiten in [Apps](docs/apps.md#automatisierungsbote).
+- [Bankbote v0.7.1](https://github.com/encircle360-oss/bankbote/releases/tag/v0.7.1): An der App hat sich gegenüber v0.7.0 nichts geändert außer ihrer Versionsnummer in `bankbote/__init__.py`; die Korrektur von v0.7.1 betrifft den Bankbote Connector, der nicht im Image ist: PayPal-Zeilen ohne eigene Gegenseite tragen keine fremde Gegenseite und keine Artikel mehr. Das Image hebt die App trotzdem an, weil App und Connector eine Version und ein Tag teilen und `bankbote.api.ping` die Version nennt, zu der der Connector passt.
+- Der Link auf den Haftungsausschluss von Bankbote im README zeigt auf das README zum Tag v0.7.1; das README auf `main` ist inzwischen englisch und hat den Anker `#haftungsausschluss` nicht mehr. Die Links in [Apps](docs/apps.md#bankbote) zeigen auf v0.7.1, die zu Automatisierungsbote auf v0.2.0.
+- Der Hinweis zum Status im README nennt das Image `16.61.0-12`.
+
 ## [16.61.0-11] - 2026-11-29
 
 ### Hinzugefügt
