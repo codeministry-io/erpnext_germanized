@@ -252,13 +252,13 @@ if [[ " ${names[*]} " == *" bankbote "* ]]; then
 fi
 
 # Automatisierungsbote makes the DocTypes, the Script Reports, the print format and the workspace of its module, its
-# three roles and the custom field automation_decision on Journal Entry and Payment Entry on install and on every
+# three roles and the custom field automation_decision on Journal Entry, Payment Entry and Purchase Invoice on install and on every
 # migrate (automatisierungsbote/install.py). The app is optional, so the test removes it again at its end.
 readonly AUTOMATISIERUNGSBOTE_DOCTYPES='["Automation Company Settings","Automation Decision","Automation Decision Check","Automation Rule","Automation Rule Condition","Bank Posting Settings","Bank Posting Stop Counterparty"]'
 readonly AUTOMATISIERUNGSBOTE_REPORTS='["Automatic Postings by Month","Open Money in Transit","Rule Register","Shadow Comparison"]'
 readonly AUTOMATISIERUNGSBOTE_PRINT_FORMATS='["Rule Sheet"]'
 readonly AUTOMATISIERUNGSBOTE_ROLES='["Automatisierungsbote","Automatisierungsbote Manager","Automatisierungsbote Reviewer"]'
-readonly AUTOMATISIERUNGSBOTE_FIELDS='["Journal Entry","Payment Entry"]'
+readonly AUTOMATISIERUNGSBOTE_FIELDS='["Journal Entry","Payment Entry","Purchase Invoice"]'
 
 # The sorted values of a field of the documents that match the filters, as a JSON list. bench execute prints nothing
 # for an empty list, and only a failure of bench is an error.
@@ -679,7 +679,7 @@ fi
 
 # Removing an optional app must leave a site that migrates and serves: Frappe drops the tables and the module of
 # Automatisierungsbote with the reports, print formats and workspace linked to it, and the app removes its roles and its
-# custom fields on Journal Entry and Payment Entry.
+# custom fields on Journal Entry, Payment Entry and Purchase Invoice.
 if [[ " ${names[*]} " == *" automatisierungsbote "* ]]; then
 	step "Automatisierungsbote: uninstall-app and bench migrate leave a working site"
 	removed=$(in_bench bench --site "$SITE" uninstall-app automatisierungsbote --yes 2>&1) ||
