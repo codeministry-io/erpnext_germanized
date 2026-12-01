@@ -4,6 +4,15 @@ Alle nennenswerten Änderungen an erpnext_germanized stehen in dieser Datei. Das
 
 ## Unveröffentlicht
 
+## [16.61.0-17] - 2026-12-01
+
+### Geändert
+
+- [Bankbote v0.8.3](https://github.com/encircle360-oss/bankbote/releases/tag/v0.8.3): Der Bankabgleich zeigt die Daten eines Dokuments als Blatt neben seinem Bild, umschaltbar zwischen „Daten“ und „Belegbild“. Die Daten kommen aus einer E-Rechnung am Dokument (CII oder UBL, als XML-Datei oder im PDF), aus einer Provider-App über den neuen Hook `bankbote_document_data_providers` oder aus dem gebuchten Beleg einer Ausgangs- oder Eingangsrechnung; Länder, Steuerkategorien und Kennungen stehen in Worten, lange Texte sind gekürzt, und der Wechsel zum Bild öffnet die Datei, aus der die Daten gelesen wurden. Die App liest PDFs mit dem `pypdf`, das Frappe 16 schon mitbringt; ihre Laufzeitabhängigkeiten bleiben leer. Neue DocTypes, Seiten oder Rollen kommen nicht dazu. Der Connector ist seit v0.8.2 unverändert. Einzelheiten in [Apps](docs/apps.md#bankbote).
+- Automatisierungsbote bleibt bei v0.6.0, Steuerbote bei v0.15.5 und Briefbote bei v0.3.2. Der Vorschlag von `bump`, CRM von `v16.5.0` auf `v16.5.1` anzuheben, bleibt aus diesem Release heraus.
+- Der Site-Test ist unverändert: Bankbote v0.8.3 bringt keinen DocType, keine Seite und keine Rolle mit (`git diff v0.8.2 v0.8.3` zeigt keine geänderte JSON-Datei und keine Änderung an `install.py` oder `hooks.py`), was der Test über seinen Namen prüfen könnte.
+- Die Links zu Bankbote zeigen auf v0.8.3. Der Hinweis zum Status im README nennt das Image `16.61.0-17`.
+
 ## [16.61.0-16] - 2026-11-30
 
 ### Geändert
