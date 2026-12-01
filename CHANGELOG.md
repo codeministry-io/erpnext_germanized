@@ -4,6 +4,26 @@ Alle nennenswerten Änderungen an erpnext_germanized stehen in dieser Datei. Das
 
 ## Unveröffentlicht
 
+## [16.61.0-17] - 2026-12-01
+
+### Geändert
+
+- [Bankbote v0.8.3](https://github.com/encircle360-oss/bankbote/releases/tag/v0.8.3): Der Bankabgleich zeigt die Daten eines Dokuments als Blatt neben seinem Bild, umschaltbar zwischen „Daten“ und „Belegbild“. Die Daten kommen aus einer E-Rechnung am Dokument (CII oder UBL, als XML-Datei oder im PDF), aus einer Provider-App über den neuen Hook `bankbote_document_data_providers` oder aus dem gebuchten Beleg einer Ausgangs- oder Eingangsrechnung; Länder, Steuerkategorien und Kennungen stehen in Worten, lange Texte sind gekürzt, und der Wechsel zum Bild öffnet die Datei, aus der die Daten gelesen wurden. Die App liest PDFs mit dem `pypdf`, das Frappe 16 schon mitbringt; ihre Laufzeitabhängigkeiten bleiben leer. Neue DocTypes, Seiten oder Rollen kommen nicht dazu. Der Connector ist seit v0.8.2 unverändert. Einzelheiten in [Apps](docs/apps.md#bankbote).
+- Automatisierungsbote bleibt bei v0.6.0, Steuerbote bei v0.15.5 und Briefbote bei v0.3.2. Der Vorschlag von `bump`, CRM von `v16.5.0` auf `v16.5.1` anzuheben, bleibt aus diesem Release heraus.
+- Der Site-Test ist unverändert: Bankbote v0.8.3 bringt keinen DocType, keine Seite und keine Rolle mit (`git diff v0.8.2 v0.8.3` zeigt keine geänderte JSON-Datei und keine Änderung an `install.py` oder `hooks.py`), was der Test über seinen Namen prüfen könnte.
+- Die Links zu Bankbote zeigen auf v0.8.3. Der Hinweis zum Status im README nennt das Image `16.61.0-17`.
+
+## [16.61.0-16] - 2026-11-30
+
+### Geändert
+
+- [Bankbote v0.8.2](https://github.com/encircle360-oss/bankbote/releases/tag/v0.8.2): Der Bankabgleich zeigt für ein Dokument ohne Datei seinen Ausdruck im allgemeinen Format von Frappe mit den wichtigsten Angaben darüber, das Dokument lässt sich neben der Buchung gut lesen und auf einer Taste groß ansehen, Zähler, Gruppen und Vorschläge zeigen dieselben Zeilen und die gewählte Zeile bleibt an ihrem Platz. Fälligkeit zählt nur für Rechnungen, die zur Zahlung schon bestanden; die Daten eines Kandidaten sind bezeichnet, und wo nichts gefunden wurde, sagt die Seite, was gesucht wurde. Ein Vorschlag hat eine Hauptaktion, und eine Umbuchung heißt auch auf Deutsch so. Der Connector, der nicht im Image ist, schreibt in die erste Zeile einer PayPal-Zeile, ob Geld einging oder ausging. Neue DocTypes, Seiten oder Rollen kommen nicht dazu. Einzelheiten in [Apps](docs/apps.md#bankbote).
+- [Automatisierungsbote v0.6.0](https://github.com/encircle360-oss/automatisierungsbote/releases/tag/v0.6.0), weiter optional und von den Beispielen nicht installiert: Vorschläge aus der Historie für Zeilen, die keine andere Regel nimmt, die Fakten `direct_debit_return` und `counterparty_known_as`, Vorschläge für IBANs und Konten des Finanzamts, die Vergleiche „ist nicht eins von“ und „ist nicht“, Wendungen des Vormonats, ein aus den Rechnungen abgeleitetes Muster für Rechnungsnummern und die Gründe je Ursache für einen Vorschlag. Verbindlichkeiten aus Eröffnungsbuchungen werden richtig eingeordnet, eine Zeile kann die Vorschläge der Schnittstelle 1 nicht mehr als Ganzes scheitern lassen, und gleiche offene Verbindlichkeiten werden, wo der Text keine Periode nennt, die älteste zuerst bezahlt. Die App legt bei der Installation und bei jedem `bench migrate` jetzt direkt in der Datenbank Indizes an: wie bisher auf IBAN und Kontonummer von Bankkonto und neu auf `bank_party_iban`, `bank_party_account_number` und `bank_party_name` von Banktransaktion; sie legt dafür keine Property Setter mehr an und entfernt die Indizes beim Deinstallieren. Neue DocTypes, Auswertungen, Druckformate oder Rollen kommen nicht dazu. Einzelheiten in [Apps](docs/apps.md#automatisierungsbote).
+- [Steuerbote v0.15.5](https://github.com/encircle360-oss/steuerbote/releases/tag/v0.15.5): Ein Kunde oder Lieferant ohne Geschäft lässt sich löschen, auch wenn Bestätigungen seiner USt-IdNr. bestehen; sie behalten seine ID in einem neuen schreibgeschützten Feld. Die automatische Prüfung nach einer Änderung des Partners fragt erst nach einer Wartezeit (neue Einstellung, vorgegeben 15 Minuten, 0 fragt sofort); dafür hat Steuerbote ein neues verborgenes Feld an Kunde und Lieferant und einen Eintrag im Scheduler, der alle fünf Minuten läuft, und entfernt seine geplanten Jobs beim Deinstallieren. `bench migrate` legt die Felder und den Eintrag an. Einzelheiten in [Apps](docs/apps.md#steuerbote).
+- Briefbote bleibt bei v0.3.2; sein Hauptzweig hat seitdem nur die Dokumentation geändert. Der Vorschlag von `bump`, CRM von `v16.5.0` auf `v16.5.1` anzuheben, bleibt aus diesem Release heraus.
+- Der Site-Test ist unverändert: Keine der drei Versionen bringt einen DocType, eine Seite, eine Rolle, eine Auswertung oder ein Druckformat mit, das der Test über seinen Namen prüft; die neuen Felder und der Eintrag im Scheduler von Steuerbote und die Indizes von Automatisierungsbote hat er bisher nicht geprüft, und was er für die Apps prüft, gilt weiter.
+- Die Links zu Bankbote zeigen auf v0.8.2, die zu Automatisierungsbote auf v0.6.0 und die zu Steuerbote auf v0.15.5. Der Hinweis zum Status im README nennt das Image `16.61.0-16`.
+
 ## [16.61.0-15] - 2026-11-30
 
 ### Geändert
