@@ -11,6 +11,15 @@ Alle nennenswerten Änderungen an erpnext_germanized stehen in dieser Datei. Das
 - **Bestehende Sites** behalten banking, wenn sie es installiert haben; ein Update entfernt nichts. Wer es nicht braucht, entfernt es nach einer Sicherung mit `bench --site <site> uninstall-app banking`. Damit gehen die eigenen Datensätze der App verloren: EBICS-Benutzer und -Anfragen, SEPA-Zahlungsaufträge und -Zahlungen, Abgleichregeln, Bankenzuordnungen und Bankeneinstellungen. Banktransaktionen, Bankkonten und Belege bleiben. Siehe [Betrieb](docs/betrieb.md#updates).
 - Der Site-Test installiert weiter alle Apps aus `apps.json` und entfernt banking danach wieder: Er prüft, dass die App weg ist, ihre neun DocTypes fehlen, `bench migrate` durchläuft, das Backend antwortet und dass Bankbote (Ping, Seite des Bankabgleichs) und Automatisierungsbote (alle Teile) ohne banking bestehen.
 
+## [16.61.0-21] - 2026-12-01
+
+### Geändert
+
+- [Bankbote v0.10.0](https://github.com/encircle360-oss/bankbote/releases/tag/v0.10.0): Der Bankabgleich hat ein ruhigeres Layout, das beim Wechsel zwischen Banktransaktionen nicht springt: Zeilen der Liste in gleicher Höhe mit größerem Symbol, ein kompakter Kopf der Transaktion, Angaben in gleichbleibender Höhe mit gekürztem Text, Kandidaten in fester Gliederung, und die drei Bereiche lassen sich mit Maus und Tastatur in der Breite ändern; der Browser merkt sich die Breiten je Person. Dazu ein Werkzeug zur Entwicklung, das den Bankabgleich ohne Bench im Browser zeigt (`bankbote/tests/workbench_harness/`, mit eigener `package.json` für Entwicklungswerkzeuge); das Image installiert und bündelt es nicht. Neue DocTypes, Felder, Seiten oder Rollen kommen nicht dazu; der Connector ist unverändert. Einzelheiten in [Apps](docs/apps.md#bankbote).
+- Alles andere wie in 16.61.0-20: Automatisierungsbote v0.7.0, Steuerbote v0.15.5, Briefbote v0.3.3, erpnext_germany v16.3.0. Die Vorschläge von `bump`, CRM von `v16.5.0` auf `v16.5.1` und Frappe von `v16.61.0` auf `v16.62.0` anzuheben, bleiben aus diesem Release heraus (Frappe bleibt bei ERPNext).
+- Der Site-Test ist unverändert: Bankbote v0.10.0 bringt keinen DocType, keine Seite und keine Rolle mit, die der Test über seinen Namen prüft.
+- Die Links zu Bankbote zeigen auf v0.10.0. Der Hinweis zum Status im README nennt das Image `16.61.0-21`.
+
 ## [16.61.0-20] - 2026-12-01
 
 ### Geändert
