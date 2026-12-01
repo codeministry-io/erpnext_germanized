@@ -4,6 +4,13 @@ Alle nennenswerten Änderungen an erpnext_germanized stehen in dieser Datei. Das
 
 ## Unveröffentlicht
 
+### Geändert
+
+- erpnext_germany kommt wieder aus dem Release des Projekts, [v16.3.0](https://github.com/alyf-de/erpnext_germany/releases/tag/v16.3.0), statt aus dem Fork `encircle360-oss/erpnext_germany` (`v16.2.2-encircle360.5`). v16.3.0 enthält die Korrektur des geplanten Jobs der Prüfung der USt-IdNr. ([alyf-de/erpnext_germany#148](https://github.com/alyf-de/erpnext_germany/pull/148)) im Code des Forks unverändert. Dazu bringt es ein Feld Sprache an Geschäftsbrief und Geschäftsbriefvorlage, ein Texteditor-Feld für die Anschrift des Briefs, die Rückfrage vor dem Überschreiben durch die Vorlage und den GDPdU-Export aller Kunden und Lieferanten; neue Patches oder Custom Fields kommen nicht dazu. `apps.json`, die Zeile im README, der Hinweis zum Fork in `docs/apps.md`, `FORKS` in `germanized/apps.py` (jetzt leer), `docs/versionierung.md` und die Roadmap sind angepasst; wie ein künftiger Fork behandelt wird, steht weiter dort.
+- banking ist nicht mehr Teil der Installation der Beispiele. Die App bleibt in `apps.json` und im Image und ist wie CRM optional: `examples/compose.yaml` und das Helm-Beispiel in `docs/betrieb.md` installieren sie nicht mehr, `docs/apps.md` sagt, wofür sie gut ist (EBICS-Verbindungen und SEPA-Zahlungsaufträge), wie man sie installiert, dass der Bankabgleich von Bankbote und der Bankabgleich Beta von banking auf denselben Banktransaktionen arbeiten und man eines wählt, und dass ihre Prüfungen an Bankkonto und Banktransaktion erst nach der Installation gelten. Der Hinweis zur Lizenz von fintech im README bleibt.
+- **Bestehende Sites** behalten banking, wenn sie es installiert haben; ein Update entfernt nichts. Wer es nicht braucht, entfernt es nach einer Sicherung mit `bench --site <site> uninstall-app banking`. Damit gehen die eigenen Datensätze der App verloren: EBICS-Benutzer und -Anfragen, SEPA-Zahlungsaufträge und -Zahlungen, Abgleichregeln, Bankenzuordnungen und Bankeneinstellungen. Banktransaktionen, Bankkonten und Belege bleiben. Siehe [Betrieb](docs/betrieb.md#updates).
+- Der Site-Test installiert weiter alle Apps aus `apps.json` und entfernt banking danach wieder: Er prüft, dass die App weg ist, ihre neun DocTypes fehlen, `bench migrate` durchläuft, das Backend antwortet und dass Bankbote (Ping, Seite des Bankabgleichs) und Automatisierungsbote (alle Teile) ohne banking bestehen.
+
 ## [16.61.0-18] - 2026-12-01
 
 ### Geändert

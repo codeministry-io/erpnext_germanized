@@ -167,3 +167,17 @@ def test_the_image_is_built_and_tested_when_a_file_it_takes_from_this_repository
 				source == path or (path.endswith("/**") and source.startswith(path.removesuffix("**")))
 				for path in paths
 			), f"{source} is not in the paths of {IMAGE_WORKFLOW.name}"
+
+
+def test_the_image_builds_no_app_from_a_fork(monkeypatch: pytest.MonkeyPatch):
+	"""FORKS lists the forks the image may build from; erpnext_germany is back on its own releases."""
+	from germanized.apps import FORKS
+
+	monkeypatch.delitem(FORKS, "https://github.com/encircle360-oss/erpnext_germany")
+	assert FORKS == {}
+	apps = load_apps(APPS_JSON)
+	assert [app.url for app in apps if app.upstream] == []
+	assert {app.tag for app in apps if app.name == "erpnext_germany"} == {"v16.3.0"}
+	assert [app.url for app in apps if app.name == "erpnext_germany"] == [
+		"https://github.com/alyf-de/erpnext_germany"
+	]
