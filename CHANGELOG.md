@@ -4,6 +4,15 @@ Alle nennenswerten Änderungen an erpnext_germanized stehen in dieser Datei. Das
 
 ## Unveröffentlicht
 
+## [16.61.0-24] - 2026-12-01
+
+### Geändert
+
+- [Automatisierungsbote v0.9.0](https://github.com/encircle360-oss/automatisierungsbote/releases/tag/v0.9.0), weiter optional und von den Beispielen nicht installiert: Die Upload-Warteschlange von Frappe (Attachment Queue) ist eine Quelle des Pakets Belege, ein Beleg bekommt seine Firma aus dem Ordner oder der Standardfirma, ein PDF mit eingebetteter E-Rechnung wird ohne Modell als Daten gelesen, bei einem nicht erreichbaren Modellanbieter bleiben Belege nicht mehr liegen (Wiederholung, sichtbarer Wartezustand), Lesungen halten ihre Tokens fest, und die Engine liest auch Dateien, die eine andere Person hochgeladen hat. Neue DocTypes, Felder, Auswertungen, Druckformate oder Rollen kommen nicht dazu; neu sind Hooks an der Attachment Queue und ein Skript am Formular der Eingangsrechnung. Einzelheiten in [Apps](docs/apps.md#automatisierungsbote).
+- Alles andere wie in 16.61.0-23: Bankbote v0.11.0, Steuerbote v0.15.5, Briefbote v0.3.3, erpnext_germany v16.3.0. Die Vorschläge von `bump`, CRM von `v16.5.0` auf `v16.5.1` und Frappe von `v16.61.0` auf `v16.62.0` anzuheben, bleiben aus diesem Release heraus (Frappe bleibt bei ERPNext).
+- Der Site-Test ist unverändert, denn v0.9.0 bringt keinen DocType, kein Feld, keine Auswertung, kein Druckformat und keine Rolle mit.
+- Die Links zu Automatisierungsbote zeigen auf v0.9.0. Der Hinweis zum Status im README nennt das Image `16.61.0-24`.
+
 ## [16.61.0-23] - 2026-12-01
 
 ### Geändert
