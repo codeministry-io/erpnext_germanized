@@ -4,6 +4,16 @@ Alle nennenswerten Änderungen an erpnext_germanized stehen in dieser Datei. Das
 
 ## Unveröffentlicht
 
+## [16.61.0-18] - 2026-12-01
+
+### Geändert
+
+- [Automatisierungsbote v0.7.0](https://github.com/encircle360-oss/automatisierungsbote/releases/tag/v0.7.0), weiter optional und von den Beispielen nicht installiert: Die Oberfläche listet jeden Wert in voller Länge, wo sie ihn bisher gekürzt anbot (Dialog „Aus den Zeilen wählen“, Auswahlen der IBANs der Bankbuchungs-Einstellungen, Übersichten der eigenen Banken und des Zahlungsdienstes, Zeile einer Entscheidung), mit Suche in jedem Teil eines Werts. Die freigegebenen Methoden dahinter liefern keine maskierten IBANs und keinen Schlüssel je Wert mehr; `apply_tax_office_ibans` nimmt `ibans` und `apply_observed` nimmt `values`, wo beide `keys` nahmen. Ein Fakt eines Pakets trägt das Kennzeichen `plain` nicht mehr. Gespeicherte Bedingungen und die Hashes freigegebener Regeln ändern sich nicht, und neue DocTypes, Felder, Rollen oder Indizes kommen nicht dazu. Einzelheiten in [Apps](docs/apps.md#automatisierungsbote).
+- [Briefbote v0.3.3](https://github.com/encircle360-oss/briefbote/releases/tag/v0.3.3): Die Einrichtung empfiehlt „Gutschrift“ nicht mehr als Standard-Druckformat der Eingangsrechnung und „Zahlungsbestätigung“ oder „Quittung“ nicht mehr als Standard des Payment Entry, weil als Standard jede gewöhnliche Eingangsrechnung und jeder Zahlungsausgang nur einen Hinweis druckte; man wählt diese Formate im Druckdialog. Kein Druckformat und kein Feld ist geändert. [Apps](docs/apps.md#briefbote) nennt die Ausnahme beim Standard-Druckformat.
+- Bankbote bleibt bei v0.8.3 (sein Hauptzweig hat seitdem nur die nächste Entwicklungsversion eröffnet) und Steuerbote bei v0.15.5. Der Vorschlag von `bump`, CRM von `v16.5.0` auf `v16.5.1` anzuheben, bleibt aus diesem Release heraus.
+- Der Site-Test ist unverändert: Keine der beiden Versionen bringt einen DocType, eine Seite, eine Rolle, eine Auswertung oder ein Druckformat mit, das der Test über seinen Namen prüft (`git diff v0.6.0 v0.7.0` zeigt bei Automatisierungsbote keine neue JSON-Datei, `git diff v0.3.2 v0.3.3` bei Briefbote nur Dokumentation und einen Test); was er für beide prüft, gilt weiter.
+- Die Links zu Automatisierungsbote zeigen auf v0.7.0, die zu Briefbote auf v0.3.3. Der Hinweis zum Status im README nennt das Image `16.61.0-18`.
+
 ## [16.61.0-17] - 2026-12-01
 
 ### Geändert
