@@ -13,6 +13,7 @@ from germanized.versions import (
 	check,
 	fetch_github,
 	latest_release,
+	previous_release,
 	table,
 	write_apps,
 	write_frappe_tag,
@@ -305,3 +306,30 @@ def test_write_frappe_tag_writes_release_tags_only(tmp_path):
 	with pytest.raises(ValueError, match="'version-16' is not a release tag"):
 		write_frappe_tag(path, "version-16")
 	assert path.read_text(encoding="utf-8") == CONTAINERFILE
+
+
+def test_previous_release_is_the_newest_release_before_the_pin():
+	github = FakeGitHub(
+		{
+			"o/r": [
+				release("v0.10.0"),
+				release("v0.9.1"),
+				release("v0.9.2", draft=True),
+				release("v0.9.3-rc.1", prerelease=True),
+				release("v0.2.0"),
+				release("v0.11.0"),
+				{"tag_name": "nightly", "prerelease": False, "draft": False},
+			]
+		}
+	)
+	assert previous_release("o/r", "v0.10.0", github) == "v0.9.1"
+	assert github.urls == ["https://api.github.com/repos/o/r/releases?per_page=30"]
+
+
+def test_previous_release_is_none_before_the_first_release():
+	assert previous_release("o/r", "v0.1.0", FakeGitHub({"o/r": [release("v0.1.0")]})) is None
+
+
+def test_previous_release_expects_a_list_of_releases():
+	with pytest.raises(ValueError, match="unexpected answer from GitHub for o/r"):
+		previous_release("o/r", "v0.1.0", FakeGitHub({"o/r": {"message": "Not Found"}}))

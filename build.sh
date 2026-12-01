@@ -59,15 +59,11 @@ cd "$(dirname "$0")"
 
 python3 -m germanized validate
 
-# BuildKit leaves secrets out of the cache key, so a changed apps.json has to invalidate the bench layer.
-cache_bust=$(sha256sum apps.json | cut -c1-16)
 # A download of the sources without git history builds as version dev.
 version=$(git describe --tags --always --dirty 2>/dev/null || echo dev)
 
 args=(
 	--platform "$platform"
-	--secret "id=apps_json,src=apps.json"
-	--build-arg "CACHE_BUST=$cache_bust"
 	--build-arg "VERSION=$version"
 	--file Containerfile
 	--tag "$tag"

@@ -22,6 +22,17 @@ INDEPENDENTLY_VERSIONED = frozenset(
 		"https://github.com/frappe/insights",
 	}
 )
+# The apps of the maintainers of this repository. They release far more often than the others, so the image builds
+# them after all other apps and keeps them, with what they add to the bench, in layers of their own: a release that
+# changes only these apps changes only small layers. In apps.json they come after every other app.
+OWN_APPS = frozenset(
+	{
+		"https://github.com/encircle360-oss/steuerbote",
+		"https://github.com/encircle360-oss/briefbote",
+		"https://github.com/encircle360-oss/bankbote",
+		"https://github.com/encircle360-oss/automatisierungsbote",
+	}
+)
 # Forks the image is built from until a release of their upstream repository contains their fixes, each with its
 # upstream repository; none at the moment. A fork is pinned to a fork tag: the upstream release it builds on and a
 # counter of the fork, such as v16.2.2-encircle360.4. bump never moves a fork; going back to upstream is a change of
@@ -165,4 +176,20 @@ def validate(apps: Sequence[App], frappe_tag: str) -> list[str]:
 			frappe_major is not None and app.url not in INDEPENDENTLY_VERSIONED and app.major != frappe_major
 		):
 			problems.append(f"{app.url}: {app.tag} is not on major version {frappe_major} of Frappe")
+	first_own = None
+	for app in apps:
+		if app.url in OWN_APPS:
+			first_own = first_own or app
+		elif first_own is not None:
+			problems.append(
+				f"{app.url}: listed after {first_own.name}, but the apps of OWN_APPS come after every other app"
+			)
 	return problems
+
+
+def split_apps(apps: Sequence[App]) -> tuple[tuple[App, ...], tuple[App, ...]]:
+	"""The apps of apps.json in two parts, each in its order: the others first, then the apps of OWN_APPS."""
+	return (
+		tuple(app for app in apps if app.url not in OWN_APPS),
+		tuple(app for app in apps if app.url in OWN_APPS),
+	)
