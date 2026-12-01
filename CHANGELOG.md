@@ -11,6 +11,15 @@ Alle nennenswerten Änderungen an erpnext_germanized stehen in dieser Datei. Das
 - **Bestehende Sites** behalten banking, wenn sie es installiert haben; ein Update entfernt nichts. Wer es nicht braucht, entfernt es nach einer Sicherung mit `bench --site <site> uninstall-app banking`. Damit gehen die eigenen Datensätze der App verloren: EBICS-Benutzer und -Anfragen, SEPA-Zahlungsaufträge und -Zahlungen, Abgleichregeln, Bankenzuordnungen und Bankeneinstellungen. Banktransaktionen, Bankkonten und Belege bleiben. Siehe [Betrieb](docs/betrieb.md#updates).
 - Der Site-Test installiert weiter alle Apps aus `apps.json` und entfernt banking danach wieder: Er prüft, dass die App weg ist, ihre neun DocTypes fehlen, `bench migrate` durchläuft, das Backend antwortet und dass Bankbote (Ping, Seite des Bankabgleichs) und Automatisierungsbote (alle Teile) ohne banking bestehen.
 
+## [16.61.0-19] - 2026-12-01
+
+### Geändert
+
+- [Bankbote v0.9.0](https://github.com/encircle360-oss/bankbote/releases/tag/v0.9.0): Der Bankabgleich zeigt ein Symbol an jeder Banktransaktion, jedem Bankkonto und jedem Kandidaten (Marken, Behörden, Kategorien), nimmt ein auf eine Zeile gezogenes Dokument dort auf, kopiert die Werte einer Transaktion mit einem Klick, öffnet Verweise in einem neuen Tab, zeigt Rabatte und Zuschläge einer Zeile in der Datenansicht und zoomt PDFs richtig. Neu sind die Felder „Logo-Anbieter“ und „Schlüssel des Logo-Anbieters“ in den Abgleich-Einstellungen und ein stündlicher Hintergrundauftrag der App, der ohne eingeschalteten Anbieter nichts tut und beim Deinstallieren der App entfernt wird; ohne Anbieter macht die App keine Anfrage nach außen. Neue DocTypes, Seiten oder Rollen kommen nicht dazu. Der Connector ist seit v0.8.3 unverändert. Einzelheiten in [Apps](docs/apps.md#bankbote).
+- Wie im vorigen Release kommt erpnext_germany aus v16.3.0 des Projekts, und banking wird von den Beispielen nicht installiert. Automatisierungsbote bleibt bei v0.7.0, Steuerbote bei v0.15.5 und Briefbote bei v0.3.3. Der Vorschlag von `bump`, CRM von `v16.5.0` auf `v16.5.1` anzuheben, bleibt aus diesem Release heraus, ebenso Frappe `v16.62.0` (Frappe bleibt bei ERPNext auf `v16.61.0`).
+- Der Site-Test ist unverändert: Bankbote v0.9.0 bringt keinen DocType, keine Seite und keine Rolle mit (`git diff v0.8.3 v0.9.0` zeigt nur Felder im vorhandenen DocType Reconciliation Settings und einen Eintrag im Scheduler); der Test prüft Ping, DocTypes und Seite des Bankabgleichs und das Entfernen der App weiter.
+- Die Links zu Bankbote zeigen auf v0.9.0. Der Hinweis zum Status im README nennt das Image `16.61.0-19`.
+
 ## [16.61.0-18] - 2026-12-01
 
 ### Geändert
