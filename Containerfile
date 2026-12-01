@@ -17,14 +17,25 @@
 # - OCI labels
 # - a RUN of its own in the base stage starts Chromium without font hinting: the binary moves aside for a script that
 #   adds --font-render-hinting=none and the parent-death signal
-# - a RUN of its own in the builder stage removes the Node.js packages that nothing loads after the build: the
-#   node_modules of the frontends inside the apps and the build tools in node_modules of each app, among them
+# - apps.json comes in through a bind mount instead of a build secret, split by the stage app-lists into core.json
+#   and own.json, so that BuildKit keys the cache on the pins; CACHE_BUST is gone. builder runs bench init with
+#   core.json, every app but those of OWN_APPS in germanized/apps.py
+# - the stage core prunes and moves the bench of builder as the image takes it; the stage own adds the apps of
+#   own.json to it with bench get-app and one bench build and keeps only what they add, change or remove
+#   (python -m germanized bench-delta). backend copies the bench of core in one layer and that difference in
+#   small layers after it, and the instructions of backend that do not depend on the apps come before the bench,
+#   so that a release that changes only an app of OWN_APPS changes only small layers
+# - RUNs of their own in the stages core and own remove the Node.js packages that nothing loads after the build:
+#   the node_modules of the frontends inside the apps and the build tools in node_modules of each app, among them
 #   the esbuild binaries; Socket.IO with what it requires, the libraries the browser loads from
-#   /assets/<app>/node_modules and what saving a Website Theme needs stay (germanized/node_modules.py)
+#   /assets/<app>/node_modules and what saving a Website Theme needs stay (germanized/node_modules.py). The same
+#   RUNs move the assets out of sites/assets, which upstream does in backend
+# - the stage debian-updates lists the updates Debian has for the packages of base, and backend installs them in
+#   a layer of their own; the publishing builds run that stage without the cache instead of base
 # - the ENTRYPOINT runs image/germanized-entrypoint.sh of this repository after frappe_docker's entrypoint.sh, which
 #   execs it with the command: for the web server it runs Frappe's Flow server next to gunicorn, every other command
-#   it execs unchanged; a RUN of its own in the backend stage creates the directory flow-server of the bench, which
-#   holds the socket of the Flow server
+#   it execs unchanged; the stages core and own create the directory flow-server of the bench, which holds the
+#   socket of the Flow server
 # The upstream instructions are otherwise unchanged; hadolint findings in them are ignored per instruction
 # with the reason, so the next upstream release can be compared line by line.
 #
@@ -166,6 +177,28 @@ RUN if [ -e /usr/lib/chromium/chromium-headless-shell ]; then \
     fi
 
 
+# Not in frappe_docker: the Debian packages that have updates since the stage base was built, one name=version per
+# line, empty without updates. The publishing builds run this stage without the cache, so every release takes the
+# updates that Debian has; base itself and the bench on top of it stay as they are in the cache, and the stage
+# backend installs the updates in a layer of their own, which changes only when this list does.
+FROM base AS debian-updates
+
+RUN apt-get update \
+    && apt-get --simulate --with-new-pkgs upgrade > /tmp/apt-plan \
+    && sed -n 's/^Inst \([^ ]*\) .*(\([^ ]*\) .*/\1=\2/p' /tmp/apt-plan > /debian-updates \
+    && rm -rf /var/lib/apt/lists/* /tmp/apt-plan
+
+# Not in frappe_docker: apps.json split in two, core.json with every app but those of OWN_APPS in
+# germanized/apps.py and own.json with these. The stages builder and own mount one file each, and BuildKit keys
+# their cache on its content, so a new pin of an app of OWN_APPS builds only the stage own again.
+FROM base AS app-lists
+
+WORKDIR /opt/germanized
+RUN --mount=type=bind,source=apps.json,target=/opt/germanized/apps.json \
+  --mount=type=bind,source=germanized,target=/opt/germanized/germanized \
+  PYTHONDONTWRITEBYTECODE=1 python3 -m germanized split-apps --out /opt/app-lists
+
+
 FROM base AS builder
 
 # This instruction is upstream's: the build dependencies come unpinned from trixie.
@@ -205,14 +238,13 @@ USER frappe
 
 ARG FRAPPE_BRANCH=v16.61.0
 ARG FRAPPE_PATH=https://github.com/frappe/frappe
-ARG CACHE_BUST=""
 
 # Apply group permissions after app installation and cleanup, before the runtime COPY.
-# This instruction is upstream's: it changes into the bench directory that bench init has just created and
-# removes the .git paths of the apps, which contain no blanks, through a pipe.
+# This instruction is upstream's apart from the source of apps.json, which is core.json from the stage app-lists
+# instead of a build secret: it changes into the bench directory that bench init has just created and removes the
+# .git paths of the apps, which contain no blanks, through a pipe.
 # hadolint ignore=DL3003,DL4006,SC2038
-RUN --mount=type=secret,id=apps_json,target=/opt/frappe/apps.json,uid=1000,gid=0 \
-  : "${CACHE_BUST}" && \
+RUN --mount=type=bind,from=app-lists,source=/opt/app-lists/core.json,target=/opt/frappe/apps.json \
   export APP_INSTALL_ARGS="" && \
   if [ -f /opt/frappe/apps.json ] && [ -s /opt/frappe/apps.json ]; then \
     export APP_INSTALL_ARGS="--apps_path=/opt/frappe/apps.json"; \
@@ -230,37 +262,76 @@ RUN --mount=type=secret,id=apps_json,target=/opt/frappe/apps.json,uid=1000,gid=0
   find apps -mindepth 1 -path "*/.git" | xargs rm -fr && \
   chmod -R g=u /home/frappe/frappe-bench
 
-# Not in frappe_docker: after the build only Socket.IO, the Website Theme compiler and the libraries the browser
-# loads from /assets/<app>/node_modules need Node.js packages; the compilers, bundlers and esbuild binaries
-# around them would only be scanned and reported. The tools come in through a bind mount and stay out of the
-# image.
-RUN --mount=type=bind,source=germanized,target=/opt/germanized/germanized \
+# Not in frappe_docker: the bench of the stage builder as the image takes it. After the build only Socket.IO, the
+# Website Theme compiler and the libraries the browser loads from /assets/<app>/node_modules need Node.js
+# packages; the compilers, bundlers and esbuild binaries around them would only be scanned and reported. The
+# assets move from sites/assets to the bench, where they belong to the image and not to the volume sites, and the
+# directory flow-server of the bench holds the socket of Frappe's Flow server: a named volume mounted there takes
+# owner and mode from it. The tool comes in through a bind mount of its two files, so that only a change of these
+# runs the step again.
+FROM builder AS core
+
+WORKDIR /home/frappe/frappe-bench
+RUN --mount=type=bind,source=germanized/__init__.py,target=/opt/germanized/germanized/__init__.py \
+  --mount=type=bind,source=germanized/node_modules.py,target=/opt/germanized/germanized/node_modules.py \
   PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=/opt/germanized \
-  python3 -m germanized prune-node-modules /home/frappe/frappe-bench
+  python3 -m germanized.node_modules /home/frappe/frappe-bench && \
+  cp -r sites/assets assets && \
+  rm -rf sites/assets && \
+  mkdir -m 775 flow-server
+
+# Not in frappe_docker: the apps of OWN_APPS on top of the bench of the stage builder, with their assets built like
+# bench init builds them, pruned and moved like in the stage core. bench-delta then copies what this bench adds
+# to the one of core or changes in it to /home/frappe/own/bench and lists what it removes in
+# /home/frappe/own/removed; that is all the image takes from this stage.
+FROM builder AS own
+
+WORKDIR /home/frappe/frappe-bench
+# The pins have the form <tag>@<url> and contain no blanks, so the list is split into words on purpose. bench
+# writes sites/apps.txt in no particular order; the name of an app is the line that its get-app adds. The group
+# permissions go only to what this step creates or changes, as a chmod of the whole bench would copy every file
+# of the stage builder into this layer.
+# hadolint ignore=SC2046
+RUN --mount=type=bind,from=app-lists,source=/opt/app-lists/own.json,target=/opt/frappe/own.json \
+  touch /tmp/own-start && \
+  own_apps="" && \
+  for pin in $(jq --raw-output '.[] | .branch + "@" + .url' /opt/frappe/own.json); do \
+    cp sites/apps.txt /tmp/apps-before.txt && \
+    bench get-app --skip-assets --branch "${pin%%@*}" "${pin#*@}" && \
+    app=$(grep --invert-match --line-regexp --fixed-strings --file=/tmp/apps-before.txt sites/apps.txt) && \
+    own_apps="${own_apps:+${own_apps},}${app}"; \
+  done && \
+  rm -f /tmp/apps-before.txt && \
+  if [ -n "${own_apps}" ]; then bench build --apps "${own_apps}"; fi && \
+  find apps -mindepth 2 -maxdepth 2 -name .git -exec rm -rf {} + && \
+  find /home/frappe/frappe-bench -cnewer /tmp/own-start ! -type l -exec chmod g=u {} + && \
+  rm /tmp/own-start
+
+RUN --mount=type=bind,source=germanized,target=/opt/germanized/germanized \
+  --mount=type=bind,from=core,source=/home/frappe/frappe-bench,target=/opt/core \
+  PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=/opt/germanized \
+  python3 -m germanized.node_modules /home/frappe/frappe-bench && \
+  cp -r sites/assets assets && \
+  rm -rf sites/assets && \
+  mkdir -m 775 flow-server && \
+  PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=/opt/germanized \
+  python3 -m germanized bench-delta /opt/core /home/frappe/frappe-bench /home/frappe/own
 
 FROM base AS backend
 
-USER frappe
+# Not in frappe_docker: the updates that the stage debian-updates lists, with the modified configuration of nginx
+# kept and the group permissions of base applied again; the layer stays empty without updates.
+RUN --mount=type=bind,from=debian-updates,source=/debian-updates,target=/tmp/debian-updates \
+  if [ -s /tmp/debian-updates ]; then \
+    apt-get update \
+    && xargs --arg-file=/tmp/debian-updates \
+      env DEBIAN_FRONTEND=noninteractive apt-get install --no-install-recommends -y \
+      -o Dpkg::Options::=--force-confold \
+    && rm -rf /var/lib/apt/lists/* \
+    && chgrp -R 0 /etc/nginx /var/log/nginx /var/lib/nginx /run \
+    && chmod -R g=u /etc/nginx /var/log/nginx /var/lib/nginx /run; \
+  fi
 
-COPY --from=builder --chown=frappe:0 /home/frappe/frappe-bench /home/frappe/frappe-bench
-
-WORKDIR /home/frappe/frappe-bench
-
-# Keep the COPY destination group-writable and move assets to image-layer storage
-RUN chmod g=u /home/frappe/frappe-bench && \
-  cp -r /home/frappe/frappe-bench/sites/assets /home/frappe/frappe-bench/assets && \
-  rm -rf /home/frappe/frappe-bench/sites/assets
-
-# Not in frappe_docker: Frappe's Flow server keeps its socket in flow-server of the bench. A named volume mounted there
-# shares it with the workers and takes owner and mode from this directory of the image, so it has to exist.
-RUN mkdir -m 775 /home/frappe/frappe-bench/flow-server
-
-VOLUME [ \
-  "/home/frappe/frappe-bench/sites", \
-  "/home/frappe/frappe-bench/logs" \
-]
-
-USER root
 # This entrypoint script link build assets of the image to the mounted sites volume at container initialization
 ADD --checksum=sha256:bb850ec1e13cccf326c8fdc9bb64a4b90c219d7f39295481822207251f25aebd --chmod=755 \
   https://raw.githubusercontent.com/frappe/frappe_docker/v4.2.0/resources/core/main-entrypoint.sh \
@@ -276,6 +347,26 @@ RUN chmod 755 /usr/local/bin/start.sh
 COPY --chmod=755 image/germanized-entrypoint.sh /usr/local/bin/germanized-entrypoint.sh
 
 USER frappe
+
+# The bench comes last, the part that changes with the apps of OWN_APPS in the last layers: a release that changes
+# only these apps leaves every layer before them as it is.
+COPY --from=core --chown=frappe:0 /home/frappe/frappe-bench /home/frappe/frappe-bench
+
+WORKDIR /home/frappe/frappe-bench
+
+# Keep the COPY destination group-writable
+RUN chmod g=u /home/frappe/frappe-bench
+
+# Not in frappe_docker: what the apps of OWN_APPS remove from the bench of core, usually nothing, and what they add
+# or change, from the stage own.
+RUN --mount=type=bind,from=own,source=/home/frappe/own/removed,target=/tmp/own-removed \
+  xargs --no-run-if-empty --delimiter='\n' --arg-file=/tmp/own-removed rm -rf --
+COPY --from=own --chown=frappe:0 /home/frappe/own/bench/ /home/frappe/frappe-bench/
+
+VOLUME [ \
+  "/home/frappe/frappe-bench/sites", \
+  "/home/frappe/frappe-bench/logs" \
+]
 
 # Declared after the last RUN, so a new version only changes the labels and no layer is rebuilt.
 ARG PYTHON_VERSION

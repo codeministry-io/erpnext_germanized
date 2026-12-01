@@ -9,6 +9,7 @@ from germanized.apps import (
 	FORKS,
 	FRAPPE_URL,
 	INDEPENDENTLY_VERSIONED,
+	OWN_APPS,
 	App,
 	fork_base,
 	frappe_app,
@@ -18,6 +19,7 @@ from germanized.apps import (
 	load_apps,
 	parse_tag,
 	pin_note,
+	split_apps,
 	validate,
 )
 
@@ -304,3 +306,24 @@ def test_all_problems_are_reported_together():
 		"https://github.com/alyf-de/banking.git: not a repository url like https://github.com/<owner>/<repo>",
 		"https://github.com/alyf-de/banking.git: 'main' is not a release tag like v16.60.0",
 	]
+
+
+def test_the_own_apps_are_those_of_the_maintainers():
+	assert {STEUERBOTE.url, BRIEFBOTE.url, BANKBOTE.url, AUTOMATISIERUNGSBOTE.url} == OWN_APPS
+	assert OWN_APPS <= INDEPENDENTLY_VERSIONED
+
+
+def test_the_own_apps_come_after_every_other_app():
+	assert validate((ERPNEXT, HRMS, BANKBOTE, STEUERBOTE), "v16.60.2") == []
+	assert validate((ERPNEXT, BANKBOTE, HRMS, STEUERBOTE, CRM), "v16.60.2") == [
+		"https://github.com/frappe/hrms: listed after bankbote, but the apps of OWN_APPS come after every other app",
+		"https://github.com/frappe/crm: listed after bankbote, but the apps of OWN_APPS come after every other app",
+	]
+
+
+def test_split_apps_keeps_the_order_of_each_part():
+	assert split_apps((ERPNEXT, HRMS, INSIGHTS, BANKBOTE, STEUERBOTE)) == (
+		(ERPNEXT, HRMS, INSIGHTS),
+		(BANKBOTE, STEUERBOTE),
+	)
+	assert split_apps((ERPNEXT,)) == ((ERPNEXT,), ())

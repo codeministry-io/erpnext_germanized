@@ -9,8 +9,19 @@ import sys
 from collections.abc import Callable, Sequence
 from pathlib import Path
 
-from germanized import readme, versions
-from germanized.apps import APPS_JSON, GITHUB, App, frappe_app, is_fork_tag, load_apps, pin_note, validate
+from germanized import layers, readme, versions
+from germanized.apps import (
+	APPS_JSON,
+	GITHUB,
+	OWN_APPS,
+	App,
+	frappe_app,
+	is_fork_tag,
+	load_apps,
+	pin_note,
+	split_apps,
+	validate,
+)
 from germanized.containerfile import CONTAINERFILE, frappe_tag, pins
 from germanized.node_modules import prune
 from germanized.summary import markdown
@@ -134,6 +145,54 @@ def _prune_node_modules(args: argparse.Namespace) -> int:
 	return 0
 
 
+def _split_apps(args: argparse.Namespace) -> int:
+	core, own = split_apps(load_apps())
+	args.out.mkdir(parents=True, exist_ok=True)
+	versions.write_apps(args.out / "core.json", core)
+	versions.write_apps(args.out / "own.json", own)
+	print(f"core.json: {', '.join(app.name for app in core)}")
+	print(f"own.json: {', '.join(app.name for app in own) or 'no app'}")
+	return 0
+
+
+def _bench_delta(args: argparse.Namespace) -> int:
+	found = layers.delta(args.base, args.full, args.out / "bench")
+	(args.out / "removed").write_text("".join(f"{path}\n" for path in found.removed), encoding="utf-8")
+	print(f"{args.full} against {args.base}: {found.summary()}")
+	for label, paths in (("changed", found.changed), ("removed", found.removed)):
+		for path in paths:
+			print(f"{label}: {path}")
+	return 0
+
+
+def _layer_diff(args: argparse.Namespace) -> int:
+	before, after = layers.image_layers(args.before), layers.image_layers(args.after)
+	new = layers.new_layers(before, after)
+	size = sum(layer.size for layer in new)
+	print(layers.table(before, after), end="")
+	print(
+		f"\n{len(new)} of {len(after)} layers of {args.after} are not in {args.before}: "
+		f"{size / layers.MEGABYTE:.1f} MB to pull, the limit is {args.limit_mb} MB"
+	)
+	if size > args.limit_mb * layers.MEGABYTE:
+		return _report(f"{args.after} changes more layers than the limit allows:", [f"{size} bytes to pull"])
+	return 0
+
+
+def _pin_previous(args: argparse.Namespace) -> int:
+	apps = load_apps()
+	matches = [app for app in apps if app.name == args.app]
+	if not matches or matches[0].url not in OWN_APPS:
+		raise ValueError(f"{args.app} is no app of OWN_APPS in apps.json")
+	app = matches[0]
+	previous = versions.previous_release(app.owner_repo, app.tag)
+	if previous is None:
+		raise ValueError(f"{app.owner_repo} has no release before {app.tag}")
+	versions.write_apps(APPS_JSON, [App(a.url, previous) if a == app else a for a in apps])
+	print(f"{app.name}: {app.tag} -> {previous}")
+	return 0
+
+
 def _parser() -> argparse.ArgumentParser:
 	parser = argparse.ArgumentParser(
 		prog="python -m germanized",
@@ -176,6 +235,40 @@ def _parser() -> argparse.ArgumentParser:
 	prune_command.add_argument(
 		"bench", type=Path, help="the bench directory, such as /home/frappe/frappe-bench"
 	)
+	split = command(
+		"split-apps",
+		_split_apps,
+		"write apps.json as core.json without and own.json with the apps of OWN_APPS (runs in the image build)",
+	)
+	split.add_argument("--out", type=Path, required=True, help="the directory to write both files to")
+	delta = command(
+		"bench-delta",
+		_bench_delta,
+		"copy what one bench adds to or changes in another to OUT/bench and list what it removes in OUT/removed "
+		"(runs in the image build)",
+	)
+	delta.add_argument("base", type=Path, help="the bench without the apps of OWN_APPS")
+	delta.add_argument("full", type=Path, help="the same bench with the apps of OWN_APPS")
+	delta.add_argument("out", type=Path, help="a directory that does not exist yet")
+	diff = command(
+		"layer-diff",
+		_layer_diff,
+		"compare the layers of two images in OCI layout directories and fail when the second needs too much",
+	)
+	diff.add_argument("before", type=Path, help="the OCI layout directory of the first image")
+	diff.add_argument("after", type=Path, help="the OCI layout directory of the second image")
+	diff.add_argument(
+		"--limit-mb",
+		type=int,
+		required=True,
+		help="the most megabytes of compressed layers the second image may add to the first",
+	)
+	previous = command(
+		"pin-previous",
+		_pin_previous,
+		"move the pin of one app of OWN_APPS in apps.json back to its previous release",
+	)
+	previous.add_argument("app", help="the repository name of the app, such as bankbote")
 	return parser
 
 

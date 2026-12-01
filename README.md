@@ -119,7 +119,7 @@ Was beim Hinzufügen oder Entfernen einer App sonst zu tun ist, steht in [Entwic
 
 ## Dokumentation
 
-- [Architektur](docs/architektur.md): Stufen des Containerfile, `apps.json` als Build-Secret, Inhalt des Images, Herkunft der deutschen Teile
+- [Architektur](docs/architektur.md): Stufen des Containerfile, `apps.json` im Build, Schichten des Images, Inhalt des Images, Herkunft der deutschen Teile
 - [Betrieb](docs/betrieb.md): docker compose, Kubernetes, Volumes, Sicherungen, Updates, Scheduler und Worker, Flow-Server, Reverse Proxy
 - [Versionierung](docs/versionierung.md): Tags, Revisionen, Release-Prozess, Pinnen
 - [Apps](docs/apps.md): jede App mit Zweck, Lizenz, deutschen Besonderheiten und Einrichtung

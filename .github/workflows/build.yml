@@ -42,6 +42,8 @@ concurrency:
 env:
   IMAGE: ghcr.io/encircle360-oss/erpnext_germanized
   LOCAL_TAG: erpnext_germanized:ci
+  # The most megabytes of compressed layers a release of one app of OWN_APPS may add to the image before it.
+  LAYER_LIMIT_MB: 60
 
 jobs:
   test:
@@ -62,11 +64,14 @@ jobs:
             runner: ubuntu-latest
             build-cache: ghcr.io/encircle360-oss/erpnext_germanized:buildcache
             scan-category: trivy-image
+            # The layer design does not depend on the platform; one check is enough.
+            check-layers: true
           - arch: arm64
             platform: linux/arm64
             runner: ubuntu-26.04-arm
             build-cache: ghcr.io/encircle360-oss/erpnext_germanized:buildcache-arm64
             scan-category: trivy-image-arm64
+            check-layers: false
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 120
     permissions:
@@ -93,6 +98,45 @@ jobs:
 
       - name: Write the summary
         run: python -m germanized summary >> "$GITHUB_STEP_SUMMARY"
+
+      # A release that changes only an app of OWN_APPS must change only small layers. The image is built a
+      # second time with Bankbote on its previous release, from the cache of the build above, and both are
+      # compared layer by layer; the check fails when the second needs more than LAYER_LIMIT_MB megabytes of
+      # compressed layers that the first does not have.
+      - name: Export the image in the OCI layout
+        if: matrix.check-layers
+        env:
+          PLATFORM: ${{ matrix.platform }}
+        run: |
+          docker buildx build --platform "$PLATFORM" --file Containerfile --provenance=false \
+            --output "type=oci,dest=$RUNNER_TEMP/layers/pinned,tar=false" .
+
+      - name: Move Bankbote back to its previous release
+        if: matrix.check-layers
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python -m germanized pin-previous bankbote
+
+      - name: Build the image with the previous release of Bankbote
+        if: matrix.check-layers
+        env:
+          PLATFORM: ${{ matrix.platform }}
+        run: |
+          docker buildx build --platform "$PLATFORM" --file Containerfile --provenance=false \
+            --output "type=oci,dest=$RUNNER_TEMP/layers/previous,tar=false" .
+          git checkout -- apps.json
+
+      - name: Check the layers that the other release of Bankbote changes
+        if: matrix.check-layers
+        # bash with pipefail, so that tee does not hide a failing check.
+        shell: bash
+        run: |
+          {
+            echo "### Layers for a release of Bankbote alone"
+            echo
+            python -m germanized layer-diff "$RUNNER_TEMP/layers/pinned" "$RUNNER_TEMP/layers/previous" \
+              --limit-mb "$LAYER_LIMIT_MB"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
 
   build:
     name: Build, test and push (${{ matrix.arch }})
@@ -150,9 +194,10 @@ jobs:
           build-cache: ${{ matrix.build-cache }}
           push-to: ${{ env.IMAGE }}
           cache-to: type=registry,ref=${{ matrix.build-cache }},mode=max,ignore-error=true
-          # The Debian packages of the stage base come from apt only when it runs; from the cache they would
-          # stay as old as its first build. Every stage built on base runs again with it.
-          no-cache-filters: base
+          # The stage debian-updates lists the updates Debian has for the packages of base; from the cache the
+          # list would stay as old as its first build. The stage backend installs them in a layer of their own,
+          # base and the bench stay as they are in the cache.
+          no-cache-filters: debian-updates
           scan-category: ${{ matrix.scan-category }}
 
       - name: Check that the pushed image is the tested one

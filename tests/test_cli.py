@@ -293,6 +293,102 @@ def test_prune_node_modules_needs_a_bench(tmp_path, capsys):
 	assert capsys.readouterr().err == f"error: {tmp_path} has no apps directory\n"
 
 
+def test_split_apps_writes_core_and_own(repo, capsys):
+	assert main(["split-apps", "--out", "lists"]) == 0
+	assert capsys.readouterr().out == "core.json: erpnext, hrms\nown.json: steuerbote\n"
+	core = json.loads((repo / "lists" / "core.json").read_text(encoding="utf-8"))
+	own = json.loads((repo / "lists" / "own.json").read_text(encoding="utf-8"))
+	assert [entry["url"] for entry in core] == [
+		"https://github.com/frappe/erpnext",
+		"https://github.com/frappe/hrms",
+	]
+	assert own == [{"url": "https://github.com/encircle360-oss/steuerbote", "branch": "v0.1.1"}]
+
+
+def test_split_apps_writes_an_empty_own_json_without_own_apps(repo, capsys):
+	(repo / "apps.json").write_text(
+		'[{"url": "https://github.com/frappe/erpnext", "branch": "v16.60.0"}]', encoding="utf-8"
+	)
+	assert main(["split-apps", "--out", "lists"]) == 0
+	assert capsys.readouterr().out == "core.json: erpnext\nown.json: no app\n"
+	assert (repo / "lists" / "own.json").read_text(encoding="utf-8") == "[]\n"
+
+
+def test_bench_delta_copies_the_difference_and_lists_what_is_removed(tmp_path, capsys):
+	base, full = tmp_path / "core", tmp_path / "full"
+	for tree in (base, full):
+		(tree / "sites").mkdir(parents=True)
+		(tree / "sites" / "apps.txt").write_text("frappe\n", encoding="utf-8")
+	(full / "sites" / "apps.txt").write_text("frappe\nbankbote\n", encoding="utf-8")
+	(full / "apps" / "bankbote").mkdir(parents=True)
+	(base / "sites" / "old.txt").write_text("", encoding="utf-8")
+	assert main(["bench-delta", str(base), str(full), str(tmp_path / "own")]) == 0
+	assert capsys.readouterr().out == (
+		f"{full} against {base}: 2 added, 1 changed, 1 removed, 0.0 MB of files\n"
+		"changed: sites/apps.txt\n"
+		"removed: sites/old.txt\n"
+	)
+	assert (tmp_path / "own" / "bench" / "apps" / "bankbote").is_dir()
+	assert (tmp_path / "own" / "removed").read_text(encoding="utf-8") == "sites/old.txt\n"
+
+
+def test_bench_delta_writes_an_empty_list_when_nothing_is_removed(tmp_path, capsys):
+	(tmp_path / "core").mkdir()
+	(tmp_path / "full").mkdir()
+	assert main(["bench-delta", str(tmp_path / "core"), str(tmp_path / "full"), str(tmp_path / "own")]) == 0
+	assert (tmp_path / "own" / "removed").read_text(encoding="utf-8") == ""
+
+
+def oci_layout(directory: Path, layers: list[tuple[str, int]]) -> Path:
+	(directory / "blobs" / "sha256").mkdir(parents=True)
+	manifest = json.dumps({"layers": [{"digest": digest, "size": size} for digest, size in layers]})
+	(directory / "blobs" / "sha256" / "m").write_text(manifest, encoding="utf-8")
+	index = {"manifests": [{"digest": "sha256:m", "platform": {"os": "linux", "architecture": "amd64"}}]}
+	(directory / "index.json").write_text(json.dumps(index), encoding="utf-8")
+	return directory
+
+
+def test_layer_diff_passes_within_the_limit(tmp_path, capsys):
+	before = oci_layout(
+		tmp_path / "a", [("sha256:" + "a" * 64, 900_000_000), ("sha256:" + "b" * 64, 1_000_000)]
+	)
+	after = oci_layout(
+		tmp_path / "b", [("sha256:" + "a" * 64, 900_000_000), ("sha256:" + "c" * 64, 2_000_000)]
+	)
+	assert main(["layer-diff", str(before), str(after), "--limit-mb", "60"]) == 0
+	out = capsys.readouterr().out
+	assert "| 2 | `cccccccccccc` | 2.0 MB | no |\n" in out
+	assert out.endswith(f"1 of 2 layers of {after} are not in {before}: 2.0 MB to pull, the limit is 60 MB\n")
+
+
+def test_layer_diff_fails_above_the_limit(tmp_path, capsys):
+	before = oci_layout(tmp_path / "a", [("sha256:" + "a" * 64, 900_000_000)])
+	after = oci_layout(tmp_path / "b", [("sha256:" + "c" * 64, 60_000_001)])
+	assert main(["layer-diff", str(before), str(after), "--limit-mb", "60"]) == 1
+	assert capsys.readouterr().err == (
+		f"{after} changes more layers than the limit allows:\n- 60000001 bytes to pull\n"
+	)
+
+
+def test_pin_previous_moves_one_own_app_back(repo, monkeypatch, capsys):
+	releases = {"encircle360-oss/steuerbote": [release("v0.1.1"), release("v0.1.0")]}
+	monkeypatch.setattr(urllib.request, "urlopen", FakeReleases(releases))
+	assert main(["pin-previous", "steuerbote"]) == 0
+	assert capsys.readouterr().out == "steuerbote: v0.1.1 -> v0.1.0\n"
+	assert (repo / "apps.json").read_text(encoding="utf-8") == APPS_JSON.replace("v0.1.1", "v0.1.0")
+
+
+@pytest.mark.parametrize("app", ["hrms", "bankbote"])
+def test_pin_previous_takes_only_an_own_app_of_apps_json(repo, app, capsys):
+	assert main(["pin-previous", app]) == 1
+	assert capsys.readouterr().err == f"error: {app} is no app of OWN_APPS in apps.json\n"
+
+
+def test_pin_previous_needs_a_previous_release(repo, github, capsys):
+	assert main(["pin-previous", "steuerbote"]) == 1
+	assert capsys.readouterr().err == "error: encircle360-oss/steuerbote has no release before v0.1.1\n"
+
+
 def test_a_command_is_required(repo, capsys):
 	assert main([]) == 1
 	err = capsys.readouterr().err
@@ -315,11 +411,13 @@ def test_the_package_runs_as_a_module(repo, monkeypatch, capsys):
 	assert capsys.readouterr().out.startswith("apps.json is valid")
 
 
+# The fork comes before the apps of OWN_APPS, which come after every other app.
 FORK_AND_BRANCH = APPS_JSON.replace(
-	"\n]\n",
-	',\n  {\n    "url": "https://github.com/encircle360-oss/erpnext_germany",\n'
+	'  {\n    "url": "https://github.com/encircle360-oss/steuerbote"',
+	'  {\n    "url": "https://github.com/encircle360-oss/erpnext_germany",\n'
 	'    "branch": "v16.2.2-encircle360.4"\n  },\n'
-	'  {\n    "url": "https://github.com/encircle360-oss/briefbote",\n    "branch": "main"\n  }\n]\n',
+	'  {\n    "url": "https://github.com/encircle360-oss/briefbote",\n    "branch": "main"\n  },\n'
+	'  {\n    "url": "https://github.com/encircle360-oss/steuerbote"',
 )
 FORK_NOTE = (
 	"erpnext_germany: v16.2.2-encircle360.4 of the fork encircle360-oss/erpnext_germany, "

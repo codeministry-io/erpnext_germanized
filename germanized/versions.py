@@ -67,6 +67,22 @@ def latest_release(owner_repo: str, major: int | None, fetch: Fetch = fetch_gith
 	return max(tags, key=parse_tag, default=None)
 
 
+def previous_release(owner_repo: str, tag: str, fetch: Fetch = fetch_github) -> str | None:
+	"""The newest published release of a repository before tag, of any major version; None when there is none."""
+	releases = json.loads(fetch(f"{GITHUB_API}repos/{owner_repo}/releases?per_page=30"))
+	if not isinstance(releases, list):
+		raise ValueError(f"unexpected answer from GitHub for {owner_repo}")
+	tags = [
+		release["tag_name"]
+		for release in releases
+		if not release["prerelease"]
+		and not release["draft"]
+		and is_release_tag(release["tag_name"])
+		and parse_tag(release["tag_name"]) < parse_tag(tag)
+	]
+	return max(tags, key=parse_tag, default=None)
+
+
 @dataclass(frozen=True)
 class Row:
 	"""A pinned version next to the newest release on its major version, of the upstream repository for a fork."""
