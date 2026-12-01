@@ -645,7 +645,10 @@ if [[ " ${names[*]} " == *" banking "* ]]; then
 		fail "banking is still installed on $SITE: $removed"
 	fi
 	left=$(bench_output --site "$SITE" execute frappe.db.count --args '["DocType", {"name": ["in", '"$BANKING_DOCTYPES"']}]' | tail -n 1)
-	[[ "$left" == 0 ]] || fail "$SITE still holds $left DocTypes of banking"
+	# bench execute prints nothing for a count of 0, so the count of all DocTypes is the control that the query works.
+	all=$(bench_output --site "$SITE" execute frappe.db.count --args '["DocType"]' | tail -n 1)
+	[[ "$all" =~ ^[1-9][0-9]*$ ]] || fail "the control count of the DocTypes of $SITE answered '$all'"
+	[[ -z "$left" || "$left" == 0 ]] || fail "$SITE still holds $left DocTypes of banking"
 	echo "$SITE holds no DocType of banking"
 	migrate=$(in_bench bench --site "$SITE" migrate 2>&1) || fail "bench migrate after the removal of banking failed: $migrate"
 	echo "bench migrate ran through"
