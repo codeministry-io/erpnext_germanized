@@ -11,7 +11,7 @@ Alle Dienste mit Ausnahme von Datenbank und Redis laufen aus demselben Image, nu
 | Dienst | Aufgabe |
 |---|---|
 | `configurator` | läuft bei jedem `docker compose up` einmal und schreibt Datenbank, Redis, Port des Websockets und `chromium_path` in `sites/common_site_config.json` |
-| `create-site` | läuft bei jedem `docker compose up` einmal und legt die Site mit allen Apps außer den optionalen CRM und Automatisierungsbote an, wenn es sie noch nicht gibt |
+| `create-site` | läuft bei jedem `docker compose up` einmal und legt die Site mit allen Apps außer den optionalen banking, CRM und Automatisierungsbote an, wenn es sie noch nicht gibt |
 | `backend` | gunicorn auf Port 8000, daneben der [Flow-Server](#flow-server) von Frappe |
 | `frontend` | nginx auf Port 8080, im Beispiel als Port 8080 des Rechners veröffentlicht |
 | `websocket` | socket.io auf Port 9000 für Benachrichtigungen und Aktualisierungen in Echtzeit |
@@ -80,7 +80,7 @@ jobs:
       - erpnext_datev
       - eu_einvoice
       - pdf_on_submit
-      - banking
+      # - banking # optional, see docs/apps.md
       - insights
       # - crm # optional, see docs/apps.md
       - bankbote
@@ -108,7 +108,7 @@ Geprüft ist das Beispiel gegen das Chart 8.0.93: `helm template` rendert es ohn
   dbExistingSecretPasswordKey: password
   ```
 
-- **Apps** stehen unter `jobs.createSite.installApps` in der Reihenfolge von `apps.json` und mit den Namen, die bench kennt, also `pdf_on_submit` statt `erpnext_pdf-on-submit`. Frappe CRM ist im Image, wird aber nur installiert, wo man es will: Dafür kommt `crm` an seiner Stelle nach `insights` in die Liste, oder man installiert es später, siehe [Apps](apps.md#crm). Ebenso Automatisierungsbote, das im Aufbau und nicht für eine Site mit echten Daten gedacht ist: `automatisierungsbote` nach `bankbote`, siehe [Apps](apps.md#automatisierungsbote). Statt `adminPassword` kann `adminExistingSecret` auf ein vorhandenes Secret zeigen.
+- **Apps** stehen unter `jobs.createSite.installApps` in der Reihenfolge von `apps.json` und mit den Namen, die bench kennt, also `pdf_on_submit` statt `erpnext_pdf-on-submit`. banking ist im Image, wird aber nur installiert, wo man EBICS-Anbindungen und SEPA-Zahlungsaufträge will: Dafür kommt `banking` an seiner Stelle nach `pdf_on_submit` in die Liste, oder man installiert es später, siehe [Apps](apps.md#banking). Frappe CRM ist ebenso im Image, wird aber nur installiert, wo man es will: Dafür kommt `crm` an seiner Stelle nach `insights` in die Liste, oder man installiert es später, siehe [Apps](apps.md#crm). Ebenso Automatisierungsbote, das im Aufbau und nicht für eine Site mit echten Daten gedacht ist: `automatisierungsbote` nach `bankbote`, siehe [Apps](apps.md#automatisierungsbote). Statt `adminPassword` kann `adminExistingSecret` auf ein vorhandenes Secret zeigen.
 - **Chromium:** Anders als das Beispiel für docker compose setzt das Chart `chromium_path` nicht. Ohne den Eintrag lädt Frappe beim ersten PDF mit dem Generator „chrome“, der Vorgabe der Druckeinstellungen, in jedem Pod, der ein PDF erzeugt, ein eigenes Chromium aus dem Internet, siehe [Architektur](architektur.md#chromium). Weil `common_site_config.json` im Volume `sites` liegt, reicht es, den Eintrag einmal zu setzen: `kubectl --namespace erpnext exec deploy/frappe-bench-erpnext-gunicorn -- bench set-config -g chromium_path /usr/lib/chromium/chromium-headless-shell`.
 - **Flow:** Der Flow-Server startet im Pod von gunicorn, aber die Worker erreichen ihn nicht; was das heißt, steht unter [Flow-Server auf Kubernetes](#flow-server-auf-kubernetes).
 - **Migration und Sicherung** laufen als Jobs des Charts. `jobs.migrate` mit `siteName` schaltet den Wartungsmodus ein, führt `bench migrate` aus und schaltet ihn wieder aus, auch wenn die Migration fehlschlägt: Die drei Befehle stehen mit `;` hintereinander, und der Job endet mit dem Ergebnis des letzten. Ob die Migration gelungen ist, zeigt deshalb nur das Log des Jobs. `jobs.backup` mit `siteName` und `withFiles` legt eine Sicherung im Volume `sites` an.
@@ -176,6 +176,8 @@ Ein Update ist ein Wechsel des Image-Tags. Die Daten bleiben in den Volumes, `be
 Schlägt die Migration fehl, bleibt der Wartungsmodus an. Das Log von `bench migrate` nennt den Patch, der gescheitert ist.
 
 **Neue App aus dem Image installieren:** `bench --site <site> install-app <app>` nimmt nur Apps, die in `sites/apps.txt` stehen, und diese Datei liegt im Volume `sites`, nicht im Image. Nach dem Update auf ein Image mit einer neuen App nennt sie die App erst, wenn sie neu geschrieben ist. Das Beispiel für docker compose schreibt sie bei jedem `docker compose up` im Dienst `configurator`, das Helm-Chart im Job `jobs.configure`, solange er eingeschaltet ist. Wo dieser Job abgeschaltet ist, meldet bench `App <app> not in apps.txt`; dann vorher in einem Pod des Backends im Verzeichnis des Bench `ls -1 apps > sites/apps.txt` ausführen, wie es der Job tut.
+
+**banking ist nicht mehr vorinstalliert.** Das Image enthält banking weiter, aber die Beispiele installieren die App nicht mehr mit der Site, sondern nur noch, wo man sie will, wie Frappe CRM, siehe [Apps](apps.md#banking). Eine bestehende Site behält, was sie installiert hat: Ein Update des Image-Tags entfernt banking nicht, und `bench migrate` wartet es weiter. Wer die App nicht braucht, entfernt sie mit `bench --site <site> uninstall-app banking`, nach einer Sicherung. Damit gehen ihre eigenen Datensätze verloren, also die EBICS-Benutzer und -Anfragen, die SEPA-Zahlungsaufträge und SEPA-Zahlungen, die Abgleichregeln, die Bankenzuordnungen und die Bankeneinstellungen; die Banktransaktionen, Bankkonten und Belege von ERPNext bleiben, ebenso die Banktransaktionen, die Bankbote geliefert hat. Das Entfernen nimmt auch die Prüfungen weg, die banking an Bankkonto und Banktransaktion hängt.
 
 **Zurück zur vorigen Version** geht es nur mit der Sicherung aus Schritt 2. `bench migrate` ändert die Datenbank, und die Patches von Frappe und den Apps laufen nur vorwärts: Das vorige Tag allein läuft nicht sicher auf einer migrierten Datenbank. Also das vorige Tag eintragen, `docker compose up -d` und die Site aus der Sicherung wiederherstellen.
 

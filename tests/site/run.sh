@@ -631,6 +631,52 @@ fi
 	--env PYTHONPATH=/opt/site-test --env PYTHONDONTWRITEBYTECODE=1 \
 	bench -m site_test_printouts "$SITE" "http://$SITE" || fail "a printout failed"
 
+# banking is optional like Automatisierungsbote: the examples do not install it, and a site that has it may remove it.
+# Its DocTypes (EBICS connections, SEPA payment orders, rules) go with it and so do its checks on Bank Account and Bank
+# Transaction; the site must still migrate and serve, and the checks of the two own apps that work on the same bank
+# rows, Bankbote and Automatisierungsbote, must pass without it.
+readonly BANKING_DOCTYPES='["Bank Reconciliation Rule","Bank Reconciliation Tool Beta","Banking Reference Mapping","Banking Settings","EBICS Request","EBICS User","SEPA Payment","SEPA Payment Order","Voucher Matching Default"]'
+if [[ " ${names[*]} " == *" banking "* ]]; then
+	step "banking: uninstall-app and bench migrate leave a working site that Bankbote and Automatisierungsbote still pass"
+	removed=$(in_bench bench --site "$SITE" uninstall-app banking --yes 2>&1) ||
+		fail "bench uninstall-app banking failed: $removed"
+	installed=$(bench_output --site "$SITE" list-apps --format json | sed -n '/^{/,$p')
+	if jq -e --arg site "$SITE" '.[$site] | index("banking")' <<<"$installed" >/dev/null; then
+		fail "banking is still installed on $SITE: $removed"
+	fi
+	left=$(bench_output --site "$SITE" execute frappe.db.count --args '["DocType", {"name": ["in", '"$BANKING_DOCTYPES"']}]' | tail -n 1)
+	# bench execute prints nothing for a count of 0, so the count of all DocTypes is the control that the query works.
+	all=$(bench_output --site "$SITE" execute frappe.db.count --args '["DocType"]' | tail -n 1)
+	[[ "$all" =~ ^[1-9][0-9]*$ ]] || fail "the control count of the DocTypes of $SITE answered '$all'"
+	[[ -z "$left" || "$left" == 0 ]] || fail "$SITE still holds $left DocTypes of banking"
+	echo "$SITE holds no DocType of banking"
+	migrate=$(in_bench bench --site "$SITE" migrate 2>&1) || fail "bench migrate after the removal of banking failed: $migrate"
+	echo "bench migrate ran through"
+	expect_backend_answers "after banking was removed"
+	login=$("${compose[@]}" exec -T backend curl -fsS -H "Host: $SITE" http://localhost:8000/login) ||
+		fail "the backend does not serve the login page after banking was removed"
+	grep -qi '<html' <<<"$login" || fail "the login page is no HTML after banking was removed"
+	echo "the backend answers the ping and serves the login page"
+	if [[ " ${names[*]} " == *" bankbote "* ]]; then
+		release=$(jq -r '.[] | select(.url == "https://github.com/encircle360-oss/bankbote") | .branch' "$apps_json")
+		ping=$(bench_output --site "$SITE" execute bankbote.api.ping | tail -n 1)
+		jq -e --arg version "${release#v}" '.app == "bankbote" and .version == $version' <<<"$ping" >/dev/null ||
+			fail "bankbote.api.ping answered $ping after banking was removed, not the version of the pinned tag $release"
+		page=$(bench_output --site "$SITE" execute frappe.db.exists --args '["Page", "reconciliation-workbench"]' | tail -n 1)
+		[[ "$page" == reconciliation-workbench ]] || fail "$SITE has no page reconciliation-workbench after banking was removed: $page"
+		echo "Bankbote answers the ping and has its reconciliation workbench without banking"
+	fi
+	if [[ " ${names[*]} " == *" automatisierungsbote "* ]]; then
+		parts=$(automatisierungsbote_parts) || fail "the parts of Automatisierungsbote on $SITE could not be read"
+		expected=$(printf '%s\n' "$AUTOMATISIERUNGSBOTE_DOCTYPES" "$AUTOMATISIERUNGSBOTE_REPORTS" \
+			"$AUTOMATISIERUNGSBOTE_PRINT_FORMATS" "$AUTOMATISIERUNGSBOTE_ROLES" '["Automatisierungsbote"]' \
+			"$AUTOMATISIERUNGSBOTE_FIELDS")
+		[[ "$parts" == "$expected" ]] ||
+			fail "$SITE holds of Automatisierungsbote $parts after banking was removed, not $expected"
+		echo "Automatisierungsbote holds all its parts without banking"
+	fi
+fi
+
 # Removing an optional app must leave a site that migrates and serves: Frappe drops the tables and the module of
 # Automatisierungsbote with the reports, print formats and workspace linked to it, and the app removes its roles and its
 # custom fields on Journal Entry and Payment Entry.

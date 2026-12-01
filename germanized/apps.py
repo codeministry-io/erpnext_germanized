@@ -23,9 +23,10 @@ INDEPENDENTLY_VERSIONED = frozenset(
 	}
 )
 # Forks the image is built from until a release of their upstream repository contains their fixes, each with its
-# upstream repository. A fork is pinned to a fork tag: the upstream release it builds on and a counter of the fork,
-# such as v16.2.2-encircle360.4. bump never moves a fork; going back to upstream is a change of apps.json by hand.
-FORKS = {"https://github.com/encircle360-oss/erpnext_germany": "https://github.com/alyf-de/erpnext_germany"}
+# upstream repository; none at the moment. A fork is pinned to a fork tag: the upstream release it builds on and a
+# counter of the fork, such as v16.2.2-encircle360.4. bump never moves a fork; going back to upstream is a change of
+# apps.json by hand.
+FORKS: dict[str, str] = {}
 
 _TAG = re.compile(r"v([0-9]+)\.([0-9]+)\.([0-9]+)")
 _FORK_TAG = re.compile(r"(?P<base>v[0-9]+\.[0-9]+\.[0-9]+)-encircle360\.[1-9][0-9]*")
