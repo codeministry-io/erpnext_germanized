@@ -4,6 +4,10 @@ Alle nennenswerten Änderungen an erpnext_germanized stehen in dieser Datei. Das
 
 ## Unveröffentlicht
 
+### Behoben
+
+- Dokumentation: [Apps](docs/apps.md#bankbote) sagte, Bankbote habe keine geplanten Aufgaben. Die App hat eine: Sie läuft stündlich, speichert Logos zwischen und tut nichts, solange kein Betreiber in den Abgleich-Einstellungen einen Dienst für Logos eingeschaltet hat. Gebucht wird weiter nur, wenn eine Person bestätigt.
+
 ## [16.61.0-27] - 2026-12-02
 
 ### Geändert
