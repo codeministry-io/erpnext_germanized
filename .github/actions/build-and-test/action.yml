@@ -65,11 +65,7 @@ runs:
         else
           version=$(git describe --tags --always --dirty)
         fi
-        {
-          # The apps.json secret is not part of the build cache key, its checksum is.
-          echo "cache-bust=$(sha256sum apps.json | cut -c1-16)"
-          echo "version=$version"
-        } >> "$GITHUB_OUTPUT"
+        echo "version=$version" >> "$GITHUB_OUTPUT"
         echo "version $version"
 
     - name: Check whether code scanning and attestations are available
@@ -100,9 +96,7 @@ runs:
         context: .
         file: Containerfile
         platforms: ${{ inputs.platform }}
-        secret-files: apps_json=./apps.json
         build-args: |
-          CACHE_BUST=${{ steps.plan.outputs.cache-bust }}
           VERSION=${{ steps.plan.outputs.version }}
         cache-from: type=registry,ref=${{ inputs.build-cache }}
         cache-to: ${{ inputs.cache-to }}

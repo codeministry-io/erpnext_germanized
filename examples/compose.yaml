@@ -86,6 +86,9 @@ services:
     # The apps follow the order of apps.json, which is the order they install in. bench knows
     # erpnext_pdf-on-submit by its module name pdf_on_submit. Language and country are chosen in the
     # setup wizard after the first login, because bench new-site has no option for them.
+    # banking (EBICS connections and SEPA payment orders) is in the image but optional: for it, add
+    # "--install-app banking \" after the line of pdf_on_submit, or install it later with
+    # bench --site <site> install-app banking, see docs/apps.md.
     # Frappe CRM is in the image but optional: for it, add "--install-app crm \" after the line of
     # insights, or install it later with bench --site <site> install-app crm, see docs/apps.md.
     # Automatisierungsbote is in the image but optional and under construction, not for a site with
@@ -121,7 +124,6 @@ services:
             --install-app erpnext_datev \
             --install-app eu_einvoice \
             --install-app pdf_on_submit \
-            --install-app banking \
             --install-app insights \
             --install-app bankbote \
             --install-app briefbote \

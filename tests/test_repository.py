@@ -13,6 +13,7 @@ from germanized.containerfile import (
 	entrypoint,
 	frappe_tag,
 	header,
+	instructions,
 	pins,
 	split_digest,
 )
@@ -167,3 +168,68 @@ def test_the_image_is_built_and_tested_when_a_file_it_takes_from_this_repository
 				source == path or (path.endswith("/**") and source.startswith(path.removesuffix("**")))
 				for path in paths
 			), f"{source} is not in the paths of {IMAGE_WORKFLOW.name}"
+
+
+def test_the_image_builds_no_app_from_a_fork(monkeypatch: pytest.MonkeyPatch):
+	"""FORKS lists the forks the image may build from; erpnext_germany is back on its own releases."""
+	from germanized.apps import FORKS
+
+	monkeypatch.delitem(FORKS, "https://github.com/encircle360-oss/erpnext_germany")
+	assert FORKS == {}
+	apps = load_apps(APPS_JSON)
+	assert [app.url for app in apps if app.upstream] == []
+	assert {app.tag for app in apps if app.name == "erpnext_germany"} == {"v16.3.0"}
+	assert [app.url for app in apps if app.name == "erpnext_germany"] == [
+		"https://github.com/alyf-de/erpnext_germany"
+	]
+
+
+def stages() -> dict[str, tuple[str, list[str]]]:
+	"""Each stage of the Containerfile by name: the image or stage it starts FROM and its instructions."""
+	found: dict[str, tuple[str, list[str]]] = {}
+	current = None
+	for keyword, arguments in instructions(CONTAINERFILE.read_text(encoding="utf-8")):
+		if keyword == "FROM":
+			words = arguments.split()
+			current = words[-1]
+			found[current] = (words[0], [])
+		elif current is not None:
+			found[current][1].append(f"{keyword} {arguments}")
+	return found
+
+
+def test_the_own_apps_are_compared_with_the_core_bench_of_the_same_build():
+	# A new core (Frappe, ERPNext or another app) has to rebuild the own apps on top of it and compare them with
+	# it again; this holds when own starts from builder, the stage core starts from, and bench-delta reads core.
+	found = stages()
+	assert found["core"][0] == "builder"
+	assert found["own"][0] == "builder"
+	(delta,) = [line for line in found["own"][1] if "bench-delta" in line]
+	assert "from=core,source=/home/frappe/frappe-bench,target=/opt/core" in delta
+	assert "bench-delta /opt/core /home/frappe/frappe-bench /home/frappe/own" in delta
+
+
+def test_the_image_is_the_core_bench_and_only_the_difference_of_the_own_apps():
+	# Nothing of an earlier build of the own apps can stay in the image: backend copies the whole bench of core,
+	# removes what own removes and copies only what own adds or changes.
+	backend = stages()["backend"][1]
+	core_copy = backend.index(
+		"COPY --from=core --chown=frappe:0 /home/frappe/frappe-bench /home/frappe/frappe-bench"
+	)
+	(removal,) = [i for i, line in enumerate(backend) if "from=own,source=/home/frappe/own/removed" in line]
+	own_copy = backend.index(
+		"COPY --from=own --chown=frappe:0 /home/frappe/own/bench/ /home/frappe/frappe-bench/"
+	)
+	assert core_copy < removal < own_copy
+	assert [line for line in backend if line.startswith("COPY --from=")] == [
+		backend[core_copy],
+		backend[own_copy],
+	]
+
+
+def test_builder_installs_no_app_of_own_apps():
+	(init,) = [line for line in stages()["builder"][1] if "bench init" in line]
+	assert (
+		"--mount=type=bind,from=app-lists,source=/opt/app-lists/core.json,target=/opt/frappe/apps.json"
+		in init
+	)

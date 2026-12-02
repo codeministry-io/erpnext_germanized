@@ -8,8 +8,8 @@
     "branch": "v16.60.1"
   },
   {
-    "url": "https://github.com/encircle360-oss/erpnext_germany",
-    "branch": "v16.2.2-encircle360.5"
+    "url": "https://github.com/alyf-de/erpnext_germany",
+    "branch": "v16.3.0"
   },
   {
     "url": "https://github.com/alyf-de/erpnext_datev",
@@ -37,15 +37,15 @@
   },
   {
     "url": "https://github.com/encircle360-oss/bankbote",
-    "branch": "v0.8.3"
+    "branch": "v0.11.0"
   },
   {
     "url": "https://github.com/encircle360-oss/automatisierungsbote",
-    "branch": "v0.6.0"
+    "branch": "v0.9.0"
   },
   {
     "url": "https://github.com/encircle360-oss/briefbote",
-    "branch": "v0.3.2"
+    "branch": "v0.3.3"
   },
   {
     "url": "https://github.com/encircle360-oss/steuerbote",
