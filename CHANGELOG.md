@@ -4,6 +4,17 @@ Alle nennenswerten Änderungen an erpnext_germanized stehen in dieser Datei. Das
 
 ## Unveröffentlicht
 
+## [16.61.0-27] - 2026-12-02
+
+### Geändert
+
+- [Bankbote v0.13.0](https://github.com/encircle360-oss/bankbote/releases/tag/v0.13.0): Der Bankabgleich bietet ein Skonto auch nach dem Ende seiner Frist an und nimmt es nur, wenn die Person bestätigt, dass die Gegenseite es annimmt; das Aufnahmeformular füllt den Lieferanten nach Belegen vor statt nach der Partei, die ERPNext vorschlägt, und Parteien heißen mit Namen und Nummer. Neue DocTypes, Felder, Seiten oder Rollen kommen nicht dazu; der Connector ist unverändert. Einzelheiten in [Apps](docs/apps.md#bankbote).
+- [Automatisierungsbote v0.11.1](https://github.com/encircle360-oss/automatisierungsbote/releases/tag/v0.11.1), weiter optional und von den Beispielen nicht installiert: Mit einem zweiten Modell vergleicht die Kontofrage die Anlage-Antwort so, wie die Regel sie bucht, und eine Antwort, die sich nicht lesen lässt, wird noch einmal gefragt. Neue DocTypes, Felder, Hooks oder Rollen kommen nicht dazu. Einzelheiten in [Apps](docs/apps.md#automatisierungsbote).
+- Der Stand beider Apps folgt ihren READMEs an den neuen Tags: vor 1.0, der erste produktive Einsatz steht noch bevor. README, [Apps](docs/apps.md) und der Kommentar zu Automatisierungsbote in `examples/compose.yaml` sagen das jetzt mit dem, was ihre Tests abdecken; die Beispiele installieren Automatisierungsbote weiter nicht.
+- Alles andere wie in 16.61.0-26: Steuerbote v0.15.6, Briefbote v0.3.3, erpnext_germany v16.3.0. Die Vorschläge von `bump`, CRM von `v16.5.0` auf `v16.5.1` und Frappe von `v16.61.0` auf `v16.62.0` anzuheben, bleiben aus diesem Release heraus (Frappe bleibt bei ERPNext).
+- Der Site-Test ist unverändert: Keine der beiden Versionen bringt einen DocType, ein Feld, eine Auswertung, ein Druckformat oder eine Rolle mit (geprüft an `git diff` der Tags).
+- Die Links zu den beiden Apps zeigen auf die neuen Tags. Der Hinweis zum Status im README nennt das Image `16.61.0-27`.
+
 ## [16.61.0-26] - 2026-12-02
 
 ### Geändert
