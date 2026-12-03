@@ -4,6 +4,17 @@ Alle nennenswerten Änderungen an erpnext_germanized stehen in dieser Datei. Das
 
 ## Unveröffentlicht
 
+## [16.61.0-28] - 2026-12-03
+
+### Geändert
+
+- [Steuerbote v0.16.0](https://github.com/encircle360-oss/steuerbote/releases/tag/v0.16.0): Die Tests laufen gegen die freigegebene ERiC-Dokumentation 45.2.6.0; die Voranmeldung 2027 bleibt vorläufig, weil das BMF-Schreiben mit den Vordruckmustern 2027 noch fehlt, kommt aber aus diesem Release. Die W-IdNr. in den Einstellungen Umsatzsteuer-Voranmeldung steht mit ihrem Unterscheidungsmerkmal (Feld von 11 auf 17 Zeichen, etwa `DE123456788-00001`), und jedes Jahr bekommt die Form, die es verlangt: die Voranmeldung ab 2027 die ganze Nummer, die Voranmeldung 2026 und die Jahresmeldungen die ersten elf Zeichen. `bench migrate` verlängert das Feld; vor der ersten Meldung für 2027 ergänzt man eine gespeicherte Nummer um das Unterscheidungsmerkmal. Neue DocTypes, Felder, Druckformate oder Rollen kommen nicht dazu. Einzelheiten in [Apps](docs/apps.md#steuerbote).
+- [Bankbote v0.14.0](https://github.com/encircle360-oss/bankbote/releases/tag/v0.14.0): Das Aufnahmeformular im Bankabgleich nennt den Lieferanten unter seinem Feld mit Namen und Nummer; das README zeigt das Formular und eine Zahlung abzüglich Skonto nach dem Ende der Frist in Bildern. Neue DocTypes, Felder, Seiten oder Rollen kommen nicht dazu. Einzelheiten in [Apps](docs/apps.md#bankbote).
+- [Automatisierungsbote v0.11.2](https://github.com/encircle360-oss/automatisierungsbote/releases/tag/v0.11.2), weiter optional und von den Beispielen nicht installiert: Der Kasten „Über Automatisierungsbote“ sagt nicht mehr, dass nichts in der App einsatzfähig sei, sondern wie der Haftungsausschluss des README, dass wer die App betreibt, für jede Buchung verantwortlich bleibt, die sie vorschlägt oder vornimmt. Einzelheiten in [Apps](docs/apps.md#automatisierungsbote).
+- Alles andere wie in 16.61.0-27: Briefbote v0.3.3, erpnext_germany v16.3.0. Die Vorschläge von `bump`, Frappe auf `v16.62.2`, ERPNext auf `v16.62.0`, HRMS auf `v16.60.2`, erpnext_datev auf `v16.1.0` und CRM auf `v16.5.1` anzuheben, bleiben aus diesem Release heraus (Frappe bleibt bei der Minor-Version von ERPNext, und dieses Release ändert nur die drei Apps).
+- Der Site-Test ist unverändert: Die drei Versionen bringen keinen DocType, keine Auswertung, kein Druckformat und keine Rolle mit; Steuerbote verlängert nur das Feld der W-IdNr. (geprüft an `git diff` der Tags).
+- Die Links zu den drei Apps zeigen auf die neuen Tags. Der Hinweis zum Status im README nennt das Image `16.61.0-28`.
+
 ### Behoben
 
 - Dokumentation: [Apps](docs/apps.md#bankbote) sagte, Bankbote habe keine geplanten Aufgaben. Die App hat eine: Sie läuft stündlich, speichert Logos zwischen und tut nichts, solange kein Betreiber in den Abgleich-Einstellungen einen Dienst für Logos eingeschaltet hat. Gebucht wird weiter nur, wenn eine Person bestätigt.
