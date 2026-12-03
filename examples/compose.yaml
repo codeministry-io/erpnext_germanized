@@ -91,9 +91,10 @@ services:
     # bench --site <site> install-app banking, see docs/apps.md.
     # Frappe CRM is in the image but optional: for it, add "--install-app crm \" after the line of
     # insights, or install it later with bench --site <site> install-app crm, see docs/apps.md.
-    # Automatisierungsbote is in the image but optional and under construction, not for a site with
-    # real data: for it, add "--install-app automatisierungsbote \" after the line of bankbote, or
-    # install it later with bench --site <site> install-app automatisierungsbote, see docs/apps.md.
+    # Automatisierungsbote is in the image but optional, and by its README before 1.0 with its first
+    # production use still ahead: for it, add "--install-app automatisierungsbote \" after the line
+    # of bankbote, or install it later with bench --site <site> install-app automatisierungsbote,
+    # see docs/apps.md.
     command:
       - >
         wait-for-it -t 120 db:3306;

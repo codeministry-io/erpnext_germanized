@@ -4,6 +4,38 @@ Alle nennenswerten Änderungen an erpnext_germanized stehen in dieser Datei. Das
 
 ## Unveröffentlicht
 
+## [16.61.0-27] - 2026-12-02
+
+### Geändert
+
+- [Bankbote v0.13.0](https://github.com/encircle360-oss/bankbote/releases/tag/v0.13.0): Der Bankabgleich bietet ein Skonto auch nach dem Ende seiner Frist an und nimmt es nur, wenn die Person bestätigt, dass die Gegenseite es annimmt; das Aufnahmeformular füllt den Lieferanten nach Belegen vor statt nach der Partei, die ERPNext vorschlägt, und Parteien heißen mit Namen und Nummer. Neue DocTypes, Felder, Seiten oder Rollen kommen nicht dazu; der Connector ist unverändert. Einzelheiten in [Apps](docs/apps.md#bankbote).
+- [Automatisierungsbote v0.11.1](https://github.com/encircle360-oss/automatisierungsbote/releases/tag/v0.11.1), weiter optional und von den Beispielen nicht installiert: Mit einem zweiten Modell vergleicht die Kontofrage die Anlage-Antwort so, wie die Regel sie bucht, und eine Antwort, die sich nicht lesen lässt, wird noch einmal gefragt. Neue DocTypes, Felder, Hooks oder Rollen kommen nicht dazu. Einzelheiten in [Apps](docs/apps.md#automatisierungsbote).
+- Der Stand beider Apps folgt ihren READMEs an den neuen Tags: vor 1.0, der erste produktive Einsatz steht noch bevor. README, [Apps](docs/apps.md) und der Kommentar zu Automatisierungsbote in `examples/compose.yaml` sagen das jetzt mit dem, was ihre Tests abdecken; die Beispiele installieren Automatisierungsbote weiter nicht.
+- Alles andere wie in 16.61.0-26: Steuerbote v0.15.6, Briefbote v0.3.3, erpnext_germany v16.3.0. Die Vorschläge von `bump`, CRM von `v16.5.0` auf `v16.5.1` und Frappe von `v16.61.0` auf `v16.62.0` anzuheben, bleiben aus diesem Release heraus (Frappe bleibt bei ERPNext).
+- Der Site-Test ist unverändert: Keine der beiden Versionen bringt einen DocType, ein Feld, eine Auswertung, ein Druckformat oder eine Rolle mit (geprüft an `git diff` der Tags).
+- Die Links zu den beiden Apps zeigen auf die neuen Tags. Der Hinweis zum Status im README nennt das Image `16.61.0-27`.
+
+## [16.61.0-26] - 2026-12-02
+
+### Geändert
+
+- [Bankbote v0.12.1](https://github.com/encircle360-oss/bankbote/releases/tag/v0.12.1): Im Bankabgleich sind ein PDF und seine XML, zusammen abgelegt, ein Beleg, gleich unter welchem Namen die Site sie speichert; gepaart wird nach dem, was die Dateien sind (Verweis der E-Rechnung, Text des PDF, Namen beim Ablegen). Mit einem gewählten Kandidaten folgen Vorschau und Schaltfläche direkt darunter. Neue DocTypes, Felder, Seiten oder Rollen kommen nicht dazu; der Connector ist unverändert. Einzelheiten in [Apps](docs/apps.md#bankbote).
+- [Automatisierungsbote v0.11.0](https://github.com/encircle360-oss/automatisierungsbote/releases/tag/v0.11.0), weiter optional und von den Beispielen nicht installiert: Ein Beleg ohne Textebene wird zweimal aus seinen Seitenbildern gelesen, statt bei einer Person zu bleiben; Kleinbetragsrechnungen (§ 33 UStDV) ohne Empfänger, Nummer oder ausgewiesene Steuer werden als Vorschlag entworfen; ein Beleg eines inländischen Verkäufers ohne ausgewiesene Umsatzsteuer wird nicht mehr ohne Person entworfen; ein Beleg, der eine Zahlung verlangt, wird für eine Person gehalten; mit einem zweiten Modell sichert die Kontofrage wieder Belege, weil die Begründungen der Modelle nicht mehr zählen; die Einstellungen weisen einen handelnden Benutzer zurück, der die Konten seines Unternehmens nicht lesen kann. Neue DocTypes, Felder, Hooks oder Rollen kommen nicht dazu. Einzelheiten in [Apps](docs/apps.md#automatisierungsbote).
+- Alles andere wie in 16.61.0-25: Steuerbote v0.15.6, Briefbote v0.3.3, erpnext_germany v16.3.0. Die Vorschläge von `bump`, CRM von `v16.5.0` auf `v16.5.1` und Frappe von `v16.61.0` auf `v16.62.0` anzuheben, bleiben aus diesem Release heraus (Frappe bleibt bei ERPNext).
+- Der Site-Test ist unverändert: Keine der beiden Versionen bringt einen DocType, ein Feld, eine Auswertung, ein Druckformat oder eine Rolle mit (geprüft an `git diff` der Tags).
+- Die Links zu den beiden Apps zeigen auf die neuen Tags. Der Hinweis zum Status im README nennt das Image `16.61.0-26`.
+
+## [16.61.0-25] - 2026-12-02
+
+### Geändert
+
+- [Bankbote v0.12.0](https://github.com/encircle360-oss/bankbote/releases/tag/v0.12.0): Der Bankabgleich gewichtet, was gegen einen Kandidaten spricht (eine Nummer im Text, die zur Form der Rechnungsnummern passt, aber zu keiner Rechnung der Partei); bei gleichen offenen Rechnungen einer Partei entscheiden Text und Fälligkeit, nie das Alter; ein Steuerkonto, das keine Steuervorlage nutzt, ist ein Gegenkonto; eine Banktransaktion einer anderen Firma schaltet die Seite auf diese Firma um. Dazu Korrekturen der Belegaufnahme (Reverse Charge und innergemeinschaftlicher Erwerb mit Steuer, wählbares Buchungsdatum, erneutes Ablegen nach Stornierung, der von ERPNext gerechnete Satz in der Vorschau), Beträge im Zahlenformat der Person, ganze Steuersätze und beschriftete Datumsfilter, Bilder im README und im Connector eine einzige Uhr. Neue DocTypes, Felder, Seiten oder Rollen kommen nicht dazu. Einzelheiten in [Apps](docs/apps.md#bankbote).
+- [Automatisierungsbote v0.10.0](https://github.com/encircle360-oss/automatisierungsbote/releases/tag/v0.10.0), weiter optional und von den Beispielen nicht installiert: ERPNext rechnet die Steuer des Belegentwurfs, der inländische Reverse Charge (§ 13b Abs. 2 UStG) ist ein eigener Steuerfall mit neuen Prüfungen, der Parameter „Satz des Reverse Charge“ von `documents.draft_invoice` entfällt, Seiten für Entscheidungen, Regeln und Auswertungen sind überarbeitet, Beschriftungen werden im Kontext ihres DocTypes übersetzt, ein Moduswechsel lässt erledigte Schattenentscheidungen in Ruhe, und Modelle ohne Eintrag in der Bibliothek bekommen Seitenbilder. Neue DocTypes, Felder, Hooks oder Rollen kommen nicht dazu. Einzelheiten in [Apps](docs/apps.md#automatisierungsbote).
+- [Steuerbote v0.15.6](https://github.com/encircle360-oss/steuerbote/releases/tag/v0.15.6): Eine Voranmeldung mit widersprüchlichen Kennzahlen oder mit Steuer auf einem Konto ohne Platz ist nicht mehr „Bereit“ (neue Fehler und Prüfungen); nichts Strukturelles, kein neues Feld und keine neue Einstellung.
+- Briefbote bleibt bei v0.3.3, erpnext_germany bei v16.3.0. Die Vorschläge von `bump`, CRM von `v16.5.0` auf `v16.5.1` und Frappe von `v16.61.0` auf `v16.62.0` anzuheben, bleiben aus diesem Release heraus (Frappe bleibt bei ERPNext).
+- Der Site-Test ist unverändert: Keine der drei Versionen bringt einen DocType, ein Feld, eine Auswertung, ein Druckformat oder eine Rolle mit (geprüft an `git diff` der Tags).
+- Die Links zu den drei Apps zeigen auf die neuen Tags. Der Hinweis zum Status im README nennt das Image `16.61.0-25`.
+
 ## [16.61.0-24] - 2026-12-01
 
 ### Geändert
