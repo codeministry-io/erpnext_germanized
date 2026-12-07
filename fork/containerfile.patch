@@ -1,0 +1,22 @@
+diff --git a/Containerfile b/Containerfile
+index 9bed0eb..00fb34d 100644
+--- a/Containerfile
++++ b/Containerfile
+@@ -244,6 +244,10 @@ ARG FRAPPE_PATH=https://github.com/frappe/frappe
+ # instead of a build secret: it changes into the bench directory that bench init has just created and removes the
+ # .git paths of the apps, which contain no blanks, through a pipe.
++# Fork codeministry-io/erpnext_germanized only (fork/containerfile.patch, applied in the runner by fork-image.yml):
++# the Python packages are constrained to pip freeze of the upstream image at the pin (fork-constraints.txt).
+ # hadolint ignore=DL3003,DL4006,SC2038
+ RUN --mount=type=bind,from=app-lists,source=/opt/app-lists/core.json,target=/opt/frappe/apps.json \
++  --mount=type=bind,source=fork-constraints.txt,target=/opt/fork/constraints.txt \
++  export UV_CONSTRAINT=/opt/fork/constraints.txt PIP_CONSTRAINT=/opt/fork/constraints.txt && \
+   export APP_INSTALL_ARGS="" && \
+   if [ -f /opt/frappe/apps.json ] && [ -s /opt/frappe/apps.json ]; then \
+@@ -294,4 +298,6 @@ WORKDIR /home/frappe/frappe-bench
+ # hadolint ignore=SC2046
+ RUN --mount=type=bind,from=app-lists,source=/opt/app-lists/own.json,target=/opt/frappe/own.json \
++  --mount=type=bind,source=fork-constraints.txt,target=/opt/fork/constraints.txt \
++  export UV_CONSTRAINT=/opt/fork/constraints.txt PIP_CONSTRAINT=/opt/fork/constraints.txt && \
+   touch /tmp/own-start && \
+   own_apps="" && \
