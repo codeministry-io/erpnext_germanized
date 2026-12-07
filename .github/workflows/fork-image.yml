@@ -27,6 +27,14 @@ on:
         required: false
         default: ''
         type: string
+      reference-image:
+        description: >-
+          The upstream image at the pin, with its arm64 digest, such as
+          ghcr.io/encircle360-oss/erpnext_germanized:16.61.0-28@sha256:<digest>; its pip freeze constrains the Python
+          packages of the build. Empty takes the image of fork/upstream-tag by the digest of its arm64 image.
+        required: false
+        default: ''
+        type: string
 
 permissions:
   contents: read
@@ -37,6 +45,7 @@ concurrency:
 
 env:
   IMAGE: ghcr.io/codeministry-io/erpnext_germanized
+  UPSTREAM_IMAGE: ghcr.io/encircle360-oss/erpnext_germanized
   LOCAL_TAG: erpnext_germanized:ci
 
 jobs:
@@ -71,6 +80,7 @@ jobs:
         id: plan
         env:
           EXPECT_UPSTREAM: ${{ inputs.expect-upstream }}
+          REFERENCE_IMAGE: ${{ inputs.reference-image }}
         run: |
           python -m germanized validate
           upstream=$(tr -d '[:space:]' < fork/upstream-tag)
@@ -147,12 +157,14 @@ jobs:
               echo "::error::pin $app $tag is no annotated tag of $url."
               exit 1
             fi
-            checkout=$(mktemp -d)
+            # The checkout of the tag stays for the check against the constraints below.
+            checkout="$RUNNER_TEMP/pins/$app"
+            mkdir -p "$checkout"
             git -C "$checkout" init --quiet
             git -C "$checkout" fetch --quiet --depth 1 "$url" "refs/tags/$tag"
             have=$(git -C "$checkout" show "FETCH_HEAD:$app/__init__.py" \
               | sed -n "s/^__version__ *= *[\"']\([^\"']*\)[\"'].*/\1/p" | head -n 1)
-            rm -rf "$checkout"
+            git -C "$checkout" checkout --quiet FETCH_HEAD
             if [[ $have != "$want" ]]; then
               echo "::error::pin $app $tag says version $want, but $app/__init__.py at the tag has __version__ ${have:-none}."
               exit 1
@@ -161,6 +173,74 @@ jobs:
               '. + [{app: $app, url: $url, tag: $tag, commit: $commit, version: $version}]' <<< "$pins")
             echo "pin: $app $tag of $url at $commit, version $have"
           done < <(jq -c '.[]' <<< "$overrides")
+
+          # The Python packages follow the upstream image at the pin. A build without upstream's layer cache resolves
+          # newer packages than that image carries (since 2026-12-01 holidays 0.110 with python-dateutil 4, which
+          # frappe refuses; cm-k8s-cluster spec 033), so bench init and bench get-app install under the constraints
+          # of pip freeze of env/ of that image, through fork/containerfile.patch below. Editable and local entries
+          # (Frappe and the apps, the replaced ones included) stay out. The set is made in every run from the pinned
+          # digest, never committed, and goes up as an artifact of the run. Without the input reference-image (a push
+          # to fork, the schedule, a dispatch of the sync) the reference is the upstream image of fork/upstream-tag,
+          # by the digest of its arm64 image.
+          reference=$REFERENCE_IMAGE
+          if [[ -z $reference ]]; then
+            raw=$(docker buildx imagetools inspect "$UPSTREAM_IMAGE:$version" --raw)
+            digest=$(jq -r '[.manifests[]? | select(.platform.os == "linux" and .platform.architecture == "arm64") | .digest][0] // empty' <<< "$raw")
+            if [[ -z $digest ]]; then
+              digest=$(docker buildx imagetools inspect "$UPSTREAM_IMAGE:$version" --format '{{json .Manifest}}' | jq -r '.digest // empty')
+            fi
+            reference="$UPSTREAM_IMAGE:$version@$digest"
+          fi
+          reference_tag=${reference%@*}
+          reference_tag=${reference_tag##*:}
+          if [[ $reference != "$UPSTREAM_IMAGE:"* || $reference_tag != "$version" || ! $reference =~ @sha256:[0-9a-f]{64}$ ]]; then
+            echo "::error::the reference image '$reference' is not $UPSTREAM_IMAGE:$version@sha256:<digest>."
+            exit 1
+          fi
+          docker pull --quiet --platform linux/arm64 "$reference" > /dev/null
+          docker run --rm --platform linux/arm64 --entrypoint bash "$reference" -c \
+            'cd /home/frappe/frappe-bench && { env/bin/python -m pip freeze 2> /dev/null || uv pip freeze --python env/bin/python; }' \
+            > "$RUNNER_TEMP/reference-freeze.txt"
+          grep -v -e '^-e ' -e ' @ file://' "$RUNNER_TEMP/reference-freeze.txt" > fork-constraints.txt || true
+          if [[ ! -s fork-constraints.txt ]]; then
+            echo "::error::pip freeze of $reference gave no packages."
+            exit 1
+          fi
+          echo "constraints: $(grep -c . fork-constraints.txt) packages of $reference"
+          grep ' @ ' fork-constraints.txt | sed 's/^/constraint with a direct url: /' || true
+
+          # Before the build, each replaced app at its tag is resolved against the set with the uv of the reference
+          # image, for the Python of its env/. A requirement the set does not satisfy, or a package outside the set,
+          # stops the run with a line of its own and builds nothing.
+          if [[ -d $RUNNER_TEMP/pins ]]; then
+            cp fork-constraints.txt "$RUNNER_TEMP/pins/fork-constraints.txt"
+            chmod -R a+rX "$RUNNER_TEMP/pins"
+            for checkout in "$RUNNER_TEMP"/pins/*/; do
+              app=$(basename "$checkout")
+              if ! resolved=$(docker run --rm --platform linux/arm64 --volume "$RUNNER_TEMP/pins:/work:ro" --entrypoint bash \
+                "$reference" -c "cd /tmp && uv pip compile /work/$app/pyproject.toml --constraint /work/fork-constraints.txt \
+                  --python /home/frappe/frappe-bench/env/bin/python --no-header --no-annotate --quiet" 2>&1); then
+                need=$(grep -oE 'depends on [A-Za-z0-9_.-]+[<>=!~][^ ]*' <<< "$resolved" | head -n 1 | sed 's/^depends on //; s/,$//')
+                package=$(sed -E 's/[<>=!~].*//' <<< "$need")
+                carried=""
+                if [[ -n $package ]]; then
+                  carried=$(grep -i -m 1 -E "^${package//[-_.]/[-_.]}==" fork-constraints.txt | sed 's/.*==//')
+                fi
+                echo "::error::pin $app needs ${package:-a package} ${need#"$package"}, $reference carries ${carried:-none}"
+                echo "$resolved"
+                exit 1
+              fi
+              while IFS= read -r line; do
+                package=${line%%[= ]*}
+                if ! grep -q -i -E "^${package//[-_.]/[-_.]}(==| @ )" fork-constraints.txt; then
+                  echo "::error::pin $app needs $package any, $reference carries none"
+                  exit 1
+                fi
+              done < <(grep -E '^[A-Za-z0-9]' <<< "$resolved")
+              echo "pre-check: $app resolves within the constraints ($(grep -cE '^[A-Za-z0-9]' <<< "$resolved") packages)"
+            done
+          fi
+
           jq --argjson overrides "$overrides" \
             'map(. as $app | ([$overrides[] | select(.replaces == $app.url)] | first) as $pin
               | if $pin then {url: $pin.url, branch: $pin.branch} else $app end)' apps.json > apps.json.new
@@ -176,6 +256,15 @@ jobs:
               exit 1
             fi
             git apply fork/site-test.patch
+          fi
+          # fork/containerfile.patch mounts fork-constraints.txt into the stages builder and own and sets
+          # UV_CONSTRAINT and PIP_CONSTRAINT for bench init and bench get-app, again only in the runner's copy.
+          if [[ -s fork/containerfile.patch ]]; then
+            if ! git apply --check fork/containerfile.patch; then
+              echo "::error::fork/containerfile.patch no longer applies to the Containerfile of $upstream; renew it."
+              exit 1
+            fi
+            git apply fork/containerfile.patch
           fi
 
           # The apps the fork adds on top of upstream (fork/extra-apps.json, empty since upstream ships Frappe
@@ -202,6 +291,14 @@ jobs:
             echo "pins=$pins"
           } >> "$GITHUB_OUTPUT"
           echo "building $tag from $upstream"
+
+      - name: Keep the constraints of the run
+        if: always() && hashFiles('fork-constraints.txt') != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fork-constraints
+          path: fork-constraints.txt
+          if-no-files-found: error
 
       - name: Report a pin behind upstream
         if: failure() && steps.plan.outputs.behind != ''
