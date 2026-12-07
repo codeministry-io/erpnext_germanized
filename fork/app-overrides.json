@@ -1,0 +1,14 @@
+[
+  {
+    "replaces": "https://github.com/encircle360-oss/bankbote",
+    "url": "https://github.com/codeministry-io/bankbote",
+    "branch": "v0.14.0-ist.1",
+    "version": "0.14.1.dev0"
+  },
+  {
+    "replaces": "https://github.com/encircle360-oss/steuerbote",
+    "url": "https://github.com/codeministry-io/steuerbote",
+    "branch": "v0.16.0-ist.1",
+    "version": "0.16.0"
+  }
+]

@@ -4,9 +4,11 @@ name: Fork test image
 # linux/arm64, runs the site test and pushes the tested image as a single manifest (no index, no provenance), so a
 # vulnerability scanner sees exactly the image that runs. See FORK.md for why the fork exists and when it can go.
 #
-# The tag is <upstream version>-cm<n>: the version comes from fork/upstream-tag, which only the upstream sync
-# writes; n counts the builds of that version. Every pushed image gets an annotated git tag cm/<tag> whose
-# message names the run, created only after the push, so the git tags list exactly the published images.
+# The tag is <upstream version>-<suffix><n>: the version comes from fork/upstream-tag, which only the upstream sync
+# writes; the suffix from fork/image-suffix (cm when the file is missing or empty, ist while fork/app-overrides.json
+# replaces apps, cm-k8s-cluster spec 033); n counts the builds of that version with that suffix. Every pushed image
+# gets an annotated git tag cm/<tag> whose message names the run, created only after the push, so the git tags list
+# exactly the published images.
 # A push to the branch fork builds, and so does a dispatch from upstream-sync.yml after it merged a new tag (a push
 # made with the workflow token starts no other workflow); so does the weekly schedule, which rebuilds the same state as the next revision
 # to pick up the packages the recipe installs.
@@ -17,6 +19,14 @@ on:
   schedule:
     - cron: '41 3 * * 1'
   workflow_dispatch:
+    inputs:
+      expect-upstream:
+        description: >-
+          The upstream version the image has to build on, such as 16.61.0-28 (the pin on origin/main of
+          cm-k8s-cluster); the run stops before the build when fork/upstream-tag names another. Empty checks nothing.
+        required: false
+        default: ''
+        type: string
 
 permissions:
   contents: read
@@ -38,6 +48,7 @@ jobs:
     permissions:
       contents: write # push the git tag cm/<tag>
       packages: write # push the image
+      issues: write # report a pin behind upstream
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -48,23 +59,30 @@ jobs:
         with:
           python-version: '3.15'
 
+      - name: Free disk space
+        # As in upstream's .github/actions/build-and-test: the bench, the build and the loaded image need more space
+        # than the runner has free; these toolchains are not used here.
+        run: |
+          df -h /
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+
       - name: Validate apps.json and plan the build
         id: plan
+        env:
+          EXPECT_UPSTREAM: ${{ inputs.expect-upstream }}
         run: |
           python -m germanized validate
-          # The apps the fork adds on top of upstream (fork/extra-apps.json, today Frappe Insights for
-          # cm-k8s-cluster spec 018). They are appended only here, in the runner's copy, after upstream's apps.json
-          # passed its own validation, so the committed apps.json stays upstream's and the daily sync never
-          # conflicts on it. Build and site test both read this copy.
-          jq -s '.[0] + .[1]' apps.json fork/extra-apps.json > apps.json.new
-          mv apps.json.new apps.json
-          jq -r '.[] | "app: \(.url) \(.branch)"' apps.json
           upstream=$(tr -d '[:space:]' < fork/upstream-tag)
           if [[ ! $upstream =~ ^v[0-9]+\.[0-9]+\.[0-9]+-[0-9]+$ ]]; then
             echo "::error::fork/upstream-tag holds '$upstream', not a release tag like v16.60.0-7."
             exit 1
           fi
           version=${upstream#v}
+          if [[ -n $EXPECT_UPSTREAM && $EXPECT_UPSTREAM != "$version" ]]; then
+            echo "::error::fork/upstream-tag says $upstream, but the run expects the upstream version $EXPECT_UPSTREAM."
+            exit 1
+          fi
           # CHANGELOG.md always holds upstream's version (the sync takes it from the tag). Its newest release must be
           # the tag in fork/upstream-tag; otherwise upstream was merged some other way, for example with GitHub's
           # "Sync fork" button, and the image would carry a version its code is not.
@@ -73,32 +91,166 @@ jobs:
             echo "::error::fork/upstream-tag says $upstream, but CHANGELOG.md is at v$changelog. Merge upstream only through upstream-sync.yml (FORK.md)."
             exit 1
           fi
-          last=$(git tag -l "cm/$version-cm*" | sed 's/.*-cm//' | sort -n | tail -n 1)
-          tag="$version-cm$(( ${last:-0} + 1 ))"
+
+          # The apps the fork replaces (fork/app-overrides.json, today Bankbote and Steuerbote from the branches
+          # feat/ist-versteuerung of their forks for cm-k8s-cluster spec 033). Each entry names the app of upstream it
+          # replaces, the url of the fork, an annotated tag there and the __version__ of the app at that tag. Like the
+          # extra apps, they go only into the runner's copy, after upstream's apps.json passed its own validation,
+          # which refuses a fork url with such a tag; each takes the place of the app it replaces.
+          pins='[]'
+          overrides='[]'
+          if [[ -s fork/app-overrides.json ]]; then
+            overrides=$(jq -c . fork/app-overrides.json)
+          fi
+          # The lock comes first, before any tag is looked up: a replaced app must not fall behind upstream. When
+          # upstream's apps.json of this version pins the app on a newer release than the one its tag builds on
+          # (v0.14.0 of v0.14.0-ist.1), the image would take the app back. The run then names app and both versions
+          # in a line of its own, reports them in an issue (next step) and builds nothing.
+          behind=()
+          while IFS= read -r entry; do
+            replaces=$(jq -r .replaces <<< "$entry")
+            tag=$(jq -r .branch <<< "$entry")
+            app=${replaces##*/}
+            upstream_pin=$(jq -r --arg url "$replaces" '[.[] | select(.url == $url) | .branch][0] // empty' apps.json)
+            if [[ -z $upstream_pin ]]; then
+              echo "::error::pin $app $tag replaces $replaces, which apps.json does not list."
+              exit 1
+            fi
+            if [[ ! $tag =~ ^(v[0-9]+\.[0-9]+\.[0-9]+)-ist\.[1-9][0-9]*$ ]]; then
+              echo "::error::pin $app $tag is no tag like v0.14.0-ist.1; a branch or a commit is no pin."
+              exit 1
+            fi
+            base=${BASH_REMATCH[1]}
+            if [[ $base != "$upstream_pin" && $(printf '%s\n' "$base" "$upstream_pin" | sort -V | tail -n 1) == "$upstream_pin" ]]; then
+              echo "::error::pin $app $tag is behind upstream $upstream_pin"
+              behind+=("$app $tag $upstream_pin")
+            fi
+          done < <(jq -c '.[]' <<< "$overrides")
+          if (( ${#behind[@]} > 0 )); then
+            {
+              echo 'behind<<BEHIND'
+              printf '%s\n' "${behind[@]}"
+              echo 'BEHIND'
+            } >> "$GITHUB_OUTPUT"
+            exit 1
+          fi
+          while IFS= read -r entry; do
+            replaces=$(jq -r .replaces <<< "$entry")
+            url=$(jq -r .url <<< "$entry")
+            tag=$(jq -r .branch <<< "$entry")
+            want=$(jq -r .version <<< "$entry")
+            app=${replaces##*/}
+            # Annotated: ls-remote names the tag object and, with ^{}, the commit it points at; a lightweight tag
+            # has no second line. bench get-app clones by name, so the commit only goes into the label.
+            commit=$(git ls-remote "$url" "refs/tags/$tag^{}" | cut -f 1)
+            if [[ -z $commit ]]; then
+              echo "::error::pin $app $tag is no annotated tag of $url."
+              exit 1
+            fi
+            checkout=$(mktemp -d)
+            git -C "$checkout" init --quiet
+            git -C "$checkout" fetch --quiet --depth 1 "$url" "refs/tags/$tag"
+            have=$(git -C "$checkout" show "FETCH_HEAD:$app/__init__.py" \
+              | sed -n "s/^__version__ *= *[\"']\([^\"']*\)[\"'].*/\1/p" | head -n 1)
+            rm -rf "$checkout"
+            if [[ $have != "$want" ]]; then
+              echo "::error::pin $app $tag says version $want, but $app/__init__.py at the tag has __version__ ${have:-none}."
+              exit 1
+            fi
+            pins=$(jq -c --arg app "$app" --arg url "$url" --arg tag "$tag" --arg commit "$commit" --arg version "$have" \
+              '. + [{app: $app, url: $url, tag: $tag, commit: $commit, version: $version}]' <<< "$pins")
+            echo "pin: $app $tag of $url at $commit, version $have"
+          done < <(jq -c '.[]' <<< "$overrides")
+          jq --argjson overrides "$overrides" \
+            'map(. as $app | ([$overrides[] | select(.replaces == $app.url)] | first) as $pin
+              | if $pin then {url: $pin.url, branch: $pin.branch} else $app end)' apps.json > apps.json.new
+          mv apps.json.new apps.json
+
+          # upstream's site test finds the pin of Bankbote under the url of encircle360-oss and expects its tag as
+          # the version. fork/site-test.patch teaches it the replaced apps; like the pins it changes only the runner's
+          # copy, so tests/site/run.sh on fork stays upstream's and the sync never conflicts on it. A patch that no
+          # longer applies after an upstream release stops the run here, before the build.
+          if [[ -s fork/site-test.patch ]]; then
+            if ! git apply --check fork/site-test.patch; then
+              echo "::error::fork/site-test.patch no longer applies to tests/site/run.sh of $upstream; renew it."
+              exit 1
+            fi
+            git apply fork/site-test.patch
+          fi
+
+          # The apps the fork adds on top of upstream (fork/extra-apps.json, empty since upstream ships Frappe
+          # Insights). They are appended only here, in the runner's copy, after upstream's apps.json passed its own
+          # validation, so the committed apps.json stays upstream's and the daily sync never conflicts on it. Build
+          # and site test both read this copy.
+          jq -s '.[0] + .[1]' apps.json fork/extra-apps.json > apps.json.new
+          mv apps.json.new apps.json
+          jq -r '.[] | "app: \(.url) \(.branch)"' apps.json
+
+          suffix=cm
+          if [[ -s fork/image-suffix ]]; then
+            suffix=$(tr -d '[:space:]' < fork/image-suffix)
+          fi
+          if [[ ! $suffix =~ ^[a-z]+$ ]]; then
+            echo "::error::fork/image-suffix holds '$suffix', not a word like ist or cm."
+            exit 1
+          fi
+          last=$(git tag -l "cm/$version-$suffix*" | sed -nE "s/^cm\/$version-$suffix([0-9]+)$/\1/p" | sort -n | tail -n 1)
+          tag="$version-$suffix$(( ${last:-0} + 1 ))"
           {
-            echo "cache-bust=$(sha256sum apps.json | cut -c1-16)"
             echo "version=$tag"
             echo "tag=$tag"
+            echo "pins=$pins"
           } >> "$GITHUB_OUTPUT"
           echo "building $tag from $upstream"
+
+      - name: Report a pin behind upstream
+        if: failure() && steps.plan.outputs.behind != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BEHIND: ${{ steps.plan.outputs.behind }}
+        run: |
+          upstream=$(tr -d '[:space:]' < fork/upstream-tag)
+          apps=$(cut -d ' ' -f 1 <<< "$BEHIND" | paste -sd ' ' -)
+          title="Fork-Image $upstream: Pin hinter upstream ($apps)"
+          if gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "in:title \"$title\"" \
+            --json number --jq '.[].number' | grep -q .; then
+            echo "an open issue already reports $title"
+            exit 0
+          fi
+          body=$(
+            echo "upstream \`$upstream\` pinnt eine ersetzte App auf einem neueren Release als dem, auf dem ihr Tag"
+            echo "in \`fork/app-overrides.json\` aufsetzt. Der Lauf hat weder Image noch Git-Tag veröffentlicht:"
+            echo
+            while read -r app tag pin; do
+              echo "- $app: Pin \`$tag\`, upstream \`$pin\`"
+            done <<< "$BEHIND"
+            echo
+            echo "Lauf: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+            echo
+            echo "Den Zweig der App in ihrem Fork auf das neue Release heben, dort einen neuen annotierten Tag"
+            echo "\`<release>-ist.1\` setzen, \`fork/app-overrides.json\` auf ihn stellen (FORK.md, cm-k8s-cluster"
+            echo "Spec 033). Das neue Image geht vor dem Rollout wieder durch den lokalen Beleg."
+          )
+          gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "$body" --assignee codeministry
 
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
       - name: Build the image
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: .
-          file: Containerfile
-          platforms: linux/arm64
-          secret-files: apps_json=./apps.json
-          build-args: |
-            CACHE_BUST=${{ steps.plan.outputs.cache-bust }}
-            VERSION=${{ steps.plan.outputs.version }}
-          # The package is linked to this fork, not to upstream.
-          labels: org.opencontainers.image.source=https://github.com/codeministry-io/erpnext_germanized
-          provenance: false
-          load: true
-          tags: ${{ env.LOCAL_TAG }}
+        # The Containerfile mounts apps.json from the context (no build secret, no CACHE_BUST since upstream's
+        # 16.61.0 recipe). The build runs on the command line so that the JSON of the label reaches it unchanged.
+        env:
+          VERSION: ${{ steps.plan.outputs.version }}
+          PINS: ${{ steps.plan.outputs.pins }}
+        run: |
+          # The package is linked to this fork, not to upstream. The replaced apps name url, tag, the commit of
+          # the tag and their version in a label, because the image has no .git of the apps and bench version shows
+          # no commit.
+          labels=(--label "org.opencontainers.image.source=https://github.com/codeministry-io/erpnext_germanized")
+          if [[ $PINS != '[]' ]]; then
+            labels+=(--label "io.codeministry.erpnext.app-pins=$PINS")
+          fi
+          docker buildx build --platform linux/arm64 --file Containerfile --provenance=false \
+            --build-arg "VERSION=$VERSION" "${labels[@]}" --load --tag "$LOCAL_TAG" .
 
       - name: Install every app on a fresh site
         run: ./tests/site/run.sh "$LOCAL_TAG"
@@ -113,6 +265,7 @@ jobs:
       - name: Push the tested image
         env:
           TAG: ${{ steps.plan.outputs.tag }}
+          PINS: ${{ steps.plan.outputs.pins }}
         run: |
           docker tag "$LOCAL_TAG" "$IMAGE:$TAG"
           docker push "$IMAGE:$TAG"
@@ -120,6 +273,12 @@ jobs:
             echo "### Pushed"
             echo
             echo "\`$IMAGE:$TAG\` ($(docker image inspect --format '{{index .RepoDigests 0}}' "$IMAGE:$TAG"))"
+            if [[ $PINS != '[]' ]]; then
+              echo
+              echo "Replaced apps (label \`io.codeministry.erpnext.app-pins\`):"
+              echo
+              jq -r '.[] | "- \(.app) \(.tag) of \(.url) at \(.commit), version \(.version)"' <<< "$PINS"
+            fi
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Tag the built commit
