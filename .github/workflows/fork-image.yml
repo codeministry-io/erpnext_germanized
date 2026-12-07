@@ -48,6 +48,7 @@ jobs:
     permissions:
       contents: write # push the git tag cm/<tag>
       packages: write # push the image
+      issues: write # report a pin behind upstream
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -101,20 +102,44 @@ jobs:
           if [[ -s fork/app-overrides.json ]]; then
             overrides=$(jq -c . fork/app-overrides.json)
           fi
+          # The lock comes first, before any tag is looked up: a replaced app must not fall behind upstream. When
+          # upstream's apps.json of this version pins the app on a newer release than the one its tag builds on
+          # (v0.14.0 of v0.14.0-ist.1), the image would take the app back. The run then names app and both versions
+          # in a line of its own, reports them in an issue (next step) and builds nothing.
+          behind=()
+          while IFS= read -r entry; do
+            replaces=$(jq -r .replaces <<< "$entry")
+            tag=$(jq -r .branch <<< "$entry")
+            app=${replaces##*/}
+            upstream_pin=$(jq -r --arg url "$replaces" '[.[] | select(.url == $url) | .branch][0] // empty' apps.json)
+            if [[ -z $upstream_pin ]]; then
+              echo "::error::pin $app $tag replaces $replaces, which apps.json does not list."
+              exit 1
+            fi
+            if [[ ! $tag =~ ^(v[0-9]+\.[0-9]+\.[0-9]+)-ist\.[1-9][0-9]*$ ]]; then
+              echo "::error::pin $app $tag is no tag like v0.14.0-ist.1; a branch or a commit is no pin."
+              exit 1
+            fi
+            base=${BASH_REMATCH[1]}
+            if [[ $base != "$upstream_pin" && $(printf '%s\n' "$base" "$upstream_pin" | sort -V | tail -n 1) == "$upstream_pin" ]]; then
+              echo "::error::pin $app $tag is behind upstream $upstream_pin"
+              behind+=("$app $tag $upstream_pin")
+            fi
+          done < <(jq -c '.[]' <<< "$overrides")
+          if (( ${#behind[@]} > 0 )); then
+            {
+              echo 'behind<<BEHIND'
+              printf '%s\n' "${behind[@]}"
+              echo 'BEHIND'
+            } >> "$GITHUB_OUTPUT"
+            exit 1
+          fi
           while IFS= read -r entry; do
             replaces=$(jq -r .replaces <<< "$entry")
             url=$(jq -r .url <<< "$entry")
             tag=$(jq -r .branch <<< "$entry")
             want=$(jq -r .version <<< "$entry")
             app=${replaces##*/}
-            if ! jq -e --arg url "$replaces" 'any(.[]; .url == $url)' apps.json > /dev/null; then
-              echo "::error::pin $app $tag replaces $replaces, which apps.json does not list."
-              exit 1
-            fi
-            if [[ ! $tag =~ ^v[0-9]+\.[0-9]+\.[0-9]+-ist\.[1-9][0-9]*$ ]]; then
-              echo "::error::pin $app $tag is no tag like v0.14.0-ist.1; a branch or a commit is no pin."
-              exit 1
-            fi
             # Annotated: ls-remote names the tag object and, with ^{}, the commit it points at; a lightweight tag
             # has no second line. bench get-app clones by name, so the commit only goes into the label.
             commit=$(git ls-remote "$url" "refs/tags/$tag^{}" | cut -f 1)
@@ -177,6 +202,36 @@ jobs:
             echo "pins=$pins"
           } >> "$GITHUB_OUTPUT"
           echo "building $tag from $upstream"
+
+      - name: Report a pin behind upstream
+        if: failure() && steps.plan.outputs.behind != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BEHIND: ${{ steps.plan.outputs.behind }}
+        run: |
+          upstream=$(tr -d '[:space:]' < fork/upstream-tag)
+          apps=$(cut -d ' ' -f 1 <<< "$BEHIND" | paste -sd ' ' -)
+          title="Fork-Image $upstream: Pin hinter upstream ($apps)"
+          if gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "in:title \"$title\"" \
+            --json number --jq '.[].number' | grep -q .; then
+            echo "an open issue already reports $title"
+            exit 0
+          fi
+          body=$(
+            echo "upstream \`$upstream\` pinnt eine ersetzte App auf einem neueren Release als dem, auf dem ihr Tag"
+            echo "in \`fork/app-overrides.json\` aufsetzt. Der Lauf hat weder Image noch Git-Tag veröffentlicht:"
+            echo
+            while read -r app tag pin; do
+              echo "- $app: Pin \`$tag\`, upstream \`$pin\`"
+            done <<< "$BEHIND"
+            echo
+            echo "Lauf: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+            echo
+            echo "Den Zweig der App in ihrem Fork auf das neue Release heben, dort einen neuen annotierten Tag"
+            echo "\`<release>-ist.1\` setzen, \`fork/app-overrides.json\` auf ihn stellen (FORK.md, cm-k8s-cluster"
+            echo "Spec 033). Das neue Image geht vor dem Rollout wieder durch den lokalen Beleg."
+          )
+          gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "$body" --assignee codeministry
 
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
