@@ -17,6 +17,12 @@ keinem Abgleich.
 > Spiegel vorgespult. Ein Image entsteht dabei nicht, solange `fork-image.yml` abgeschaltet ist; der Lauf startet es
 > nur, wenn es aktiv ist. Pushen darf er mit dem Secret `UPSTREAM_SYNC_TOKEN` (fine-grained PAT, Contents und
 > Workflows schreiben), ohne es scheitert er, sobald upstream einen Workflow ändert.
+>
+> **Seit dem 2026-12-07** baut der Fork wieder ein Image für den Betrieb: das **Ist-Image** mit Bankbote und Steuerbote
+> aus den Zweigen `feat/ist-versteuerung` ihrer Forks (cm-k8s-cluster Spec 033, Abschnitt „Ersetzte Apps“). Es läuft
+> seit dem 2026-12-08 an erp.codeministry.io. `fork-image.yml` ist dafür wieder an; `upstream-sync.yml` ist seit dem
+> ersten Bau aus, damit der Fork auf dem Pin des Betriebs bleibt, und geht erst nach den Antworten des Inhabers zu
+> Folge-Images wieder an (Spec 033, T48).
 
 ## Warum es den Fork gibt
 
@@ -34,7 +40,7 @@ Der Default-Branch ist `fork`. `main` bleibt ein unveränderter Spiegel von upst
 | Workflow | Wann | Was |
 |---|---|---|
 | `upstream-sync.yml` | täglich 05:23 UTC und auf Knopfdruck | merged das neueste upstream-Tag **direkt** nach `fork`, ohne Pull Request, spult `main` vor und startet `fork-image.yml`, sofern aktiv |
-| `fork-image.yml` | nach jedem Abgleich, bei jedem Push auf `fork` und montags | baut mit den zusätzlichen Apps, führt den Site-Test aus und veröffentlicht nur danach `ghcr.io/codeministry-io/erpnext_germanized:<version>-cm<n>` |
+| `fork-image.yml` | nach jedem Abgleich, bei jedem Push auf `fork` und montags | baut mit den zusätzlichen und den ersetzten Apps, führt den Site-Test aus, vergleicht ein Image mit ersetzten Apps mit dem upstream-Image und veröffentlicht nur danach `ghcr.io/codeministry-io/erpnext_germanized:<version>-cm<n>`, mit ersetzten Apps `<version>-ist<n>`; nur ein Lauf auf `fork` veröffentlicht |
 
 - **Version und Revision:** `<version>` ist das upstream-Tag aus `fork/upstream-tag` ohne `v`, etwa `16.61.0-6`.
   `n` zählt die Builds dieser Version: 1 nach dem Abgleich, jede Woche eins mehr für den Neubau desselben Stands.
@@ -64,11 +70,59 @@ Der Default-Branch ist `fork`. `main` bleibt ein unveränderter Spiegel von upst
 - **Branch `insights-probe`:** die Testimages `-insights-probe.<n>` vom 2026-11-25 und die Vorlage für den späteren
   Upstream-PR mit Insights. Der Betrieb nutzt ihn nicht mehr.
 
+## Ersetzte Apps (Ist-Versteuerung, cm-k8s-cluster Spec 033)
+
+Der Betrieb braucht Bankbote und Steuerbote mit der Ist-Versteuerung, bevor ein upstream-Release sie trägt. Der Fork
+ersetzt deshalb diese zwei Apps von upstreams `apps.json` und lässt alles andere, wie upstream es baut.
+
+- **Pins:** `fork/app-overrides.json` nennt je App, was sie ersetzt (`replaces`, die URL bei encircle360-oss), die URL
+  des Forks, einen annotierten Tag dort (`branch`, Form `v<release>-ist.<n>` auf dem Release, auf dem der Zweig
+  aufsetzt) und `version` (`__version__` der App an diesem Tag). Heute `codeministry-io/bankbote` `v0.14.0-ist.1` und
+  `codeministry-io/steuerbote` `v0.16.0-ist.1`. Ein Tag wird nie verschoben; ein neuer Stand ist ein neuer Tag
+  `-ist.<n+1>` und ein PR auf diese Datei. Ein Zweigname oder ein Commit ist kein Pin, und ein Zweig mit dem Namen des
+  Tags hält den Lauf an (`bench get-app --branch` nähme ihn statt des Tags). Die Datei ist ein JSON-Array.
+- **Suffix:** `fork/image-suffix` sagt `ist`. Ersetzt die Datei Apps, muss das Suffix `ist` sein und umgekehrt, sonst
+  baut der Lauf nicht. Das Image trägt URL, Tag, Commit und Version je App im Label `io.codeministry.erpnext.app-pins`,
+  weil `bench version` keinen Commit zeigt.
+- **Nur im Runner:** Wie `fork/extra-apps.json` wirken die Ersetzungen, `fork/site-test.patch` (der Site-Test sucht den
+  Pin unter der URL des Forks und erwartet `version`) und `fork/containerfile.patch` (bindet `fork-constraints.txt` in
+  `bench init` und `bench get-app` ein) nur in der Kopie des Runners, nach upstreams eigener Prüfung. Passt ein Patch
+  nach einem upstream-Release nicht mehr, endet der Lauf vor dem Bau; dann den Patch gegen die neue Fassung erneuern.
+- **Python-Pakete wie upstream:** Der Planungsschritt erzeugt `fork-constraints.txt` in jedem Lauf aus `pip freeze` des
+  upstream-Images derselben Version (Eingabe `reference-image`, sonst aus `fork/upstream-tag` mit dem arm64-Digest).
+  Verlangt eine ersetzte App ein Paket, das dieses Image nicht oder anders trägt, endet der Lauf vor dem Bau mit
+  `pin <app> needs <paket> <bedingung>, <image> carries <version>`.
+- **Sperre:** Pinnt upstream eine ersetzte App auf einem neueren Release als dem, auf dem ihr Tag aufsetzt, endet der
+  Lauf vor jeder Tag-Prüfung mit `pin <app> <tag> is behind upstream <tag>` und öffnet ein Issue: dann den Zweig im Fork
+  der App auf das neue Release heben und einen neuen Tag setzen.
+- **Vergleich vor dem Push:** Nach dem Site-Test vergleicht `fork/image-checks.sh compare` das Image mit dem
+  upstream-Image derselben Version: dieselbe upstream-Version (Label `org.opencontainers.image.version`), `bench
+  version` und `sites/apps.txt` gleich ausser bankbote und steuerbote, `pip freeze` gleich ausserhalb ihrer Einträge,
+  beide Felder der Ist-Versteuerung da. Nur bankbote und steuerbote dürfen ersetzt sein. Jede Abweichung endet mit
+  `compare <image> against <reference>: <abweichung>`, ohne Image und ohne Git-Tag. Der Planungsschritt führt vorher
+  `fork/image-checks.sh selftest` aus, der jede dieser Abweichungen an Fixtures rot belegt.
+- **Kein Überschreiben:** Steht der geplante Tag schon in der Registry (ein früherer Lauf pushte, aber setzte keinen
+  Git-Tag), endet der Lauf; antwortet die Registry oder ein Fork nicht, ebenfalls. Nur ein Lauf auf `fork` pusht und
+  setzt den Git-Tag `cm/<tag>`; ein Lauf auf einem Testzweig baut und prüft nur.
+- **Pause des Abgleichs:** `upstream-sync.yml` ist aus, solange der Betrieb die Basis selbst wählt (Spec 033).
+  Ein neues upstream-Release kommt dann von Hand nach § Konflikte auf `fork`.
+- **Erkennung:** Der Job „Check whether the fork can go“ schreibt je ersetzter App, ob upstreams neuestes Release sie auf
+  einem Tag pinnt, dessen DocType das Feld der Ist-Versteuerung trägt (`vat_transfer_accounts` bei Bankbote,
+  `taxation_years` bei Steuerbote): `Ausstieg Ist: <app> <tag> in upstream <release>: <feld> erfuellt|offen`
+  (`fork/image-checks.sh exit-status`). Die Probe `erpnext-ist-image.sh upstream` in cm-k8s-cluster liest dasselbe.
+- **Wann sie entfallen:** wenn beide `erfuellt` sind. Dann wechselt der Betrieb nach einem lokalen Beleg auf das
+  upstream-Image, und hier werden `fork/app-overrides.json` geleert, `fork/image-suffix`, `fork/site-test.patch` und
+  `fork/containerfile.patch` entfernt.
+- **Rückweg im Betrieb:** auf das upstream-Image derselben oder einer neueren Version per Revert-PR in cm-k8s-cluster,
+  Sicherung davor (`apps/services/erpnext/README.md` § Ist-Image dort). Die Tabellen der Ist-Versteuerung bleiben dabei in
+  der Datenbank, ihre DocTypes und Felder entfernt `bench migrate`; ein zweiter Hinweg stellt sie wieder her.
+
 ## Wann der Fork entfallen kann
 
-Wenn das neueste upstream-Release jede App aus `fork/extra-apps.json` in seiner `apps.json` führt. Der Job „Check
-whether the fork can go“ in `upstream-sync.yml` prüft das bei jedem Lauf und schreibt je App „erfüllt“ oder „offen“
-in seine Zusammenfassung.
+Wenn das neueste upstream-Release jede App aus `fork/extra-apps.json` in seiner `apps.json` führt und beide ersetzten
+Apps mit ihren Beiträgen trägt (Abschnitt „Ersetzte Apps“). Der Job „Check whether the fork can go“ in
+`upstream-sync.yml` prüft beides bei jedem Lauf und schreibt je App „erfüllt“ bzw. „erfuellt“ oder „offen“ in seine
+Zusammenfassung.
 
 ## Rückweg auf das upstream-Image
 
