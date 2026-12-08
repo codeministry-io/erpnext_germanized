@@ -386,7 +386,10 @@ jobs:
           echo "$line"
           echo "$line" >> "$GITHUB_STEP_SUMMARY"
 
+      # Only a run on the branch fork publishes: a dispatch on a test branch builds and checks, but pushes neither an
+      # image nor a git tag (cm-k8s-cluster spec 033, review of PR #491).
       - name: Log in to the GitHub Container Registry
+        if: github.ref == 'refs/heads/fork'
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
@@ -394,6 +397,7 @@ jobs:
           password: ${{ github.token }}
 
       - name: Push the tested image
+        if: github.ref == 'refs/heads/fork'
         env:
           TAG: ${{ steps.plan.outputs.tag }}
           PINS: ${{ steps.plan.outputs.pins }}
@@ -413,6 +417,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Tag the built commit
+        if: github.ref == 'refs/heads/fork'
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.plan.outputs.tag }}
