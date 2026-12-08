@@ -7,6 +7,8 @@
 #   bash fork/image-checks.sh overrides <suffix> <file>    the file is a JSON array; suffix ist exactly when it replaces
 #   bash fork/image-checks.sh tag-free <image> <tag>       the planned tag is not on GHCR yet (no overwrite)
 #   bash fork/image-checks.sh no-branch <url> <tag>        no branch named like the pinned tag (bench get-app --branch)
+#   bash fork/image-checks.sh exit-status <release> <apps.json> <overrides>   per replaced app: does upstream's release
+#                                                          carry its field (erfuellt) or not (offen); upstream-sync.yml
 #   bash fork/image-checks.sh selftest                     all of them against fixtures, no docker, no network
 #
 # <image> is the built image (local tag), <reference> the upstream image at the pin with digest, <name> the tag it is
@@ -16,7 +18,7 @@
 # present. Only bankbote and steuerbote may be replaced; any other app in <pins> is a difference too.
 # Seams of the self-test: FACTS_DIR=<dir> reads the facts of an image from <dir>/<image with / : @ as _>.facts instead of
 # docker; PUBLISHED=<file> lists published image refs instead of asking GHCR; INSPECT=<command> stands in for
-# docker buildx imagetools inspect; HEADS=<file> lists "<url> <branch>" instead of git ls-remote.
+# docker buildx imagetools inspect; HEADS=<file> lists "<url> <branch>" instead of git ls-remote; DOCTYPES=<dir> holds <app>@<tag>.json instead of the DocType files on GitHub.
 set -uo pipefail
 
 ALLOWED=(bankbote steuerbote)
@@ -172,6 +174,38 @@ no-branch() {
   echo "no-branch: $1 has no branch $2"
 }
 
+# exit-status <release> <apps.json of that release> <fork/app-overrides.json>: for each replaced app, the tag upstream's
+# release pins and whether the DocType file of the app at that tag carries the field of the Ist contribution (FIELDS):
+# "erfuellt" or "offen", one line each and a last line for all (cm-k8s-cluster spec 033, ISC-415). The probe upstream
+# of cm-k8s-cluster reads the same and must agree.
+exit-status() {
+  local release="$1" apps_json="$2" overrides="$3" all=erfuellt entry replaces app pin spec path field json state
+  if [[ ! -s $overrides ]] || ! jq -e 'type == "array" and length > 0' "$overrides" > /dev/null 2>&1; then
+    echo "Ausstieg Ist: keine ersetzte App in $overrides"
+    return 0
+  fi
+  while IFS= read -r entry; do
+    replaces=$(jq -r .replaces <<< "$entry"); app=${replaces##*/}
+    pin=$(jq -r --arg u "$replaces" '[.[] | select(.url == $u) | .branch][0] // empty' "$apps_json")
+    spec=""
+    for s2 in "${FIELDS[@]}"; do [[ $s2 == "$app/"* ]] && spec=$s2; done
+    read -r path field <<< "$spec"
+    state=offen
+    if [[ -n $pin && -n $spec ]]; then
+      if [[ -n ${DOCTYPES:-} ]]; then json=$(cat "$DOCTYPES/$app@$pin.json" 2> /dev/null)
+      else json=$(curl -fsSL -m 60 "https://raw.githubusercontent.com/encircle360-oss/$app/$pin/${path#*/}" 2> /dev/null); fi
+      if [[ -z $json ]]; then
+        echo "::error::the DocType file of $app at $pin is not readable"
+        return 1
+      fi
+      [[ $(jq --arg f "$field" '[.fields[]? | select(.fieldname == $f)] | length' <<< "$json") -ge 1 ]] && state=erfuellt
+    fi
+    [[ $state == offen ]] && all=offen
+    echo "Ausstieg Ist: $app ${pin:-(nicht in apps.json)} in upstream $release: ${field:-?} $state"
+  done < <(jq -c '.[]' "$overrides")
+  echo "Ausstieg Ist: $all (upstream $release)"
+}
+
 # Self-test: a good pair of facts, then one difference per case; each case names the difference it expects. Then the
 # plan checks, each once green and once red.
 selftest() {
@@ -228,6 +262,12 @@ EOT
   # The plan checks.
   printf '[{"app":"x"}]\n' > "$dir/pins.json"; printf '{"app":"x"}\n' > "$dir/object.json"; : > "$dir/empty.json"
   printf 'ghcr.io/x/erp:16.61.0-28-ist1\n' > "$dir/published"; printf 'https://github.com/x/app v0.1.0-ist.2\n' > "$dir/heads"
+  mkdir -p "$dir/dt" "$dir/dt2" "$dir/none"
+  printf '[{"url":"https://github.com/encircle360-oss/bankbote","branch":"v0.15.0"},{"url":"https://github.com/encircle360-oss/steuerbote","branch":"v0.16.0"}]\n' > "$dir/apps.json"
+  printf '[{"replaces":"https://github.com/encircle360-oss/bankbote"},{"replaces":"https://github.com/encircle360-oss/steuerbote"}]\n' > "$dir/over.json"
+  printf '{"fields":[{"fieldname":"vat_transfer_accounts"}]}\n' > "$dir/dt/bankbote@v0.15.0.json"
+  printf '{"fields":[{"fieldname":"taxation_type"}]}\n' > "$dir/dt/steuerbote@v0.16.0.json"
+  cp "$dir/dt/bankbote@v0.15.0.json" "$dir/dt2/"; printf '{"fields":[{"fieldname":"taxation_years"}]}\n' > "$dir/dt2/steuerbote@v0.16.0.json"
   # shellcheck disable=SC2016 # the fake commands expand $1 when they run, not here
   printf '#!/usr/bin/env bash\necho "ERROR: $1: not found"; exit 1\n' > "$dir/inspect-missing"
   printf '#!/usr/bin/env bash\necho "ERROR: failed to do request: Head \\"https://ghcr.io/v2/x/manifests/1\\": dial tcp: lookup ghcr.io: no such host"; exit 1\n' > "$dir/inspect-down"
@@ -255,6 +295,11 @@ EOT
 0|not published yet|tag-free: the registry says not found|PUBLISHED= INSPECT=$dir/inspect-missing tag-free ghcr.io/x/erp 16.61.0-28-ist2
 1|did not answer|tag-free: the registry does not answer|PUBLISHED= INSPECT=$dir/inspect-down tag-free ghcr.io/x/erp 16.61.0-28-ist2
 1|did not answer whether it has a branch|no-branch: the repository does not answer|HEADS= no-branch $dir/no-such-repository.git v0.1.0-ist.1
+0|bankbote v0.15.0 in upstream v16.62.0-1: vat_transfer_accounts erfuellt|exit-status: a contribution upstream carries|DOCTYPES=$dir/dt exit-status v16.62.0-1 $dir/apps.json $dir/over.json
+0|steuerbote v0.16.0 in upstream v16.62.0-1: taxation_years offen|exit-status: a contribution upstream lacks|DOCTYPES=$dir/dt exit-status v16.62.0-1 $dir/apps.json $dir/over.json
+0|Ausstieg Ist: offen (upstream v16.62.0-1)|exit-status: one open, so the fork stays|DOCTYPES=$dir/dt exit-status v16.62.0-1 $dir/apps.json $dir/over.json
+0|Ausstieg Ist: erfuellt (upstream v16.62.0-1)|exit-status: both carried, the fork can go|DOCTYPES=$dir/dt2 exit-status v16.62.0-1 $dir/apps.json $dir/over.json
+1|is not readable|exit-status: a DocType file that is not readable|DOCTYPES=$dir/none exit-status v16.62.0-1 $dir/apps.json $dir/over.json
 EOT
   rm -rf "$dir"
   return "$rc"
@@ -267,6 +312,7 @@ case "$cmd" in
   overrides) [[ $# -eq 2 ]] && overrides "$@" ;;
   tag-free) [[ $# -eq 2 ]] && tag-free "$@" ;;
   no-branch) [[ $# -eq 2 ]] && no-branch "$@" ;;
+  exit-status) [[ $# -eq 3 ]] && exit-status "$@" ;;
   selftest) selftest ;;
-  *) echo "usage: $0 compare <image> <reference> <name> <pins> | overrides <suffix> <file> | tag-free <image> <tag> | no-branch <url> <tag> | selftest" >&2; exit 2 ;;
+  *) echo "usage: $0 compare <image> <reference> <name> <pins> | overrides <suffix> <file> | tag-free <image> <tag> | no-branch <url> <tag> | exit-status <release> <apps.json> <overrides> | selftest" >&2; exit 2 ;;
 esac
