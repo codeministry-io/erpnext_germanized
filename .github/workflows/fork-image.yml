@@ -84,6 +84,9 @@ jobs:
           REFERENCE_IMAGE: ${{ inputs.reference-image }}
         run: |
           python -m germanized validate
+          # The checks for images that replace apps (fork/image-checks.sh) prove their own logic first, on fixtures:
+          # each difference the compare before the push must catch ends red there (cm-k8s-cluster spec 033, ISC-421).
+          bash fork/image-checks.sh selftest
           upstream=$(tr -d '[:space:]' < fork/upstream-tag)
           if [[ ! $upstream =~ ^v[0-9]+\.[0-9]+\.[0-9]+-[0-9]+$ ]]; then
             echo "::error::fork/upstream-tag holds '$upstream', not a release tag like v16.60.0-7."
@@ -110,6 +113,13 @@ jobs:
           # which refuses a fork url with such a tag; each takes the place of the app it replaces.
           pins='[]'
           overrides='[]'
+          suffix=cm
+          if [[ -s fork/image-suffix ]]; then
+            suffix=$(tr -d '[:space:]' < fork/image-suffix)
+          fi
+          # A JSON array, and the suffix ist exactly when it replaces apps: the compare before the push runs for every
+          # -ist image and only for those.
+          bash fork/image-checks.sh overrides "$suffix" fork/app-overrides.json
           if [[ -s fork/app-overrides.json ]]; then
             overrides=$(jq -c . fork/app-overrides.json)
           fi
@@ -158,6 +168,8 @@ jobs:
               echo "::error::pin $app $tag is no annotated tag of $url."
               exit 1
             fi
+            # bench get-app clones with --branch, which takes a branch of the same name before the tag.
+            bash fork/image-checks.sh no-branch "$url" "$tag"
             # The checkout of the tag stays for the check against the constraints below.
             checkout="$RUNNER_TEMP/pins/$app"
             mkdir -p "$checkout"
@@ -276,16 +288,15 @@ jobs:
           mv apps.json.new apps.json
           jq -r '.[] | "app: \(.url) \(.branch)"' apps.json
 
-          suffix=cm
-          if [[ -s fork/image-suffix ]]; then
-            suffix=$(tr -d '[:space:]' < fork/image-suffix)
-          fi
           if [[ ! $suffix =~ ^[a-z]+$ ]]; then
             echo "::error::fork/image-suffix holds '$suffix', not a word like ist or cm."
             exit 1
           fi
           last=$(git tag -l "cm/$version-$suffix*" | sed -nE "s/^cm\/$version-$suffix([0-9]+)$/\1/p" | sort -n | tail -n 1)
           tag="$version-$suffix$(( ${last:-0} + 1 ))"
+          # The number comes from the git tags cm/*. A push whose git tag failed would let this run overwrite a
+          # published image under the same tag; stop instead (cm-k8s-cluster spec 033, review of PR #491, P1).
+          bash fork/image-checks.sh tag-free "$IMAGE" "$tag"
           {
             echo "version=$tag"
             echo "tag=$tag"
@@ -358,63 +369,22 @@ jobs:
         # Only for images that replace apps (cm-k8s-cluster spec 033, ISC-421). Renovate takes a new -ist image like
         # any patch under apps/ of cm-k8s-cluster, so nobody compares it by hand before it goes live: the run does,
         # before the push. Against the reference image (the upstream image at the pin, whose pip freeze constrained
-        # the build): the same upstream version, bench version and sites/apps.txt equal apart from the replaced apps,
-        # pip freeze equal outside their entries, and both fields of the replaced apps present. Any difference ends
-        # the run here, so neither the image nor the git tag cm/<tag> is published.
+        # the build), with fork/image-checks.sh compare: the same upstream version (label org.opencontainers.image.version of
+        # the reference), bench version and sites/apps.txt equal apart from the replaced apps (only bankbote and
+        # steuerbote may be replaced), pip freeze equal outside their entries, and both fields of the replaced apps
+        # present. Any difference ends the run here, so neither the image nor the git tag cm/<tag> is published.
         if: steps.plan.outputs.pins != '[]'
         env:
           REFERENCE: ${{ steps.plan.outputs.reference }}
           TAG: ${{ steps.plan.outputs.tag }}
           PINS: ${{ steps.plan.outputs.pins }}
         run: |
-          name="$IMAGE:$TAG"
-          facts() {
-            docker run --rm --platform linux/arm64 --entrypoint bash "$1" -c '
-              cd /home/frappe/frappe-bench || exit 3
-              bench version 2>/dev/null | sort
-              echo ---
-              sort sites/apps.txt
-              echo ---
-              { env/bin/python -m pip freeze 2>/dev/null || uv pip freeze --python env/bin/python 2>/dev/null; } | sort'
-          }
-          part() { awk -v n="$2" 'BEGIN{p=0} /^---$/{p++; next} p==n' <<< "$1"; }
-          ist=$(facts "$LOCAL_TAG")
-          ref=$(facts "$REFERENCE")
-          replaced=$(jq -r '[.[].app] | join("|")' <<< "$PINS")
-          problems=()
-          # The plan step already refused a reference of another version; the tag of the image carries the same one.
-          ref_version=${REFERENCE%@*}; ref_version=${ref_version##*:}
-          [[ $TAG == "$ref_version-"* ]] || problems+=("upstream version of $TAG is not $ref_version")
-          if [[ -z $(part "$ist" 0) || -z $(part "$ref" 0) ]]; then
-            problems+=("bench version gave nothing")
-          fi
-          bench_diff=$(diff <(part "$ref" 0 | grep -vE "^($replaced) ") <(part "$ist" 0 | grep -vE "^($replaced) ") | grep '^[<>]' || true)
-          [[ -z $bench_diff ]] || problems+=("bench version differs: $(paste -sd ';' - <<< "$bench_diff")")
-          apps_diff=$(diff <(part "$ref" 1) <(part "$ist" 1) | grep '^[<>]' || true)
-          [[ -z $apps_diff ]] || problems+=("sites/apps.txt differs: $(paste -sd ';' - <<< "$apps_diff")")
-          # pip freeze without the entries of the replaced apps: the editable line names their path, the comment pip
-          # writes above it their version.
-          skip="(/apps/($replaced)$)|(^($replaced)( @|==))|(\\(($replaced)==[^)]*\\)$)"
-          pip_diff=$(diff <(part "$ref" 2 | grep -vE "$skip") <(part "$ist" 2 | grep -vE "$skip") | grep '^[<>]' || true)
-          [[ -z $pip_diff ]] || problems+=("pip freeze differs: $(paste -sd ';' - <<< "$pip_diff")")
-          fields=0
-          for spec in \
-            "bankbote/bankbote/bankbote_reconciliation/doctype/reconciliation_settings/reconciliation_settings.json vat_transfer_accounts" \
-            "steuerbote/steuerbote/steuerbote/doctype/vat_return_settings/vat_return_settings.json taxation_years"; do
-            read -r path field <<< "$spec"
-            if docker run --rm --platform linux/arm64 --entrypoint cat "$LOCAL_TAG" "/home/frappe/frappe-bench/apps/$path" \
-              | jq -e --arg f "$field" '[.fields[] | select(.fieldname == $f)] | length == 1' > /dev/null; then
-              fields=$((fields + 1))
-            else
-              problems+=("field $field missing")
-            fi
-          done
-          if (( ${#problems[@]} > 0 )); then
-            for p in "${problems[@]}"; do echo "::error::compare $name against $REFERENCE: $p"; done
+          if ! line=$(bash fork/image-checks.sh compare "$LOCAL_TAG" "$REFERENCE" "$IMAGE:$TAG" "$PINS"); then
+            echo "$line"
             exit 1
           fi
-          echo "compare $name against $REFERENCE: equal outside ${replaced//|/ and }, fields $fields of 2"
-          echo "compare \`$name\` against \`$REFERENCE\`: equal outside ${replaced//|/ and }, fields $fields of 2" >> "$GITHUB_STEP_SUMMARY"
+          echo "$line"
+          echo "$line" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Log in to the GitHub Container Registry
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
