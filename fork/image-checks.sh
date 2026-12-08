@@ -15,8 +15,8 @@
 # sites/apps.txt apart from the replaced apps, pip freeze outside their entries, and both fields of the replaced apps
 # present. Only bankbote and steuerbote may be replaced; any other app in <pins> is a difference too.
 # Seams of the self-test: FACTS_DIR=<dir> reads the facts of an image from <dir>/<image with / : @ as _>.facts instead of
-# docker; PUBLISHED=<file> lists published image refs instead of asking GHCR; HEADS=<file> lists "<url> <branch>"
-# instead of git ls-remote.
+# docker; PUBLISHED=<file> lists published image refs instead of asking GHCR; INSPECT=<command> stands in for
+# docker buildx imagetools inspect; HEADS=<file> lists "<url> <branch>" instead of git ls-remote.
 set -uo pipefail
 
 ALLOWED=(bankbote steuerbote)
@@ -134,12 +134,19 @@ overrides() {
 
 # tag-free <image> <tag>: the number of the tag comes from the git tags cm/*; a push whose git tag failed would let the
 # next run overwrite a published image under the same tag (review of cm-k8s-cluster PR #491, P1).
+# Fail closed: only an answer "not found" from the registry means free; any other failure (network, auth, rate limit)
+# stops the run, so an outage can never let a run overwrite a published tag.
 tag-free() {
-  local ref="$1:$2" found=1
+  local ref="$1:$2" found=1 out
   if [[ -n ${PUBLISHED:-} ]]; then
     grep -qxF "$ref" "$PUBLISHED" || found=0
-  else
-    docker buildx imagetools inspect "$ref" > /dev/null 2>&1 || found=0
+  elif ! out=$(${INSPECT:-docker buildx imagetools inspect} "$ref" 2>&1); then
+    if grep -qiE "(^|[: ])not found$|MANIFEST_UNKNOWN|manifest unknown" <<< "$out"; then
+      found=0
+    else
+      echo "::error::GHCR did not answer whether $ref exists: $(tail -n 1 <<< "$out")"
+      return 1
+    fi
   fi
   if ((found)); then
     echo "::error::$ref is already published, but git tag cm/$2 is missing; tag the commit of that image first (FORK.md)."
@@ -153,8 +160,10 @@ no-branch() {
   local heads
   if [[ -n ${HEADS:-} ]]; then
     heads=$(awk -v u="$1" -v t="$2" '$1 == u && $2 == t' "$HEADS")
-  else
-    heads=$(git ls-remote "$1" "refs/heads/$2")
+  elif ! heads=$(git ls-remote --heads -- "$1" "refs/heads/$2" 2>&1); then
+    # Fail closed: a repository that does not answer is no proof that no such branch exists.
+    echo "::error::$1 did not answer whether it has a branch $2: $(tail -n 1 <<< "$heads")"
+    return 1
   fi
   if [[ -n $heads ]]; then
     echo "::error::$1 has a branch $2 next to the tag $2; bench get-app --branch would take the branch."
@@ -219,6 +228,10 @@ EOT
   # The plan checks.
   printf '[{"app":"x"}]\n' > "$dir/pins.json"; printf '{"app":"x"}\n' > "$dir/object.json"; : > "$dir/empty.json"
   printf 'ghcr.io/x/erp:16.61.0-28-ist1\n' > "$dir/published"; printf 'https://github.com/x/app v0.1.0-ist.2\n' > "$dir/heads"
+  # shellcheck disable=SC2016 # the fake commands expand $1 when they run, not here
+  printf '#!/usr/bin/env bash\necho "ERROR: $1: not found"; exit 1\n' > "$dir/inspect-missing"
+  printf '#!/usr/bin/env bash\necho "ERROR: failed to do request: Head \\"https://ghcr.io/v2/x/manifests/1\\": dial tcp: lookup ghcr.io: no such host"; exit 1\n' > "$dir/inspect-down"
+  chmod +x "$dir/inspect-missing" "$dir/inspect-down"
   local cmd
   while IFS='|' read -r want expect label cmd; do
     out=$(PUBLISHED="$dir/published" HEADS="$dir/heads" eval "$cmd" 2>&1)
@@ -239,6 +252,9 @@ EOT
 1|already published|tag-free: a tag that is on GHCR|tag-free ghcr.io/x/erp 16.61.0-28-ist1
 0|has no branch|no-branch: only the tag|no-branch https://github.com/x/app v0.1.0-ist.1
 1|bench get-app --branch would take the branch|no-branch: a branch named like the tag|no-branch https://github.com/x/app v0.1.0-ist.2
+0|not published yet|tag-free: the registry says not found|PUBLISHED= INSPECT=$dir/inspect-missing tag-free ghcr.io/x/erp 16.61.0-28-ist2
+1|did not answer|tag-free: the registry does not answer|PUBLISHED= INSPECT=$dir/inspect-down tag-free ghcr.io/x/erp 16.61.0-28-ist2
+1|did not answer whether it has a branch|no-branch: the repository does not answer|HEADS= no-branch $dir/no-such-repository.git v0.1.0-ist.1
 EOT
   rm -rf "$dir"
   return "$rc"
