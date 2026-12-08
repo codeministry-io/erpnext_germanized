@@ -1,0 +1,256 @@
+#!/usr/bin/env bash
+# Only in the fork codeministry-io/erpnext_germanized: the checks fork-image.yml runs for images that replace apps
+# (cm-k8s-cluster spec 033). cm-k8s-cluster takes a new -ist image through Renovate like any patch under apps/, so
+# nobody compares it by hand before it goes live; the run does, before the push (ISC-421).
+#
+#   bash fork/image-checks.sh compare <image> <reference> <name> <pins>   exit 1 with one ::error:: line per difference
+#   bash fork/image-checks.sh overrides <suffix> <file>    the file is a JSON array; suffix ist exactly when it replaces
+#   bash fork/image-checks.sh tag-free <image> <tag>       the planned tag is not on GHCR yet (no overwrite)
+#   bash fork/image-checks.sh no-branch <url> <tag>        no branch named like the pinned tag (bench get-app --branch)
+#   bash fork/image-checks.sh selftest                     all of them against fixtures, no docker, no network
+#
+# <image> is the built image (local tag), <reference> the upstream image at the pin with digest, <name> the tag it is
+# pushed as, <pins> the JSON of the label io.codeministry.erpnext.app-pins. Equal means: the upstream version (label
+# org.opencontainers.image.version of the reference against that of the image without -ist<n>), bench version and
+# sites/apps.txt apart from the replaced apps, pip freeze outside their entries, and both fields of the replaced apps
+# present. Only bankbote and steuerbote may be replaced; any other app in <pins> is a difference too.
+# Seams of the self-test: FACTS_DIR=<dir> reads the facts of an image from <dir>/<image with / : @ as _>.facts instead of
+# docker; PUBLISHED=<file> lists published image refs instead of asking GHCR; HEADS=<file> lists "<url> <branch>"
+# instead of git ls-remote.
+set -uo pipefail
+
+ALLOWED=(bankbote steuerbote)
+FIELDS=(
+  "bankbote/bankbote/bankbote_reconciliation/doctype/reconciliation_settings/reconciliation_settings.json vat_transfer_accounts"
+  "steuerbote/steuerbote/steuerbote/doctype/vat_return_settings/vat_return_settings.json taxation_years"
+)
+
+# facts <image>: sections separated by ---: the version label, bench version, sites/apps.txt, pip freeze, and one line
+# "<field> <count>" per field of FIELDS.
+facts() {
+  if [[ -n ${FACTS_DIR:-} ]]; then
+    cat "$FACTS_DIR/$(tr '/:@' '___' <<< "$1").facts"
+    return
+  fi
+  docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.version"}}' "$1"
+  echo ---
+  docker run --rm --platform linux/arm64 --entrypoint bash "$1" -c '
+    cd /home/frappe/frappe-bench || exit 3
+    bench version 2>/dev/null | sort
+    echo ---
+    sort sites/apps.txt
+    echo ---
+    { env/bin/python -m pip freeze 2>/dev/null || uv pip freeze --python env/bin/python 2>/dev/null; } | sort'
+  echo ---
+  local spec path field n
+  for spec in "${FIELDS[@]}"; do
+    read -r path field <<< "$spec"
+    n=$(docker run --rm --platform linux/arm64 --entrypoint cat "$1" "/home/frappe/frappe-bench/apps/$path" 2> /dev/null \
+      | jq --arg f "$field" '[.fields[]? | select(.fieldname == $f)] | length' 2> /dev/null)
+    echo "$field ${n:-0}"
+  done
+}
+
+part() { awk -v n="$2" 'BEGIN{p=0} /^---$/{p++; next} p==n' <<< "$1"; }
+
+compare() {
+  local image="$1" reference="$2" name="$3" pins="$4" ist ref problems=() app apps=()
+  if ! jq -e 'type == "array" and length > 0' <<< "$pins" > /dev/null 2>&1; then
+    echo "::error::compare $name against $reference: the pins are no non-empty JSON array: $pins"
+    return 1
+  fi
+  while IFS= read -r app; do
+    if [[ " ${ALLOWED[*]} " == *" $app "* ]]; then
+      apps+=("$app")
+    else
+      problems+=("pin names $app; only ${ALLOWED[*]} may be replaced")
+    fi
+  done < <(jq -r '.[].app' <<< "$pins")
+  ist=$(facts "$image") || problems+=("facts of $image not readable")
+  ref=$(facts "$reference") || problems+=("facts of $reference not readable")
+  local replaced
+  replaced=$(IFS='|'; echo "${apps[*]:-none}")
+
+  local v_ist v_ref
+  v_ist=$(part "$ist" 0 | sed -E 's/-ist[0-9]+$//')
+  v_ref=$(part "$ref" 0 | sed -E 's/^v//')
+  [[ -n $v_ref && $v_ist == "$v_ref" ]] || problems+=("upstream version ${v_ist:-none} of the image, ${v_ref:-none} of the reference (label org.opencontainers.image.version)")
+  [[ $name == *":$v_ref-"* ]] || problems+=("the name $name does not carry the upstream version $v_ref")
+
+  local bench_ist bench_ref d
+  bench_ist=$(part "$ist" 1); bench_ref=$(part "$ref" 1)
+  [[ -n $bench_ist && -n $bench_ref ]] || problems+=("bench version gave nothing")
+  d=$(diff <(grep -vE "^($replaced) " <<< "$bench_ref") <(grep -vE "^($replaced) " <<< "$bench_ist") | grep '^[<>]' || true)
+  [[ -z $d ]] || problems+=("bench version differs: $(paste -sd ';' - <<< "$d")")
+
+  d=$(diff <(part "$ref" 2) <(part "$ist" 2) | grep '^[<>]' || true)
+  [[ -z $d ]] || problems+=("sites/apps.txt differs: $(paste -sd ';' - <<< "$d")")
+
+  # pip freeze without the entries of the replaced apps: the editable line names their path, the comment pip writes
+  # above it their version.
+  local skip pip_ist pip_ref
+  skip="(/apps/($replaced)$)|(^($replaced)( @|==))|(\\(($replaced)==[^)]*\\)$)"
+  pip_ist=$(part "$ist" 3 | grep -vE "$skip" || true)
+  pip_ref=$(part "$ref" 3 | grep -vE "$skip" || true)
+  [[ -n $pip_ist && -n $pip_ref ]] || problems+=("pip freeze gave nothing")
+  d=$(diff <(echo "$pip_ref") <(echo "$pip_ist") | grep '^[<>]' || true)
+  [[ -z $d ]] || problems+=("pip freeze differs: $(paste -sd ';' - <<< "$d")")
+
+  local fields=0 field n
+  while read -r field n; do
+    [[ -z $field ]] && continue
+    if [[ ${n:-0} -ge 1 ]]; then fields=$((fields + 1)); else problems+=("field $field missing"); fi
+  done < <(part "$ist" 4)
+  [[ $fields -eq ${#FIELDS[@]} ]] || [[ ${#problems[@]} -gt 0 ]] || problems+=("fields $fields of ${#FIELDS[@]}")
+
+  if ((${#problems[@]} > 0)); then
+    local p
+    for p in "${problems[@]}"; do echo "::error::compare $name against $reference: $p"; done
+    return 1
+  fi
+  echo "compare $name against $reference: equal outside ${replaced//|/ and }, fields $fields of ${#FIELDS[@]}"
+}
+
+# overrides <suffix> <file>: the file of replaced apps is a JSON array (an empty or missing file is []), and the
+# suffix is ist exactly when it replaces apps, so the compare runs for every -ist image and only for those.
+overrides() {
+  local suffix="$1" file="$2" json='[]'
+  if [[ -s $file ]]; then
+    if ! json=$(jq -c . "$file" 2> /dev/null) || ! jq -e 'type == "array"' <<< "$json" > /dev/null; then
+      echo "::error::$file is no JSON array."
+      return 1
+    fi
+  fi
+  if [[ $suffix == ist && $json == '[]' ]]; then
+    echo "::error::fork/image-suffix says ist, but $file replaces no app."
+    return 1
+  fi
+  if [[ $suffix != ist && $json != '[]' ]]; then
+    echo "::error::$file replaces apps, but fork/image-suffix says $suffix, not ist."
+    return 1
+  fi
+  echo "overrides: suffix $suffix, $(jq length <<< "$json") replaced apps"
+}
+
+# tag-free <image> <tag>: the number of the tag comes from the git tags cm/*; a push whose git tag failed would let the
+# next run overwrite a published image under the same tag (review of cm-k8s-cluster PR #491, P1).
+tag-free() {
+  local ref="$1:$2" found=1
+  if [[ -n ${PUBLISHED:-} ]]; then
+    grep -qxF "$ref" "$PUBLISHED" || found=0
+  else
+    docker buildx imagetools inspect "$ref" > /dev/null 2>&1 || found=0
+  fi
+  if ((found)); then
+    echo "::error::$ref is already published, but git tag cm/$2 is missing; tag the commit of that image first (FORK.md)."
+    return 1
+  fi
+  echo "tag-free: $ref is not published yet"
+}
+
+# no-branch <url> <tag>: bench get-app clones with --branch, which takes a branch of the same name before the tag.
+no-branch() {
+  local heads
+  if [[ -n ${HEADS:-} ]]; then
+    heads=$(awk -v u="$1" -v t="$2" '$1 == u && $2 == t' "$HEADS")
+  else
+    heads=$(git ls-remote "$1" "refs/heads/$2")
+  fi
+  if [[ -n $heads ]]; then
+    echo "::error::$1 has a branch $2 next to the tag $2; bench get-app --branch would take the branch."
+    return 1
+  fi
+  echo "no-branch: $1 has no branch $2"
+}
+
+# Self-test: a good pair of facts, then one difference per case; each case names the difference it expects. Then the
+# plan checks, each once green and once red.
+selftest() {
+  local dir rc=0
+  dir=$(mktemp -d)
+  local img=local/ist:ci ref=ghcr.io/up/erp:16.61.0-28@sha256:0 name=ghcr.io/x/erp:16.61.0-28-ist9
+  local pins='[{"app":"bankbote"},{"app":"steuerbote"}]'
+  good_ref() {
+    printf '%s\n' v16.61.0-28 --- 'bankbote 0.14.0' 'erpnext 16.61.0' 'frappe 16.61.0' 'steuerbote 0.16.0' --- \
+      bankbote erpnext frappe steuerbote --- '# Editable install with no version control (bankbote==0.14.0)' \
+      '-e /home/frappe/frappe-bench/apps/bankbote' 'holidays==0.109' 'six==1.17.0' --- 'vat_transfer_accounts 0' 'taxation_years 0'
+  }
+  good_ist() {
+    printf '%s\n' 16.61.0-28-ist9 --- 'bankbote 0.14.1.dev0' 'erpnext 16.61.0' 'frappe 16.61.0' 'steuerbote 0.16.0' --- \
+      bankbote erpnext frappe steuerbote --- '# Editable install with no version control (bankbote==0.14.1.dev0)' \
+      '-e /home/frappe/frappe-bench/apps/bankbote' 'holidays==0.109' 'six==1.17.0' --- 'vat_transfer_accounts 1' 'taxation_years 1'
+  }
+  local want expect label old new out got
+  # Each case replaces the line <old> of the good facts of the image by <new> (awk turns \n into a line break).
+  while IFS='|' read -r want expect label old new; do
+    good_ref > "$dir/$(tr '/:@' '___' <<< "$ref").facts"
+    good_ist | awk -v o="$old" -v n="$new" 'o != "" && $0 == o {print n; next} {print}' \
+      > "$dir/$(tr '/:@' '___' <<< "$img").facts"
+    local p="$pins"
+    [[ $label == *"other app"* ]] && p='[{"app":"bankbote"},{"app":"hrms"}]'
+    [[ $label == *"empty pins"* ]] && p='[]'
+    if [[ $label == *"both pip freezes empty"* ]]; then
+      local fx
+      for fx in "$ref" "$img"; do
+        grep -vE '==|^-e|^#' "$dir/$(tr '/:@' '___' <<< "$fx").facts" > "$dir/tmp" || true
+        mv "$dir/tmp" "$dir/$(tr '/:@' '___' <<< "$fx").facts"
+      done
+    fi
+    out=$(FACTS_DIR="$dir" compare "$img" "$ref" "$name" "$p" 2>&1)
+    got=$?
+    if [[ $got -ne $want ]] || ! grep -qF -- "$expect" <<< "$out"; then
+      echo "FAIL image-checks selftest: $label: exit $got, want $want with '$expect': $out"
+      rc=1
+    else
+      echo "OK   image-checks selftest: $label: exit $got, $(grep -F -- "$expect" <<< "$out" | head -n 1 | sed 's/.*: //')"
+    fi
+  done << 'EOT'
+0|equal outside bankbote and steuerbote, fields 2 of 2|equal apart from the replaced apps||
+1|upstream version 16.61.0-29 of the image|another upstream version|16.61.0-28-ist9|16.61.0-29-ist9
+1|bench version differs|another version of an app that is not replaced|erpnext 16.61.0|erpnext 16.61.1
+1|sites/apps.txt differs|an app more in sites/apps.txt|frappe|frappe\nhrms
+1|pip freeze differs: < six==1.17.0;> six==1.16.0|another version of a package|six==1.17.0|six==1.16.0
+1|pip freeze differs: > tomli-w==1.2.0|a package more|six==1.17.0|six==1.17.0\ntomli-w==1.2.0
+1|field taxation_years missing|a field missing|taxation_years 1|taxation_years 0
+1|pin names hrms|other app in the pins||
+1|no non-empty JSON array|empty pins||
+1|pip freeze gave nothing|both pip freezes empty||
+EOT
+  # The plan checks.
+  printf '[{"app":"x"}]\n' > "$dir/pins.json"; printf '{"app":"x"}\n' > "$dir/object.json"; : > "$dir/empty.json"
+  printf 'ghcr.io/x/erp:16.61.0-28-ist1\n' > "$dir/published"; printf 'https://github.com/x/app v0.1.0-ist.2\n' > "$dir/heads"
+  local cmd
+  while IFS='|' read -r want expect label cmd; do
+    out=$(PUBLISHED="$dir/published" HEADS="$dir/heads" eval "$cmd" 2>&1)
+    got=$?
+    if [[ $got -ne $want ]] || ! grep -qF -- "$expect" <<< "$out"; then
+      echo "FAIL image-checks selftest: $label: exit $got, want $want with '$expect': $out"
+      rc=1
+    else
+      echo "OK   image-checks selftest: $label: exit $got"
+    fi
+  done << EOT
+0|suffix ist, 1 replaced apps|overrides: ist with replaced apps|overrides ist $dir/pins.json
+0|suffix cm, 0 replaced apps|overrides: cm without replaced apps|overrides cm $dir/empty.json
+1|replaces no app|overrides: ist without replaced apps|overrides ist $dir/empty.json
+1|not ist|overrides: replaced apps under cm|overrides cm $dir/pins.json
+1|no JSON array|overrides: an object instead of an array|overrides ist $dir/object.json
+0|not published yet|tag-free: a new tag|tag-free ghcr.io/x/erp 16.61.0-28-ist2
+1|already published|tag-free: a tag that is on GHCR|tag-free ghcr.io/x/erp 16.61.0-28-ist1
+0|has no branch|no-branch: only the tag|no-branch https://github.com/x/app v0.1.0-ist.1
+1|bench get-app --branch would take the branch|no-branch: a branch named like the tag|no-branch https://github.com/x/app v0.1.0-ist.2
+EOT
+  rm -rf "$dir"
+  return "$rc"
+}
+
+cmd="${1:-}"
+[[ $# -gt 0 ]] && shift
+case "$cmd" in
+  compare) [[ $# -eq 4 ]] && compare "$@" ;;
+  overrides) [[ $# -eq 2 ]] && overrides "$@" ;;
+  tag-free) [[ $# -eq 2 ]] && tag-free "$@" ;;
+  no-branch) [[ $# -eq 2 ]] && no-branch "$@" ;;
+  selftest) selftest ;;
+  *) echo "usage: $0 compare <image> <reference> <name> <pins> | overrides <suffix> <file> | tag-free <image> <tag> | no-branch <url> <tag> | selftest" >&2; exit 2 ;;
+esac
