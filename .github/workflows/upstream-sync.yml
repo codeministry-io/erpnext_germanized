@@ -180,18 +180,12 @@ jobs:
           newest=$(git ls-remote --tags --refs "$UPSTREAM_REPO" 'v*' | sed 's|.*refs/tags/||' | sort -V | tail -n 1)
           git init --quiet upstream
           git -C upstream fetch --quiet --depth 1 --no-tags "$UPSTREAM_REPO" "refs/tags/$newest:refs/tags/$newest"
-          upstream_apps=$(git -C upstream show "$newest:apps.json" | jq -r '.[].url')
-          extra=$(curl -fsSL "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$BASE/fork/extra-apps.json" | jq -r '.[].url')
-          all=erfüllt
-          lines=""
-          while IFS= read -r url; do
-            if grep -qxF "$url" <<< "$upstream_apps"; then state=erfüllt; else state=offen; all=offen; fi
-            lines+="Ausstieg: $url in apps.json von upstream $newest: $state"$'\n'
-          done <<< "$extra"
-          printf '%sAusstieg: %s (upstream %s)\n' "$lines" "$all" "$newest" | tee -a "$GITHUB_STEP_SUMMARY"
+          git -C upstream show "$newest:apps.json" > "$RUNNER_TEMP/upstream-apps.json"
+          # An empty fork/extra-apps.json names no app (it once reported "offen" for an empty url).
+          bash fork/image-checks.sh extra-status "$newest" "$RUNNER_TEMP/upstream-apps.json" fork/extra-apps.json \
+            | tee -a "$GITHUB_STEP_SUMMARY"
           # The replaced apps (fork/app-overrides.json, cm-k8s-cluster spec 033): once upstream's newest release pins
           # each of them on a tag whose DocType carries the field of the Ist contribution, the operator can switch to
           # the upstream image (FORK.md, "Ersetzte Apps"). The probe upstream of cm-k8s-cluster reads the same.
-          git -C upstream show "$newest:apps.json" > "$RUNNER_TEMP/upstream-apps.json"
           bash fork/image-checks.sh exit-status "$newest" "$RUNNER_TEMP/upstream-apps.json" fork/app-overrides.json \
             | tee -a "$GITHUB_STEP_SUMMARY"
