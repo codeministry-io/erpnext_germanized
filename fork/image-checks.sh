@@ -9,6 +9,8 @@
 #   bash fork/image-checks.sh no-branch <url> <tag>        no branch named like the pinned tag (bench get-app --branch)
 #   bash fork/image-checks.sh exit-status <release> <apps.json> <overrides>   per replaced app: does upstream's release
 #                                                          carry its field (erfuellt) or not (offen); upstream-sync.yml
+#   bash fork/image-checks.sh extra-status <release> <apps.json> <extra-apps.json>   per added app: does upstream list
+#                                                          it (erfüllt) or not (offen); an empty file names none
 #   bash fork/image-checks.sh selftest                     all of them against fixtures, no docker, no network
 #
 # <image> is the built image (local tag), <reference> the upstream image at the pin with digest, <name> the tag it is
@@ -174,6 +176,24 @@ no-branch() {
   echo "no-branch: $1 has no branch $2"
 }
 
+# extra-status <release> <apps.json of that release> <fork/extra-apps.json>: for each app the fork adds, whether upstream's
+# release lists its url. An empty or missing list names no app and reports nothing open (it ran once with an empty url
+# and reported "offen", review of cm-k8s-cluster PR #502, m3).
+extra-status() {
+  local release="$1" apps_json="$2" extra="$3" all=erfuellt url state urls n=0
+  urls=$(jq -r '.[]?.url // empty' "$extra" 2> /dev/null | grep -v '^$' || true)
+  if [[ -z $urls ]]; then
+    echo "Ausstieg: keine zusaetzliche App in $extra (upstream $release)"
+    return 0
+  fi
+  while IFS= read -r url; do
+    n=$((n + 1))
+    if jq -e --arg u "$url" 'any(.[]; .url == $u)' "$apps_json" > /dev/null; then state=erfuellt; else state=offen; all=offen; fi
+    echo "Ausstieg: $url in apps.json von upstream $release: $state"
+  done <<< "$urls"
+  echo "Ausstieg: $all (upstream $release, $n zusaetzliche Apps)"
+}
+
 # exit-status <release> <apps.json of that release> <fork/app-overrides.json>: for each replaced app, the tag upstream's
 # release pins and whether the DocType file of the app at that tag carries the field of the Ist contribution (FIELDS):
 # "erfuellt" or "offen", one line each and a last line for all (cm-k8s-cluster spec 033, ISC-415). The probe upstream
@@ -264,6 +284,8 @@ EOT
   printf 'ghcr.io/x/erp:16.61.0-28-ist1\n' > "$dir/published"; printf 'https://github.com/x/app v0.1.0-ist.2\n' > "$dir/heads"
   mkdir -p "$dir/dt" "$dir/dt2" "$dir/none"
   printf '[{"url":"https://github.com/encircle360-oss/bankbote","branch":"v0.15.0"},{"url":"https://github.com/encircle360-oss/steuerbote","branch":"v0.16.0"}]\n' > "$dir/apps.json"
+  printf '[]\n' > "$dir/empty-extra.json"
+  printf '[{"url":"https://github.com/encircle360-oss/bankbote","branch":"x"},{"url":"https://github.com/frappe/insights","branch":"y"}]\n' > "$dir/extra.json"
   printf '[{"replaces":"https://github.com/encircle360-oss/bankbote"},{"replaces":"https://github.com/encircle360-oss/steuerbote"}]\n' > "$dir/over.json"
   printf '{"fields":[{"fieldname":"vat_transfer_accounts"}]}\n' > "$dir/dt/bankbote@v0.15.0.json"
   printf '{"fields":[{"fieldname":"taxation_type"}]}\n' > "$dir/dt/steuerbote@v0.16.0.json"
@@ -300,6 +322,9 @@ EOT
 0|Ausstieg Ist: offen (upstream v16.62.0-1)|exit-status: one open, so the fork stays|DOCTYPES=$dir/dt exit-status v16.62.0-1 $dir/apps.json $dir/over.json
 0|Ausstieg Ist: erfuellt (upstream v16.62.0-1)|exit-status: both carried, the fork can go|DOCTYPES=$dir/dt2 exit-status v16.62.0-1 $dir/apps.json $dir/over.json
 1|is not readable|exit-status: a DocType file that is not readable|DOCTYPES=$dir/none exit-status v16.62.0-1 $dir/apps.json $dir/over.json
+0|keine zusaetzliche App|extra-status: an empty list names no app|extra-status v16.62.0-1 $dir/apps.json $dir/empty-extra.json
+0|Ausstieg: https://github.com/encircle360-oss/bankbote in apps.json von upstream v16.62.0-1: erfuellt|extra-status: an added app upstream lists|extra-status v16.62.0-1 $dir/apps.json $dir/extra.json
+0|Ausstieg: offen (upstream v16.62.0-1, 2 zusaetzliche Apps)|extra-status: one added app upstream lacks|extra-status v16.62.0-1 $dir/apps.json $dir/extra.json
 EOT
   rm -rf "$dir"
   return "$rc"
@@ -313,6 +338,7 @@ case "$cmd" in
   tag-free) [[ $# -eq 2 ]] && tag-free "$@" ;;
   no-branch) [[ $# -eq 2 ]] && no-branch "$@" ;;
   exit-status) [[ $# -eq 3 ]] && exit-status "$@" ;;
+  extra-status) [[ $# -eq 3 ]] && extra-status "$@" ;;
   selftest) selftest ;;
-  *) echo "usage: $0 compare <image> <reference> <name> <pins> | overrides <suffix> <file> | tag-free <image> <tag> | no-branch <url> <tag> | exit-status <release> <apps.json> <overrides> | selftest" >&2; exit 2 ;;
+  *) echo "usage: $0 compare <image> <reference> <name> <pins> | overrides <suffix> <file> | tag-free <image> <tag> | no-branch <url> <tag> | exit-status <release> <apps.json> <overrides> | extra-status <release> <apps.json> <extra-apps.json> | selftest" >&2; exit 2 ;;
 esac

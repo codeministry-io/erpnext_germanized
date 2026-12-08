@@ -20,9 +20,9 @@ keinem Abgleich.
 >
 > **Seit dem 2026-12-07** baut der Fork wieder ein Image für den Betrieb: das **Ist-Image** mit Bankbote und Steuerbote
 > aus den Zweigen `feat/ist-versteuerung` ihrer Forks (cm-k8s-cluster Spec 033, Abschnitt „Ersetzte Apps“). Es läuft
-> seit dem 2026-12-08 an erp.codeministry.io. `fork-image.yml` ist dafür wieder an; `upstream-sync.yml` ist seit dem
-> ersten Bau aus, damit der Fork auf dem Pin des Betriebs bleibt, und geht erst nach den Antworten des Inhabers zu
-> Folge-Images wieder an (Spec 033, T48).
+> seit dem 2026-12-08 an erp.codeministry.io. `fork-image.yml` ist dafür wieder an. `upstream-sync.yml` war vom ersten
+> Bau bis zum Rollout aus, damit der Fork auf dem Pin des Betriebs blieb, und ist seit dem 2026-12-08 wieder an (Spec
+> 033, T48): jedes neue upstream-Release kommt nach `fork` und wird als `-ist1` gebaut.
 
 ## Warum es den Fork gibt
 
@@ -104,8 +104,10 @@ ersetzt deshalb diese zwei Apps von upstreams `apps.json` und lässt alles ander
 - **Kein Überschreiben:** Steht der geplante Tag schon in der Registry (ein früherer Lauf pushte, aber setzte keinen
   Git-Tag), endet der Lauf; antwortet die Registry oder ein Fork nicht, ebenfalls. Nur ein Lauf auf `fork` pusht und
   setzt den Git-Tag `cm/<tag>`; ein Lauf auf einem Testzweig baut und prüft nur.
-- **Pause des Abgleichs:** `upstream-sync.yml` ist aus, solange der Betrieb die Basis selbst wählt (Spec 033).
-  Ein neues upstream-Release kommt dann von Hand nach § Konflikte auf `fork`.
+- **Abgleich:** `upstream-sync.yml` war vom ersten Bau des Ist-Images bis zum Rollout aus und ist seit dem 2026-12-08
+  wieder an (Spec 033, T48). Ein neues upstream-Release kommt damit täglich nach `fork`, der Lauf startet
+  `fork-image.yml`, das neue `-ist`-Image besteht den Vergleich vor dem Push oder geht nicht hinaus, und der Betrieb
+  nimmt es per Renovate. Hält der Betrieb die Basis an, wird der Workflow wieder abgeschaltet.
 - **Erkennung:** Der Job „Check whether the fork can go“ schreibt je ersetzter App, ob upstreams neuestes Release sie auf
   einem Tag pinnt, dessen DocType das Feld der Ist-Versteuerung trägt (`vat_transfer_accounts` bei Bankbote,
   `taxation_years` bei Steuerbote): `Ausstieg Ist: <app> <tag> in upstream <release>: <feld> erfuellt|offen`
