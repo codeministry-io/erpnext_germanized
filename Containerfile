@@ -34,6 +34,9 @@
 #   RUNs move the assets out of sites/assets, which upstream does in backend
 # - the stage debian-updates lists the updates Debian has for the packages of base, and backend installs them in
 #   a layer of their own; the publishing builds run that stage without the cache instead of base
+# - a RUN of its own in the stage own installs the app erp_germany of this repository from its folder erp_germany in
+#   the build context, like bench get-app installs an app, and the stage backend sets ERP_GERMANY_VERSION to the
+#   version of the label org.opencontainers.image.version, which the app shows
 # - the ENTRYPOINT runs image/erp-germany-entrypoint.sh of this repository after frappe_docker's entrypoint.sh, which
 #   execs it with the command: for the web server it runs Frappe's Flow server next to gunicorn, every other command
 #   it execs unchanged; the stages core and own create the directory flow-server of the bench, which holds the
@@ -45,8 +48,8 @@
 # stays MIT like its upstream. The label org.opencontainers.image.licenses joins that license with those of
 # the software in the image: Frappe (MIT), ERPNext, HRMS, erpnext_germany, erpnext_datev and banking
 # (GPL-3.0-only), eu_einvoice and erpnext_pdf-on-submit (GPL-3.0-or-later), Insights and CRM (AGPL-3.0-only),
-# Steuerbote, Briefbote, Bankbote and Automatisierungsbote (AGPL-3.0-or-later). The Python, Node.js and Debian
-# packages underneath keep their own licenses.
+# Steuerbote, Briefbote, Bankbote and Automatisierungsbote (AGPL-3.0-or-later), and the app erp_germany of this
+# repository (Apache-2.0). The Python, Node.js and Debian packages underneath keep their own licenses.
 
 # The stages switch to the frappe user (uid 1000, gid 0) by name like the frappe images do, so the image
 # behaves the same under their compose files and Helm chart.
@@ -325,6 +328,29 @@ RUN --mount=type=bind,from=app-lists,source=/opt/app-lists/own.json,target=/opt/
   find /home/frappe/frappe-bench -cnewer /tmp/own-start ! -type l -exec chmod g=u {} + && \
   rm /tmp/own-start
 
+# Not in frappe_docker: the app erp_germany of this repository, which shows inside ERPNext that the site runs
+# ERP-Germany, from its folder in the build context instead of a repository, after the apps of OWN_APPS, so that a
+# change of it builds only this step and the next again. It is installed the way bench get-app installs an app: the
+# folder under apps, its package in editable mode in the environment of the bench, its line in sites/apps.txt and its
+# entry in the manifest sites/apps.json, without a branch because the folder is no git repository, then its assets.
+# The jq program reads $version from --arg, not from the shell.
+# hadolint ignore=SC2016
+RUN --mount=type=bind,source=erp_germany,target=/opt/erp_germany \
+  touch /tmp/own-start && \
+  cp -r /opt/erp_germany apps/erp_germany && \
+  find apps/erp_germany -name __pycache__ -prune -exec rm -rf {} + && \
+  uv pip install --quiet --no-cache --editable apps/erp_germany --python env/bin/python && \
+  if [ -n "$(tail -c 1 sites/apps.txt)" ]; then echo >> sites/apps.txt; fi && \
+  echo erp_germany >> sites/apps.txt && \
+  version=$(env/bin/python -c "import erp_germany; print(erp_germany.__version__)") && \
+  jq --arg version "${version}" \
+    '. + {erp_germany: {is_repo: false, resolution: {commit_hash: null, branch: null}, required: [], idx: (length + 1), version: $version}}' \
+    sites/apps.json > /tmp/apps.json && \
+  mv /tmp/apps.json sites/apps.json && \
+  bench build --apps erp_germany && \
+  find /home/frappe/frappe-bench -cnewer /tmp/own-start ! -type l -exec chmod g=u {} + && \
+  rm /tmp/own-start
+
 RUN --mount=type=bind,source=erp_germany_tools,target=/opt/tools/erp_germany_tools \
   --mount=type=bind,from=core,source=/home/frappe/frappe-bench,target=/opt/core \
   PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=/opt/tools \
@@ -400,6 +426,9 @@ LABEL org.opencontainers.image.title="ERP-Germany" \
   org.opencontainers.image.licenses="Apache-2.0 AND MIT AND GPL-3.0-only AND GPL-3.0-or-later AND AGPL-3.0-only AND AGPL-3.0-or-later" \
   org.opencontainers.image.version="${VERSION}" \
   org.opencontainers.image.base.name="docker.io/library/python:${PYTHON_VERSION}-slim-${DEBIAN_BASE}"
+
+# Not in frappe_docker: the version of the label for the app erp_germany, which shows it in the workspace ERP-Germany.
+ENV ERP_GERMANY_VERSION=${VERSION}
 
 ENTRYPOINT ["/usr/local/bin/entrypoint.sh", "/usr/local/bin/erp-germany-entrypoint.sh"]
 

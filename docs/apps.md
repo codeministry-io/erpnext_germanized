@@ -1,6 +1,6 @@
 # Apps
 
-Diese Seite beschreibt jede App im Image: wozu sie da ist, woher sie kommt, unter welcher Lizenz sie steht, was sie für Deutschland mitbringt und wo sie eingerichtet wird. Grundlage sind README und Dokumentation der Projekte zum gepinnten Tag. Welche Version im Image steckt, steht in `apps.json` und in der Tabelle im [README](../README.md#enthaltene-apps). Weicht diese Seite von der Dokumentation eines Projekts ab, gilt die des Projekts.
+Diese Seite beschreibt jede App im Image: wozu sie da ist, woher sie kommt, unter welcher Lizenz sie steht, was sie für Deutschland mitbringt und wo sie eingerichtet wird. Grundlage sind README und Dokumentation der Projekte zum gepinnten Tag. Welche Version im Image steckt, steht in `apps.json` und in der Tabelle im [README](../README.md#enthaltene-apps). Die letzte App, [ERP-Germany](#erp-germany), kommt aus diesem Repository. Weicht diese Seite von der Dokumentation eines Projekts ab, gilt die des Projekts.
 
 Die Namen der Oberfläche stehen hier so, wie die deutsche Übersetzung sie zeigt, dahinter in Klammern der englische Name des DocTypes, wo das hilft.
 
@@ -362,6 +362,28 @@ Im Image:
 - **Worker.** Die Einrichtung von ERiC sowie Prüfen, Testsenden und Senden laufen als Hintergrundjobs in der Queue `long`, im Beispiel also im Dienst `queue-long`. Das Archiv von ERiC muss deshalb in diesem Container liegen; am einfachsten im Volume `sites`, das alle Dienste teilen.
 
 Für Steuermeldungen gilt der [Haftungsausschluss von Steuerbote](https://github.com/encircle360-oss/steuerbote/blob/v0.16.0/README.md#haftungsausschluss).
+
+## ERP-Germany
+
+- **Repository:** dieses, Ordner [`erp_germany/`](../erp_germany), Lizenz Apache-2.0 wie das Repository
+- **Name in bench:** `erp_germany`, Titel „ERP-Germany“, Herausgeber encircle360 GmbH
+- **Version:** folgt dem Release des Images, `16.61.0.29` für `v16.61.0-29`, siehe [Versionierung](versionierung.md#die-app-erp_germany)
+
+Die App zeigt in ERPNext, dass die Site mit ERP-Germany läuft. Sie bringt den Arbeitsbereich „ERP-Germany“ mit, einen Eintrag in der Leiste von ERPNext mit dem Logo des Projekts und eine Seitenleiste, die zu diesem Arbeitsbereich führt. Der Arbeitsbereich zeigt von oben nach unten:
+
+- das Gruppenbild der vier Boten,
+- die Überschrift „Digitale Souveränität für deutsche Unternehmen.“ und den Satz „Diese Installation läuft mit ERP-Germany, der Distribution von ERPNext für deutsche Unternehmen.“,
+- „Version der Distribution:“ mit dem Tag des Images, etwa `16.61.0-29`, und darunter „Apps auf dieser Site“ mit dem Titel und der Version jeder installierten App,
+- „Arbeitsbereiche der Boten“ mit Verweisen auf die Arbeitsbereiche „Steuern“ (Steuerbote), „Geschäftspost“ (Briefbote), „Bankbote“ und „Automatisierungsbote“, jeweils nur, wenn die App auf der Site installiert ist und der Benutzer den Arbeitsbereich öffnen darf,
+- den Kasten „Über ERP-Germany“ wie bei den Boten: „ERP-Germany“ mit der Version, „ERP-Germany ist freie Software (Apache-2.0) der encircle360 GmbH und aller Mitwirkenden.“, die Verweise Quelltext, Dokumentation, Fehler melden, Community (Matrix) und Haftungsausschluss und „Einführung, Betrieb und Unterstützung: encircle360.com“.
+
+Die Texte stehen im Code englisch und kommen mit deutscher Übersetzung; Benutzer mit der Sprache Deutsch sehen sie wie oben. Die Seite lädt nichts von anderen Seiten, nur ihre Bilder aus den Assets der App; Verweise nach außen öffnen in einem neuen Tab und geben die Adresse der Site nicht weiter.
+
+Die Version der Distribution liest die App aus der Umgebungsvariablen `ERP_GERMANY_VERSION`, die das Image setzt, ohne das Netz zu fragen, siehe [Architektur](architektur.md#die-app-erp_germany). Ohne die Variable, etwa in einer Entwicklungs-Bench, steht dort „unbekannt (läuft nicht aus einem Image von ERP-Germany)“, und der Kasten „Über ERP-Germany“ nennt die Version der App.
+
+Die App hat keine DocTypes, keine Einstellungen, keine geplanten Aufgaben und keine Hooks an Belegen. Jeder Benutzer des Desks darf den Arbeitsbereich öffnen; ändern lässt sich über ihn nichts: Die beiden Blöcke holen ihren Inhalt nur mit GET, gehören dem Administrator und sind für andere Benutzer nur lesbar, und den Arbeitsbereich ändert nur ein Workspace Manager, als Anpassung der Site. Arbeitsbereich, Seitenleiste und Blöcke spielt jedes `bench migrate` wieder ein. Beim Deinstallieren entfernt die App ihren Eintrag in der Leiste und ihre beiden Blöcke.
+
+Neue Sites aus den Beispielen bekommen die App als letzte installiert. Eine bestehende Site bekommt sie nach dem Update auf ein Image mit der App, siehe [Betrieb](betrieb.md#die-app-erp_germany-auf-einer-bestehenden-site).
 
 ## Zusammenspiel der Apps
 

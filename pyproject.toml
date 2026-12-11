@@ -20,6 +20,8 @@ Issues = "https://github.com/encircle360-oss/erp-germany/issues"
 [tool.ruff]
 line-length = 110
 target-version = "py314"
+# The app erp_germany lives in its folder of the same name, and the tests import their helpers from tests.
+src = [".", "erp_germany", "tests"]
 
 [tool.ruff.lint]
 select = [
@@ -43,7 +45,7 @@ ignore = [
 
 [tool.ruff.lint.per-file-ignores]
 "erp_germany_tools/__main__.py" = ["T201"] # the command line prints its results
-"tests/*.py" = ["S101"] # assert is fine in tests
+"tests/*.py" = ["S101", "S314"] # assert is fine in tests, and they parse the app's own SVG
 
 [tool.ruff.format]
 quote-style = "double"
@@ -52,12 +54,22 @@ docstring-code-format = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-# The tools are not installed; the tests import them from the repository root.
-pythonpath = ["."]
-addopts = "--strict-markers --cov=erp_germany_tools --cov-fail-under=100"
+# The tools and the app erp_germany are not installed; the tests import them from the repository and its folder
+# erp_germany.
+pythonpath = [".", "erp_germany"]
+addopts = "--strict-markers --cov --cov-fail-under=100"
 
 [tool.coverage.run]
 branch = true
+# The tools and the modules of the app without Frappe; the endpoints, the removal of the app and the checks the site
+# test runs import Frappe and are proven by the site test.
+source = ["erp_germany_tools", "erp_germany/erp_germany"]
+omit = [
+  "erp_germany/erp_germany/about_block.py",
+  "erp_germany/erp_germany/overview_block.py",
+  "erp_germany/erp_germany/install.py",
+  "erp_germany/erp_germany/tests/*",
+]
 
 [tool.coverage.report]
 show_missing = true

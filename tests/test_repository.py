@@ -172,6 +172,25 @@ def test_the_image_is_built_and_tested_when_a_file_it_takes_from_this_repository
 			), f"{source} is not in the paths of {IMAGE_WORKFLOW.name}"
 
 
+def test_the_image_is_built_and_tested_when_a_folder_it_mounts_from_the_build_context_changes():
+	text = CONTAINERFILE.read_text(encoding="utf-8")
+	sources = {
+		source
+		for keyword, arguments in instructions(text)
+		if keyword == "RUN"
+		for mount in re.findall(r"--mount=(\S+)", arguments)
+		if "from=" not in mount
+		for source in re.findall(r"(?:^|,)source=([^,]+)", mount)
+	}
+	assert {"apps.json", "erp_germany_tools", "erp_germany"} <= sources
+	for source in sources:
+		for paths in workflow_paths():
+			assert any(
+				source == path or (path.endswith("/**") and f"{source}/".startswith(path.removesuffix("**")))
+				for path in paths
+			), f"{source} is not in the paths of {IMAGE_WORKFLOW.name}"
+
+
 def test_the_image_builds_no_app_from_a_fork(monkeypatch: pytest.MonkeyPatch):
 	"""FORKS lists the forks the image may build from; erpnext_germany is back on its own releases."""
 	from erp_germany_tools.apps import FORKS

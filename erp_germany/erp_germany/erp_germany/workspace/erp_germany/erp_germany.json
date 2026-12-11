@@ -1,0 +1,40 @@
+{
+ "charts": [],
+ "content": "[{\"id\": \"egoverview\", \"type\": \"custom_block\", \"data\": {\"custom_block_name\": \"Übersicht ERP-Germany\", \"col\": 12}}, {\"id\": \"egspacer01\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"egabout001\", \"type\": \"custom_block\", \"data\": {\"custom_block_name\": \"Über ERP-Germany\", \"col\": 12}}]",
+ "creation": "2026-12-11 12:00:00.000000",
+ "custom_blocks": [
+  {
+   "custom_block_name": "Übersicht ERP-Germany",
+   "label": "Übersicht ERP-Germany"
+  },
+  {
+   "custom_block_name": "Über ERP-Germany",
+   "label": "Über ERP-Germany"
+  }
+ ],
+ "docstatus": 0,
+ "doctype": "Workspace",
+ "for_user": "",
+ "hide_custom": 0,
+ "icon": "layers",
+ "idx": 0,
+ "is_hidden": 0,
+ "label": "ERP-Germany",
+ "links": [],
+ "modified": "2026-12-11 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "ERP-Germany",
+ "name": "ERP-Germany",
+ "number_cards": [],
+ "owner": "Administrator",
+ "parent_page": "",
+ "public": 1,
+ "quick_lists": [],
+ "restrict_to_domain": "",
+ "roles": [],
+ "sequence_id": 30.0,
+ "shortcuts": [],
+ "standard": 1,
+ "title": "ERP-Germany",
+ "type": "Workspace"
+}

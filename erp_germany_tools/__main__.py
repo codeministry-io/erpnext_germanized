@@ -9,7 +9,7 @@ import sys
 from collections.abc import Callable, Sequence
 from pathlib import Path
 
-from erp_germany_tools import layers, readme, versions
+from erp_germany_tools import distribution, layers, readme, versions
 from erp_germany_tools.apps import (
 	APPS_JSON,
 	GITHUB,
@@ -74,7 +74,11 @@ def _release_check(args: argparse.Namespace) -> int:
 		raise ValueError(f"{args.ref} is not a tag ref like refs/tags/v16.60.0-1")
 	tag = args.ref.removeprefix(TAG_PREFIX)
 	apps = load_apps()
-	if problems := release_check(tag, apps):
+	problems = release_check(tag, apps)
+	problems += distribution.check(
+		tag, distribution.app_version(), distribution.CHANGELOG.read_text(encoding="utf-8")
+	)
+	if problems:
 		return _report(f"{args.ref} cannot be released:", problems)
 	print(f"{tag} is a release of ERPNext v{parse_release(tag).erpnext} as apps.json pins it")
 	_notes(apps)
@@ -123,19 +127,21 @@ def _bump(args: argparse.Namespace) -> int:
 
 
 def _readme(args: argparse.Namespace) -> int:
-	apps, tag = load_apps(), frappe_tag()
+	apps, tag, app_version = load_apps(), frappe_tag(), distribution.app_version()
 	text = readme.README.read_text(encoding="utf-8")
 	if args.write:
-		updated = readme.update(text, apps, tag)
+		updated = readme.update(text, apps, tag, app_version)
 		if updated == text:
 			print("README.md: the versions of the app table are up to date")
 		else:
 			readme.README.write_text(updated, encoding="utf-8")
 			print("README.md: updated the versions of the app table")
 		return 0
-	if problems := readme.check(text, apps, tag):
+	if problems := readme.check(text, apps, tag, app_version):
 		return _report("README.md is not in step with the pins:", problems)
-	print(f"README.md lists frappe and the {len(apps)} apps with their pinned versions")
+	print(
+		f"README.md lists frappe and the {len(apps)} apps with their pinned versions, and erp_germany {app_version}"
+	)
 	return 0
 
 
@@ -216,7 +222,11 @@ def _parser() -> argparse.ArgumentParser:
 		default="",
 		help="the release tags of the repository as git tag -l 'v*' lists them, separated by whitespace or commas",
 	)
-	release = command("release-check", _release_check, "check that a release tag names the pinned ERPNext")
+	release = command(
+		"release-check",
+		_release_check,
+		"check that a release tag names the pinned ERPNext, the version of erp_germany and a section of the changelog",
+	)
 	release.add_argument("--ref", required=True, help="the tag ref, such as refs/tags/v16.60.0-1")
 	summary = command("summary", _summary, "print the apps, pins and tags of a build as Markdown")
 	summary.add_argument("--tags", default="", help="the image tags, separated by commas or whitespace")
@@ -226,7 +236,11 @@ def _parser() -> argparse.ArgumentParser:
 	readme_command = command("readme", _readme, "check or update the app table of README.md")
 	mode = readme_command.add_mutually_exclusive_group(required=True)
 	mode.add_argument("--check", action="store_true", help="fail when the table differs from the pins")
-	mode.add_argument("--write", action="store_true", help="set the Version cells to the pins")
+	mode.add_argument(
+		"--write",
+		action="store_true",
+		help="set the Version cells to the pins and the version of erp_germany",
+	)
 	prune_command = command(
 		"prune-node-modules",
 		_prune_node_modules,

@@ -1,0 +1,241 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 660" width="1280" height="660" role="img" aria-label="Bankbote, Automatisierungsbote, Steuerbote und Briefbote reichen ihre Arbeit von Hand zu Hand weiter: Kontoauszug, Regel, Steuermeldung und Briefe, auf dem Schichtenstapel von ERP-Germany">
+  <rect x="2" y="2" width="1276" height="656" rx="40" fill="#F4F5F7" stroke="#D0D7DE" stroke-width="4"/>
+  <g stroke="#F4F5F7" stroke-width="12" stroke-linejoin="round">
+    <path d="M170 456 H1110 L1246 530 1110 604 H170 L34 530Z" fill="#FFCC00"/>
+    <path d="M170 426 H1110 L1246 500 1110 574 H170 L34 500Z" fill="#DD0000"/>
+    <path d="M170 396 H1110 L1246 470 1110 544 H170 L34 470Z" fill="#111111"/>
+  </g>
+  <g transform="translate(819.8 60.0) scale(0.8)">
+  <defs>
+    <linearGradient id="suit-briefbote" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#22B9A8"/>
+      <stop offset="1" stop-color="#0C8A7C"/>
+    </linearGradient>
+    <linearGradient id="cape-briefbote" x1="1" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0A7468"/>
+      <stop offset="1" stop-color="#064E46"/>
+    </linearGradient>
+  </defs>
+
+  <path d="M200 198 C150 214 84 250 30 344 C62 336 86 348 96 378 C122 356 152 362 168 392 C192 372 220 378 236 404 L296 300 L296 198 Z" fill="url(#cape-briefbote)"/>
+  <path d="M200 198 C168 232 150 300 168 392 C192 372 220 378 236 404 L296 300 L296 198 Z" fill="#000000" fill-opacity="0.14"/>
+  <path d="M204 344 h34 l-18 100 h-34 Z" fill="#12302C"/>
+  <path d="M250 344 h34 l18 100 h-34 Z" fill="#12302C"/>
+  <path d="M176 440 h46 v30 a6 6 0 0 1 -6 6 h-50 a6 6 0 0 1 -6 -6 a24 24 0 0 1 16 -30 Z" fill="url(#suit-briefbote)"/>
+  <path d="M312 440 h-46 v30 a6 6 0 0 0 6 6 h50 a6 6 0 0 0 6 -6 a24 24 0 0 0 -16 -30 Z" fill="url(#suit-briefbote)"/>
+  <path d="M182 222 L150 280 L104 256" fill="none" stroke="url(#suit-briefbote)" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M306 222 L346 284 L388 306" fill="none" stroke="url(#suit-briefbote)" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M170 214 Q244 186 318 214 L296 332 Q244 350 192 332 Z" fill="url(#suit-briefbote)"/>
+  <path d="M192 332 Q244 350 296 332 L288 360 Q244 372 200 360 Z" fill="#0B7F72"/>
+  <path d="M189 314 Q244 332 299 314 L296 334 Q244 352 192 334 Z" fill="#12302C"/>
+  <rect x="226" y="322" width="36" height="24" rx="7" fill="#FFCC00"/>
+  <rect x="236" y="329" width="16" height="10" rx="3" fill="#12302C" fill-opacity="0.35"/>
+
+  <circle cx="104" cy="256" r="18" fill="#FFFFFF"/>
+  <circle cx="388" cy="306" r="18" fill="#FFFFFF"/>
+  <circle cx="244" cy="258" r="32" fill="#FFFFFF"/>
+  <g transform="translate(212 226) scale(0.125)">
+    <path d="M112 168H400V344H112Z" fill="#0F9F8F" fill-opacity="0.5"/>
+    <path d="M112 168H400L256 276Z" fill="#0F9F8F"/>
+    <path d="M152 312H232" fill="none" stroke="#FFFFFF" stroke-width="20" stroke-linecap="round"/>
+  </g>
+  <path d="M196 204 Q244 232 292 204 L288 194 H200 Z" fill="#064E46"/>
+  <g transform="rotate(-3 244 200)">
+    <rect x="176" y="70" width="136" height="130" rx="60" fill="#F0FBF9"/>
+    <path d="M176 142 v-12 a68 62 0 0 1 136 0 v12 q-10 -10 -24 -10 h-88 q-14 0 -24 10 Z" fill="url(#suit-briefbote)"/>
+    <path d="M236 70 h16 v62 h-16 Z" fill="#FFFFFF" fill-opacity="0.85"/>
+    <rect x="190" y="132" width="108" height="40" rx="20" fill="#12302C"/>
+    <rect x="200" y="146" width="24" height="13" rx="6.5" fill="#FFFFFF" transform="rotate(12 212 152)"/>
+    <rect x="250" y="146" width="24" height="13" rx="6.5" fill="#FFFFFF" transform="rotate(-12 262 152)"/>
+    <path d="M227.8 182 q12 7 24 -2" fill="none" stroke="#12302C" stroke-width="4" stroke-linecap="round"/>
+  </g>
+  </g>
+  <g transform="translate(569.8 60.0) scale(0.8)">
+  <defs>
+    <linearGradient id="suit-steuerbote" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#8E72FF"/>
+      <stop offset="1" stop-color="#6A49F2"/>
+    </linearGradient>
+    <linearGradient id="cape-steuerbote" x1="1" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#5136D0"/>
+      <stop offset="1" stop-color="#3A2399"/>
+    </linearGradient>
+  </defs>
+
+  <path d="M200 198 C150 214 84 250 30 344 C62 336 86 348 96 378 C122 356 152 362 168 392 C192 372 220 378 236 404 L296 300 L296 198 Z" fill="url(#cape-steuerbote)"/>
+  <path d="M200 198 C168 232 150 300 168 392 C192 372 220 378 236 404 L296 300 L296 198 Z" fill="#000000" fill-opacity="0.14"/>
+  <path d="M204 344 h34 l-18 100 h-34 Z" fill="#241D3B"/>
+  <path d="M250 344 h34 l18 100 h-34 Z" fill="#241D3B"/>
+  <path d="M176 440 h46 v30 a6 6 0 0 1 -6 6 h-50 a6 6 0 0 1 -6 -6 a24 24 0 0 1 16 -30 Z" fill="url(#suit-steuerbote)"/>
+  <path d="M312 440 h-46 v30 a6 6 0 0 0 6 6 h50 a6 6 0 0 0 6 -6 a24 24 0 0 0 -16 -30 Z" fill="url(#suit-steuerbote)"/>
+  <path d="M182 222 L150 334 L104 310" fill="none" stroke="url(#suit-steuerbote)" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M306 222 L338 280 L384 256" fill="none" stroke="url(#suit-steuerbote)" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M170 214 Q244 186 318 214 L296 332 Q244 350 192 332 Z" fill="url(#suit-steuerbote)"/>
+  <path d="M192 332 Q244 350 296 332 L288 360 Q244 372 200 360 Z" fill="#5A3CE0"/>
+  <path d="M189 314 Q244 332 299 314 L296 334 Q244 352 192 334 Z" fill="#241D3B"/>
+  <rect x="226" y="322" width="36" height="24" rx="7" fill="#FFCC00"/>
+  <rect x="236" y="329" width="16" height="10" rx="3" fill="#241D3B" fill-opacity="0.35"/>
+
+  <circle cx="104" cy="310" r="18" fill="#FFFFFF"/>
+  <circle cx="384" cy="256" r="18" fill="#FFFFFF"/>
+  <circle cx="244" cy="258" r="32" fill="#FFFFFF"/>
+  <g transform="translate(212 226) scale(0.125)">
+    <path d="M404 125 173 231 270 268.5 307 356Z" fill="#7C5CFC" fill-opacity="0.6"/>
+    <path d="M404 125 173 231 270 268.5Z" fill="#7C5CFC"/>
+    <path d="M121.5 328.8 165.5 372.8 241.5 296.8" fill="none" stroke="#7C5CFC" stroke-opacity="0.75" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <path d="M196 204 Q244 232 292 204 L288 194 H200 Z" fill="#3A2399"/>
+  <g transform="rotate(3 244 200)">
+    <rect x="176" y="70" width="136" height="130" rx="60" fill="#F6F3FF"/>
+    <path d="M176 142 v-12 a68 62 0 0 1 136 0 v12 q-10 -10 -24 -10 h-88 q-14 0 -24 10 Z" fill="url(#suit-steuerbote)"/>
+    <path d="M236 70 h16 v62 h-16 Z" fill="#FFFFFF" fill-opacity="0.85"/>
+    <rect x="190" y="132" width="108" height="40" rx="20" fill="#241D3B"/>
+    <rect x="214" y="146" width="24" height="13" rx="6.5" fill="#FFFFFF" transform="rotate(12 226 152)"/>
+    <rect x="264" y="146" width="24" height="13" rx="6.5" fill="#FFFFFF" transform="rotate(-12 276 152)"/>
+    <path d="M236.2 182 q12 7 24 -2" fill="none" stroke="#241D3B" stroke-width="4" stroke-linecap="round"/>
+  </g>
+  </g>
+  <g transform="translate(319.8 60.0) scale(0.8)">
+  <defs>
+    <linearGradient id="suit-automatisierungsbote" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#35917A"/>
+      <stop offset="1" stop-color="#1F5C4D"/>
+    </linearGradient>
+    <linearGradient id="cape-automatisierungsbote" x1="1" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#184739"/>
+      <stop offset="1" stop-color="#0D2B23"/>
+    </linearGradient>
+  </defs>
+
+  <path d="M200 198 C150 214 84 250 30 344 C62 336 86 348 96 378 C122 356 152 362 168 392 C192 372 220 378 236 404 L296 300 L296 198 Z" fill="url(#cape-automatisierungsbote)"/>
+  <path d="M200 198 C168 232 150 300 168 392 C192 372 220 378 236 404 L296 300 L296 198 Z" fill="#000000" fill-opacity="0.14"/>
+  <path d="M204 344 h34 l-18 100 h-34 Z" fill="#132A24"/>
+  <path d="M250 344 h34 l18 100 h-34 Z" fill="#132A24"/>
+  <path d="M176 440 h46 v30 a6 6 0 0 1 -6 6 h-50 a6 6 0 0 1 -6 -6 a24 24 0 0 1 16 -30 Z" fill="url(#suit-automatisierungsbote)"/>
+  <path d="M312 440 h-46 v30 a6 6 0 0 0 6 6 h50 a6 6 0 0 0 6 -6 a24 24 0 0 0 -16 -30 Z" fill="url(#suit-automatisierungsbote)"/>
+  <path d="M182 222 L150 292 L104 268" fill="none" stroke="url(#suit-automatisierungsbote)" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M306 222 L338 334 L384 310" fill="none" stroke="url(#suit-automatisierungsbote)" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M170 214 Q244 186 318 214 L296 332 Q244 350 192 332 Z" fill="url(#suit-automatisierungsbote)"/>
+  <path d="M192 332 Q244 350 296 332 L288 360 Q244 372 200 360 Z" fill="#194B3E"/>
+  <path d="M189 314 Q244 332 299 314 L296 334 Q244 352 192 334 Z" fill="#132A24"/>
+  <rect x="226" y="322" width="36" height="24" rx="7" fill="#FFCC00"/>
+  <rect x="236" y="329" width="16" height="10" rx="3" fill="#132A24" fill-opacity="0.35"/>
+
+  <circle cx="104" cy="268" r="18" fill="#FFFFFF"/>
+  <circle cx="384" cy="310" r="18" fill="#FFFFFF"/>
+  <circle cx="244" cy="258" r="32" fill="#FFFFFF"/>
+  <g transform="translate(215 229) scale(1.45)" fill="none" stroke="#1F5C4D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M13.5 20h4c3 0 3.5-9 8-9M17.5 20c3 0 3.5 9 8 9"/>
+    <circle cx="10" cy="20" r="3.5" fill="#8FD6BF"/>
+    <circle cx="29" cy="11" r="3.5" fill="#FFFFFF"/>
+    <circle cx="29" cy="29" r="3.5" fill="#FFFFFF"/>
+  </g>
+  <path d="M196 204 Q244 232 292 204 L288 194 H200 Z" fill="#0D2B23"/>
+  <g transform="rotate(-4 244 200)">
+    <rect x="176" y="70" width="136" height="130" rx="60" fill="#F0FAF6"/>
+    <path d="M176 142 v-12 a68 62 0 0 1 136 0 v12 q-10 -10 -24 -10 h-88 q-14 0 -24 10 Z" fill="url(#suit-automatisierungsbote)"/>
+    <path d="M236 70 h16 v62 h-16 Z" fill="#FFFFFF" fill-opacity="0.85"/>
+    <rect x="190" y="132" width="108" height="40" rx="20" fill="#132A24"/>
+    <rect x="200" y="146" width="24" height="13" rx="6.5" fill="#FFFFFF" transform="rotate(12 212 152)"/>
+    <rect x="250" y="146" width="24" height="13" rx="6.5" fill="#FFFFFF" transform="rotate(-12 262 152)"/>
+    <path d="M227.8 182 q12 7 24 -2" fill="none" stroke="#132A24" stroke-width="4" stroke-linecap="round"/>
+  </g>
+  </g>
+  <g transform="translate(69.8 60.0) scale(0.8)">
+  <defs>
+    <linearGradient id="suit-bankbote" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3A74C4"/>
+      <stop offset="1" stop-color="#1D4F91"/>
+    </linearGradient>
+    <linearGradient id="cape-bankbote" x1="1" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#173F76"/>
+      <stop offset="1" stop-color="#0D2648"/>
+    </linearGradient>
+  </defs>
+
+  <path d="M200 198 C150 214 84 250 30 344 C62 336 86 348 96 378 C122 356 152 362 168 392 C192 372 220 378 236 404 L296 300 L296 198 Z" fill="url(#cape-bankbote)"/>
+  <path d="M200 198 C168 232 150 300 168 392 C192 372 220 378 236 404 L296 300 L296 198 Z" fill="#000000" fill-opacity="0.14"/>
+  <path d="M204 344 h34 l-18 100 h-34 Z" fill="#14213A"/>
+  <path d="M250 344 h34 l18 100 h-34 Z" fill="#14213A"/>
+  <path d="M176 440 h46 v30 a6 6 0 0 1 -6 6 h-50 a6 6 0 0 1 -6 -6 a24 24 0 0 1 16 -30 Z" fill="url(#suit-bankbote)"/>
+  <path d="M312 440 h-46 v30 a6 6 0 0 0 6 6 h50 a6 6 0 0 0 6 -6 a24 24 0 0 0 -16 -30 Z" fill="url(#suit-bankbote)"/>
+  <path d="M182 222 L140 276 L190 318" fill="none" stroke="url(#suit-bankbote)" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M306 222 L338 292 L384 268" fill="none" stroke="url(#suit-bankbote)" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M170 214 Q244 186 318 214 L296 332 Q244 350 192 332 Z" fill="url(#suit-bankbote)"/>
+  <path d="M192 332 Q244 350 296 332 L288 360 Q244 372 200 360 Z" fill="#17407A"/>
+  <path d="M189 314 Q244 332 299 314 L296 334 Q244 352 192 334 Z" fill="#14213A"/>
+  <rect x="226" y="322" width="36" height="24" rx="7" fill="#FFCC00"/>
+  <rect x="236" y="329" width="16" height="10" rx="3" fill="#14213A" fill-opacity="0.35"/>
+
+  <circle cx="190" cy="318" r="18" fill="#FFFFFF"/>
+  <circle cx="384" cy="268" r="18" fill="#FFFFFF"/>
+  <circle cx="244" cy="258" r="32" fill="#FFFFFF"/>
+  <g transform="translate(215 229) scale(1.45)" fill="none" stroke="#1D4F91" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M20 8 8 15.5h24Z" fill="#9CC3EF"/>
+    <path d="M9.5 31.5h21M12.5 18.5v10M17.5 18.5v10M22.5 18.5v10M27.5 18.5v10M10.5 28.5h19"/>
+  </g>
+  <path d="M196 204 Q244 232 292 204 L288 194 H200 Z" fill="#0D2648"/>
+  <g transform="rotate(4 244 200)">
+    <rect x="176" y="70" width="136" height="130" rx="60" fill="#F1F6FC"/>
+    <path d="M176 142 v-12 a68 62 0 0 1 136 0 v12 q-10 -10 -24 -10 h-88 q-14 0 -24 10 Z" fill="url(#suit-bankbote)"/>
+    <path d="M236 70 h16 v62 h-16 Z" fill="#FFFFFF" fill-opacity="0.85"/>
+    <rect x="190" y="132" width="108" height="40" rx="20" fill="#14213A"/>
+    <rect x="214" y="146" width="24" height="13" rx="6.5" fill="#FFFFFF" transform="rotate(12 226 152)"/>
+    <rect x="264" y="146" width="24" height="13" rx="6.5" fill="#FFFFFF" transform="rotate(-12 276 152)"/>
+    <path d="M236.2 182 q12 7 24 -2" fill="none" stroke="#14213A" stroke-width="4" stroke-linecap="round"/>
+  </g>
+  </g>
+  <g transform="translate(359.6 209.2) scale(0.8) rotate(-6 38.0 49.0)">
+    <rect x="0" y="0" width="76" height="98" rx="7" fill="#FFFFFF" stroke="#9CC3EF" stroke-width="3"/>
+    <rect x="0" y="0" width="76" height="20" rx="7" fill="#1D4F91"/>
+    <rect x="0" y="12" width="76" height="8" fill="#1D4F91"/>
+    <path d="M10 34h30M10 48h24M10 62h32" fill="none" stroke="#9CC3EF" stroke-width="4" stroke-linecap="round"/>
+    <path d="M54 34h12M50 48h16M56 62h10" fill="none" stroke="#1D4F91" stroke-width="4" stroke-linecap="round"/>
+    <path d="M10 76h56" fill="none" stroke="#9CC3EF" stroke-width="2"/>
+    <path d="M44 86h22" fill="none" stroke="#1D4F91" stroke-width="5" stroke-linecap="round"/>
+  </g>
+  <circle cx="377.0" cy="274.4" r="14.4" fill="#FFFFFF"/>
+  <circle cx="403.0" cy="274.4" r="14.4" fill="#FFFFFF"/>
+  <g transform="translate(600.8 254.0) scale(0.8) rotate(5 49.0 35.0)">
+    <rect x="0" y="0" width="98" height="70" rx="9" fill="#FFFFFF" stroke="#8FD6BF" stroke-width="3"/>
+    <g fill="none" stroke="#1F5C4D" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M27 35h12c9 0 10-17 22-17M39 35c9 0 10 17 22 17"/>
+      <circle cx="20" cy="35" r="7" fill="#8FD6BF"/>
+      <circle cx="70" cy="18" r="7" fill="#FFFFFF"/>
+      <circle cx="70" cy="52" r="7" fill="#1F5C4D"/>
+    </g>
+    <path d="M66.5 52 l2.6 2.6 4.6 -5.2" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <circle cx="627.0" cy="308.0" r="14.4" fill="#FFFFFF"/>
+  <circle cx="653.0" cy="308.0" r="14.4" fill="#FFFFFF"/>
+  <g transform="translate(851.6 212.4) scale(0.8) rotate(-7 48.0 33.0)">
+    <rect x="0" y="0" width="96" height="66" rx="7" fill="#FFFFFF" stroke="#BDB0FF" stroke-width="3"/>
+    <path d="M3 5 L48 38 L93 5" fill="none" stroke="#BDB0FF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="48" cy="40" r="12" fill="#7C5CFC"/>
+    <path d="M42.5 40 l4 4 7.5 -8.5" fill="none" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <circle cx="877.0" cy="264.8" r="14.4" fill="#FFFFFF"/>
+  <circle cx="903.0" cy="264.8" r="14.4" fill="#FFFFFF"/>
+  <g transform="translate(1137.8 240.4) scale(0.8) rotate(14 48.0 33.0)">
+    <rect x="0" y="0" width="96" height="66" rx="7" fill="#FFFFFF" stroke="#8FDDD3" stroke-width="3"/>
+    <rect x="10" y="30" width="42" height="22" rx="4" fill="#8FDDD3" fill-opacity="0.55"/>
+    <path d="M16 38h28M16 45h20" fill="none" stroke="#0F9F8F" stroke-width="3" stroke-linecap="round"/>
+    <rect x="70" y="9" width="17" height="20" rx="3" fill="#0F9F8F"/>
+    <path d="M10 13h34M10 20h22" fill="none" stroke="#8FDDD3" stroke-width="3" stroke-linecap="round"/>
+  </g>
+  <g transform="translate(1129.8 248.4) scale(0.8) rotate(4 48.0 33.0)">
+    <rect x="0" y="0" width="96" height="66" rx="7" fill="#FFFFFF" stroke="#8FDDD3" stroke-width="3"/>
+    <rect x="10" y="30" width="42" height="22" rx="4" fill="#8FDDD3" fill-opacity="0.55"/>
+    <path d="M16 38h28M16 45h20" fill="none" stroke="#0F9F8F" stroke-width="3" stroke-linecap="round"/>
+    <rect x="70" y="9" width="17" height="20" rx="3" fill="#0F9F8F"/>
+    <path d="M10 13h34M10 20h22" fill="none" stroke="#8FDDD3" stroke-width="3" stroke-linecap="round"/>
+  </g>
+  <g transform="translate(1121.8 256.4) scale(0.8) rotate(-8 48.0 33.0)">
+    <rect x="0" y="0" width="96" height="66" rx="7" fill="#FFFFFF" stroke="#8FDDD3" stroke-width="3"/>
+    <rect x="10" y="30" width="42" height="22" rx="4" fill="#8FDDD3" fill-opacity="0.55"/>
+    <path d="M16 38h28M16 45h20" fill="none" stroke="#0F9F8F" stroke-width="3" stroke-linecap="round"/>
+    <rect x="70" y="9" width="17" height="20" rx="3" fill="#0F9F8F"/>
+    <path d="M10 13h34M10 20h22" fill="none" stroke="#8FDDD3" stroke-width="3" stroke-linecap="round"/>
+  </g>
+  <circle cx="1130.2" cy="304.8" r="14.4" fill="#FFFFFF"/>
+</svg>
