@@ -16,8 +16,6 @@
 
 [Enthaltene Apps](#enthaltene-apps) · [Schnellstart](#schnellstart) · [Dokumentation](#dokumentation) · [Community](#mitwirken-und-community)
 
-</div>
-
 <table width="820">
   <tr>
     <td align="center" valign="bottom" width="336">
@@ -36,6 +34,8 @@
 </table>
 
 <sub>Die Bilder stammen aus den enthaltenen Apps und zeigen erfundene Beispieldaten.</sub>
+
+</div>
 
 > **Status: erstes Release, frühes Stadium.** Das Image `ghcr.io/encircle360-oss/erpnext_germanized:16.61.0-28` enthält alle Apps aus der Tabelle unten und besteht den Site-Test der CI. Es ist für Tests und erste Installationen gedacht; Rückmeldungen über Issues, Discussions oder Matrix sind willkommen, siehe [Roadmap](docs/roadmap.md).
 
