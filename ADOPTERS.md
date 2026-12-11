@@ -1,6 +1,6 @@
 # Im Einsatz bei
 
-Unternehmen und Selbstständige, die ERP-Germany einsetzen. encircle360 steht als Maintainer an erster Stelle, danach folgen die Einträge in der Reihenfolge, in der sie dazugekommen sind.
+Unternehmen und Selbstständige, die ERP-Germany einsetzen.
 
 | | Organisation | Website |
 |---|---|---|
