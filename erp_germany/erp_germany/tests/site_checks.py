@@ -7,7 +7,8 @@ The site test of the image runs it after installing every app and again after tw
 the label of the image names. It returns what it found and fails with an AssertionError."""
 
 import json
-from xml.etree import ElementTree
+import re
+from pathlib import Path
 
 import frappe
 
@@ -19,7 +20,7 @@ MODULE = "ERP-Germany"
 READER = "erp-germany-reader@example.com"
 READER_ROLE = "ERP-Germany Reader"
 BLOCKS = {overview.BLOCK: overview_block.render, about.BLOCK: about_block.render}
-SVG = "{http://www.w3.org/2000/svg}"
+SYMBOL_ID = re.compile(r"<symbol\b[^>]*?\sid=\"([^\"]+)\"")
 
 
 def expect(condition: object, message: str) -> None:
@@ -87,14 +88,14 @@ def check_rail() -> list[str]:
 
 
 def desk_symbols() -> set[str]:
-	"""The ids of the symbols of every sprite that the hooks of the installed apps load into the desk."""
+	"""The ids of the symbols of every sprite that the hooks of the installed apps load into the desk. Not every
+	sprite is well-formed XML, so the ids are read the way the browser finds them, from the symbol tags."""
 	symbols = set()
 	for app in frappe.get_installed_apps():
 		for url in frappe.get_hooks("app_include_icons", app_name=app):
 			owner, _, path = url.removeprefix("/assets/").partition("/")
-			# The sprites are files of the installed apps, not input of a user.
-			tree = ElementTree.parse(frappe.get_app_path(owner, "public", path))  # noqa: S314
-			symbols |= {symbol.get("id") for symbol in tree.getroot().iter(f"{SVG}symbol")}
+			sprite = Path(frappe.get_app_path(owner, "public", path)).read_text(encoding="utf-8")
+			symbols |= set(SYMBOL_ID.findall(sprite))
 	return symbols
 
 
