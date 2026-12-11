@@ -22,7 +22,7 @@
       <a href="https://github.com/encircle360-oss/steuerbote"><img src="https://raw.githubusercontent.com/encircle360-oss/steuerbote/v0.16.0/docs/bilder/voranmeldung.png" width="336" alt="Umsatzsteuer-Voranmeldung Oktober 2026 nach Berechnen: die Kennzahlen 81, 46, 47, 21, 67 und 83 mit Betrag laut Vordruck, Korrektur und gemeldetem Betrag, darunter die Summen mit Umsatzsteuer, Vorsteuer und Kz 83, bereit zur Abgabe"></a><br>
       <sub>Steuerbote: ELSTER</sub>
     </td>
-    <td align="center" valign="bottom" width="148">
+    <td align="center" valign="bottom" width="200">
       <a href="https://github.com/encircle360-oss/briefbote"><img src="https://raw.githubusercontent.com/encircle360-oss/briefbote/v0.3.3/docs/bilder/beispiele/rechnung.png" width="148" alt="Rechnung RE-2026-0117 an die Kunde Muster AG mit Logo, Rücksendeangabe, Anschriftfeld und Informationsblock mit Bestellung, Leistungszeitraum und USt-IdNr., vier Positionen zu 19 % und 7 %, Nettobetrag, Umsatzsteuer je Satz und Gesamtbetrag, Zahlungsaufforderung mit Fälligkeit und 2 % Skonto, im Fuß Anschrift, Kontakt, Register und Geschäftsführung, USt-IdNr. und Bankverbindung"></a><br>
       <sub>Briefbote: Druckformate</sub>
     </td>
