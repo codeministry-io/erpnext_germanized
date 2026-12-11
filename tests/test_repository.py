@@ -5,8 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from germanized.apps import load_apps, validate
-from germanized.containerfile import (
+from erp_germany_tools.apps import load_apps, validate
+from erp_germany_tools.containerfile import (
 	base_image,
 	copied_files,
 	downloads,
@@ -17,7 +17,7 @@ from germanized.containerfile import (
 	pins,
 	split_digest,
 )
-from germanized.versions import write_apps
+from erp_germany_tools.versions import write_apps
 
 ROOT = Path(__file__).resolve().parents[1]
 APPS_JSON = ROOT / "apps.json"
@@ -136,9 +136,11 @@ def test_the_entrypoint_runs_the_one_of_frappe_docker_and_then_the_one_of_this_r
 	text = CONTAINERFILE.read_text(encoding="utf-8")
 	assert entrypoint(text) == [
 		frappe_docker_downloads()["resources/core/main-entrypoint.sh"],
-		"/usr/local/bin/germanized-entrypoint.sh",
+		"/usr/local/bin/erp-germany-entrypoint.sh",
 	]
-	assert ("image/germanized-entrypoint.sh", "/usr/local/bin/germanized-entrypoint.sh") in copied_files(text)
+	assert ("image/erp-germany-entrypoint.sh", "/usr/local/bin/erp-germany-entrypoint.sh") in copied_files(
+		text
+	)
 
 
 def test_the_header_names_every_file_the_image_takes_from_this_repository():
@@ -172,7 +174,7 @@ def test_the_image_is_built_and_tested_when_a_file_it_takes_from_this_repository
 
 def test_the_image_builds_no_app_from_a_fork(monkeypatch: pytest.MonkeyPatch):
 	"""FORKS lists the forks the image may build from; erpnext_germany is back on its own releases."""
-	from germanized.apps import FORKS
+	from erp_germany_tools.apps import FORKS
 
 	monkeypatch.delitem(FORKS, "https://github.com/encircle360-oss/erpnext_germany")
 	assert FORKS == {}

@@ -3,7 +3,7 @@
 A release is tagged v<erpnext>-<revision>: the ERPNext version the image ships and a counter for changes of
 the recipe on that version, starting at 1. The image of a release gets the full tag and the moving tags
 <erpnext>, <major> and latest, each only when no newer release holds it; main gets main and main-<commit>;
-every other ref is built and not pushed. Every name in IMAGES gets the same tags.
+every other ref is built and not pushed.
 """
 
 from __future__ import annotations
@@ -12,12 +12,9 @@ import re
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 
-from germanized.apps import ERPNEXT_URL, App, is_branch
+from erp_germany_tools.apps import ERPNEXT_URL, App, is_branch
 
 IMAGE = "ghcr.io/encircle360-oss/erp-germany"
-# The name the image had before the repository was renamed; it keeps getting every tag while users move to IMAGE.
-FORMER_IMAGE = "ghcr.io/encircle360-oss/erpnext_germanized"
-IMAGES = (IMAGE, FORMER_IMAGE)
 MAIN = "refs/heads/main"
 TAG_PREFIX = "refs/tags/"
 
@@ -82,14 +79,6 @@ def image_tags(ref: str, sha: str, existing: Iterable[str] = (), image: str = IM
 	return tuple(f"{image}:{name}" for name in names)
 
 
-def published_tags(
-	ref: str, sha: str, existing: Iterable[str] = (), images: Sequence[str] = IMAGES
-) -> tuple[str, ...]:
-	"""The tags to push for a git ref under every name of the image, those of the first name first."""
-	existing = tuple(existing)
-	return tuple(tag for image in images for tag in image_tags(ref, sha, existing, image))
-
-
 def release_check(tag: str, apps: Sequence[App]) -> list[str]:
 	"""The problems of a release tag: it must name the ERPNext version that apps.json pins, and no app may be
 	pinned to a branch."""
@@ -107,7 +96,7 @@ def release_check(tag: str, apps: Sequence[App]) -> list[str]:
 		)
 	problems += [
 		f"{app.name} is pinned to the branch {app.tag}, not to a release; "
-		"python -m germanized bump --write moves it to its newest release"
+		"python -m erp_germany_tools bump --write moves it to its newest release"
 		for app in apps
 		if is_branch(app.tag)
 	]

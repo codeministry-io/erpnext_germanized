@@ -9,11 +9,11 @@ Ein Release ist ein Git-Tag der Form `v<ERPNext-Version>-<Revision>`, etwa `v16.
 - **ERPNext-Version** ist das Tag von ERPNext in `apps.json` ohne das führende `v`. Das Release `v16.60.0-1` enthält also ERPNext v16.60.0. Frappe und die anderen Apps haben eigene Versionen, die Release-Notes nennen sie alle.
 - **Revision** zählt die Releases zu einer ERPNext-Version, beginnend mit 1.
 
-`python -m germanized release-check --ref refs/tags/<tag>` prüft beides, bevor die CI ein Release baut: Die ERPNext-Version des Tags muss das Tag von ERPNext in `apps.json` sein, und die Revision muss mindestens 1 sein.
+`python -m erp_germany_tools release-check --ref refs/tags/<tag>` prüft beides, bevor die CI ein Release baut: Die ERPNext-Version des Tags muss das Tag von ERPNext in `apps.json` sein, und die Revision muss mindestens 1 sein.
 
 ## Image-Tags
 
-`python -m germanized tags` leitet die Image-Tags aus Git-Ref, Commit und den vorhandenen Release-Tags ab:
+`python -m erp_germany_tools tags` leitet die Image-Tags aus Git-Ref, Commit und den vorhandenen Release-Tags ab:
 
 | Ereignis | Image-Tags |
 |---|---|
@@ -21,7 +21,7 @@ Ein Release ist ein Git-Tag der Form `v<ERPNext-Version>-<Revision>`, etwa `v16.
 | Push des Git-Tags `v16.60.0-1` | `16.60.0-1`, dazu `16.60.0`, `16` und `latest`, soweit kein neueres Release sie trägt |
 | Pull Request, Lauf von Hand oder anderer Branch | keine; das Image wird gebaut und getestet, aber nicht veröffentlicht |
 
-`<sha7>` sind die ersten sieben Zeichen des Commits. Alle Tags gehören zu `ghcr.io/encircle360-oss/erp-germany`. Für eine Übergangszeit bekommt jedes Image dieselben Tags auch unter dem früheren Namen `ghcr.io/encircle360-oss/erpnext_germanized`, unter dem die Releases bis 16.61.0-28 erschienen sind: Die CI schiebt denselben Index unter die Tags beider Namen, jedes Tag hat also unter beiden Namen denselben Digest. `python -m germanized tags` nennt die Tags aller Namen aus `IMAGES` in `germanized/tags.py`, die des neuen Namens zuerst, siehe [Betrieb](betrieb.md#neuer-name-des-images). Veröffentlicht wird nur aus Pushes, auf `main` oder eines Release-Tags; ein Lauf von Hand baut und testet nur.
+`<sha7>` sind die ersten sieben Zeichen des Commits. Alle Tags gehören zu `ghcr.io/encircle360-oss/erp-germany`. Veröffentlicht wird nur aus Pushes, auf `main` oder eines Release-Tags; ein Lauf von Hand baut und testet nur.
 
 Bewegliche Tags gehen nur vorwärts. Neuer als ein Release ist eines mit höherer ERPNext-Version oder eine spätere Revision derselben Version. Ein Release bekommt `16.60.0`, `16` und `latest` nur, solange kein neueres Release das jeweilige Tag trägt: Eine spätere Revision einer älteren ERPNext-Version, etwa `v16.60.0-2` nach `v16.61.0-1`, bekommt ihr volles Tag und `16.60.0`, aber weder `16` noch `latest`. Die CI übergibt dafür die Release-Tags des Repositories mit `--existing "$(git tag -l 'v*')"`.
 
@@ -73,12 +73,6 @@ gh attestation verify oci://ghcr.io/encircle360-oss/erp-germany:16.61.0-29 --rep
 gh attestation verify oci://ghcr.io/encircle360-oss/erp-germany@sha256:<digest> --repo encircle360-oss/erp-germany
 ```
 
-`--repo` nennt das Repository, dessen Workflow das Image gebaut hat, so wie es zum Zeitpunkt des Builds hieß. Releases ab 16.61.0-29 prüft man mit `--repo encircle360-oss/erp-germany`, unter welchem der beiden Image-Namen man sie auch bezieht, denn die Herkunftsangabe hängt am Digest. Releases bis 16.61.0-28 sind unter dem früheren Namen des Repositories entstanden und lassen sich nur mit `--repo encircle360-oss/erpnext_germanized` prüfen:
-
-```bash
-gh attestation verify oci://ghcr.io/encircle360-oss/erpnext_germanized:16.61.0-28 --repo encircle360-oss/erpnext_germanized
-```
-
 Ein Update ist dann ein bewusster Wechsel auf ein neues volles Tag, gefolgt von `bench migrate`.
 
 ## Hauptversionen
@@ -90,12 +84,12 @@ Es gibt Images nur für die aktuelle Hauptversion von Frappe und ERPNext, derzei
 1. **Versionen anheben.** Der Workflow App versions (`versions.yml`) läuft jeden Montag um 06:00 UTC und lässt sich von Hand starten. Gibt es für Frappe oder eine App ein neueres Release auf ihrer Hauptversion, öffnet er einen Pull Request aus dem Branch `update/apps-<JJJJMMTT>`. Er setzt die Tags in `apps.json`, `FRAPPE_BRANCH` im `Containerfile` und die Spalte Version im README und nennt im Text die Tabelle von `check-versions`. Von Hand geht dasselbe so:
 
    ```bash
-   python -m germanized check-versions    # pinned and newest release side by side
-   python -m germanized bump --write      # moves apps.json and FRAPPE_BRANCH to the newest releases
-   python -m germanized readme --write    # sets the Version cells of the README table
+   python -m erp_germany_tools check-versions    # pinned and newest release side by side
+   python -m erp_germany_tools bump --write      # moves apps.json and FRAPPE_BRANCH to the newest releases
+   python -m erp_germany_tools readme --write    # sets the Version cells of the README table
    ```
 
-   `bump` hebt jede App nur innerhalb ihrer Hauptversion an, Steuerbote, Briefbote, Bankbote und Automatisierungsbote mit ihren eigenen Versionsnummern also innerhalb der Hauptversion 0 und Insights innerhalb der Hauptversion 3: Ein neueres Release `v0.x.y` oder `v3.x.y` schlägt der Workflow vor wie bei jeder anderen App, den Wechsel auf die nächste Hauptversion entscheidet ein Maintainer. CRM folgt wie die übrigen Apps der Hauptversion von Frappe und bleibt auf der Reihe v16, auch wenn GitHub ein Release der Reihe v15 als neuestes zeigt. `check-versions` und `bump` lesen dafür die Releases auf GitHub; Entwürfe und Vorabversionen zählen nicht. Eine App, die vor ihrem ersten Release auf einen Branch zeigt, setzt `bump` auf ihr neuestes Release; solange sie auf den Branch zeigt, lehnt `release-check` jedes Release ab. Einen Fork, den `FORKS` in `germanized/apps.py` nennt (derzeit gibt es keinen), lässt `bump` stehen und sagt das; `check-versions` zeigt daneben das neueste Release des Originals. Zurück zum Original geht es von Hand, sobald ein Release die Korrektur enthält: `url` und `branch` in `apps.json`, die Zeile im README, der Hinweis zum Fork in `docs/apps.md`, der Eintrag in `FORKS` in `germanized/apps.py`, die Zeile in der Roadmap und der Changelog.
+   `bump` hebt jede App nur innerhalb ihrer Hauptversion an, Steuerbote, Briefbote, Bankbote und Automatisierungsbote mit ihren eigenen Versionsnummern also innerhalb der Hauptversion 0 und Insights innerhalb der Hauptversion 3: Ein neueres Release `v0.x.y` oder `v3.x.y` schlägt der Workflow vor wie bei jeder anderen App, den Wechsel auf die nächste Hauptversion entscheidet ein Maintainer. CRM folgt wie die übrigen Apps der Hauptversion von Frappe und bleibt auf der Reihe v16, auch wenn GitHub ein Release der Reihe v15 als neuestes zeigt. `check-versions` und `bump` lesen dafür die Releases auf GitHub; Entwürfe und Vorabversionen zählen nicht. Eine App, die vor ihrem ersten Release auf einen Branch zeigt, setzt `bump` auf ihr neuestes Release; solange sie auf den Branch zeigt, lehnt `release-check` jedes Release ab. Einen Fork, den `FORKS` in `erp_germany_tools/apps.py` nennt (derzeit gibt es keinen), lässt `bump` stehen und sagt das; `check-versions` zeigt daneben das neueste Release des Originals. Zurück zum Original geht es von Hand, sobald ein Release die Korrektur enthält: `url` und `branch` in `apps.json`, die Zeile im README, der Hinweis zum Fork in `docs/apps.md`, der Eintrag in `FORKS` in `erp_germany_tools/apps.py`, die Zeile in der Roadmap und der Changelog.
 
 2. **Prüfen.** Vor dem Merge die Release-Notes von ERPNext und jeder geänderten App lesen, besonders auf Patches der Datenbank und geänderte Abhängigkeiten. Die CI baut das Image und installiert alle Apps auf einer frischen Site. Die Checks eines Pull Requests, den der Workflow geöffnet hat, starten erst, wenn ein Maintainer sie mit „Approve workflows to run“ freigibt oder den Pull Request schließt und wieder öffnet.
 
@@ -110,6 +104,6 @@ Es gibt Images nur für die aktuelle Hauptversion von Frappe und ERPNext, derzei
    git push origin v16.60.0-1
    ```
 
-5. **Veröffentlichen.** Der Push des Tags startet den Workflow Release (`release.yml`). Er prüft das Tag mit `release-check`, baut das Image, führt den Site-Test und den Scan auf Schwachstellen aus, veröffentlicht das volle Tag und die beweglichen Tags, die ihm zustehen (siehe [Image-Tags](#image-tags)), unter beiden Namen des Images, legt Herkunftsangabe und SBOM ab und erstellt das GitHub-Release mit der Zusammenfassung von `python -m germanized summary` und dem Abschnitt aus dem Changelog. Schlagen Prüfung, Build oder Site-Test fehl, wird nichts veröffentlicht.
+5. **Veröffentlichen.** Der Push des Tags startet den Workflow Release (`release.yml`). Er prüft das Tag mit `release-check`, baut das Image, führt den Site-Test und den Scan auf Schwachstellen aus, veröffentlicht das volle Tag und die beweglichen Tags, die ihm zustehen (siehe [Image-Tags](#image-tags)), legt Herkunftsangabe und SBOM ab und erstellt das GitHub-Release mit der Zusammenfassung von `python -m erp_germany_tools summary` und dem Abschnitt aus dem Changelog. Schlagen Prüfung, Build oder Site-Test fehl, wird nichts veröffentlicht.
 
 Ein Release, das schon veröffentlicht ist, wird nicht neu getaggt. Eine Korrektur ist eine neue Revision.

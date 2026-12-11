@@ -7,7 +7,7 @@ on:
       - Containerfile
       - apps.json
       - build.sh
-      - germanized/**
+      - erp_germany_tools/**
       - image/**
       - tests/site/**
       - LICENSES/**
@@ -18,7 +18,7 @@ on:
       - Containerfile
       - apps.json
       - build.sh
-      - germanized/**
+      - erp_germany_tools/**
       - image/**
       - tests/site/**
       - LICENSES/**
@@ -40,8 +40,6 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
-  # The publish job pushes the same index under the tags of every name of the image (IMAGES in germanized/tags.py);
-  # the builds push to the current name.
   IMAGE: ghcr.io/encircle360-oss/erp-germany
   LOCAL_TAG: erp-germany:ci
   # The most megabytes of compressed layers a release of one app of OWN_APPS may add to the image before it.
@@ -65,7 +63,6 @@ jobs:
             platform: linux/amd64
             runner: ubuntu-latest
             build-cache: ghcr.io/encircle360-oss/erp-germany:buildcache
-            former-build-cache: ghcr.io/encircle360-oss/erpnext_germanized:buildcache
             scan-category: trivy-image
             # The layer design does not depend on the platform; one check is enough.
             check-layers: true
@@ -73,7 +70,6 @@ jobs:
             platform: linux/arm64
             runner: ubuntu-26.04-arm
             build-cache: ghcr.io/encircle360-oss/erp-germany:buildcache-arm64
-            former-build-cache: ghcr.io/encircle360-oss/erpnext_germanized:buildcache-arm64
             scan-category: trivy-image-arm64
             check-layers: false
     runs-on: ${{ matrix.runner }}
@@ -98,11 +94,10 @@ jobs:
           platform: ${{ matrix.platform }}
           local-tag: ${{ env.LOCAL_TAG }}
           build-cache: ${{ matrix.build-cache }}
-          former-build-cache: ${{ matrix.former-build-cache }}
           scan-category: ${{ matrix.scan-category }}
 
       - name: Write the summary
-        run: python -m germanized summary >> "$GITHUB_STEP_SUMMARY"
+        run: python -m erp_germany_tools summary >> "$GITHUB_STEP_SUMMARY"
 
       # A release that changes only an app of OWN_APPS must change only small layers. The image is built a
       # second time with Bankbote on its previous release, from the cache of the build above, and both are
@@ -120,7 +115,7 @@ jobs:
         if: matrix.check-layers
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: python -m germanized pin-previous bankbote
+        run: python -m erp_germany_tools pin-previous bankbote
 
       - name: Build the image with the previous release of Bankbote
         if: matrix.check-layers
@@ -139,7 +134,7 @@ jobs:
           {
             echo "### Layers for a release of Bankbote alone"
             echo
-            python -m germanized layer-diff "$RUNNER_TEMP/layers/pinned" "$RUNNER_TEMP/layers/previous" \
+            python -m erp_germany_tools layer-diff "$RUNNER_TEMP/layers/pinned" "$RUNNER_TEMP/layers/previous" \
               --limit-mb "$LAYER_LIMIT_MB"
           } | tee -a "$GITHUB_STEP_SUMMARY"
 
@@ -158,13 +153,11 @@ jobs:
             platform: linux/amd64
             runner: ubuntu-latest
             build-cache: ghcr.io/encircle360-oss/erp-germany:buildcache
-            former-build-cache: ghcr.io/encircle360-oss/erpnext_germanized:buildcache
             scan-category: trivy-image
           - arch: arm64
             platform: linux/arm64
             runner: ubuntu-26.04-arm
             build-cache: ghcr.io/encircle360-oss/erp-germany:buildcache-arm64
-            former-build-cache: ghcr.io/encircle360-oss/erpnext_germanized:buildcache-arm64
             scan-category: trivy-image-arm64
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 120
@@ -199,7 +192,6 @@ jobs:
           platform: ${{ matrix.platform }}
           local-tag: ${{ env.LOCAL_TAG }}
           build-cache: ${{ matrix.build-cache }}
-          former-build-cache: ${{ matrix.former-build-cache }}
           push-to: ${{ env.IMAGE }}
           cache-to: type=registry,ref=${{ matrix.build-cache }},mode=max,ignore-error=true
           # The stage debian-updates lists the updates Debian has for the packages of base; from the cache the
@@ -251,8 +243,7 @@ jobs:
     name: Publish the image
     needs: build
     runs-on: ubuntu-latest
-    # The first push under a name copies the layers of both images into its repository.
-    timeout-minutes: 30
+    timeout-minutes: 15
     permissions:
       contents: read
       packages: write # push the index under the tags
@@ -274,7 +265,7 @@ jobs:
       - name: Plan the image tags
         id: tags
         run: |
-          tags=$(python -m germanized tags --ref "$GITHUB_REF" --sha "$GITHUB_SHA" --existing "$(git tag -l 'v*')")
+          tags=$(python -m erp_germany_tools tags --ref "$GITHUB_REF" --sha "$GITHUB_SHA" --existing "$(git tag -l 'v*')")
           if [[ -z $tags ]]; then
             echo "::error::$GITHUB_REF has no image tags to publish."
             exit 1
@@ -320,8 +311,6 @@ jobs:
               annotation_args+=(--annotation "index:org.opencontainers.image.$key=$value")
             fi
           done
-          # One index for every tag, also those of the former name: buildx copies the images into each repository
-          # and pushes the same index, so every name gives the same digests.
           docker buildx imagetools create "${tag_args[@]}" "${annotation_args[@]}" "${digests[@]}"
 
           # The index has to name exactly the two tested images, one per platform.
@@ -334,18 +323,10 @@ jobs:
             echo "::error::${tags[0]} does not name exactly the tested images of linux/amd64 and linux/arm64."
             exit 1
           fi
-          index=$(jq --raw-output .digest <<< "$manifest")
-          for tag in "${tags[@]:1}"; do
-            digest=$(docker buildx imagetools inspect --format '{{json .Manifest}}' "$tag" | jq --raw-output .digest)
-            if [[ $digest != "$index" ]]; then
-              echo "::error::$tag is $digest, not the index $index of ${tags[0]}."
-              exit 1
-            fi
-          done
 
           # gh attestation verify looks the attestation up by the digest a reference resolves to: the index for
           # a tag, one image for the digest of its platform. One attestation names all three.
-          for digest in "$index" "${digests[@]#"$IMAGE@"}"; do
+          for digest in "$(jq --raw-output .digest <<< "$manifest")" "${digests[@]#"$IMAGE@"}"; do
             printf '%s  %s\n' "${digest#sha256:}" "$IMAGE"
           done > "$RUNNER_TEMP/attestation-subjects"
 
@@ -358,4 +339,4 @@ jobs:
       - name: Write the summary
         env:
           TAGS: ${{ steps.tags.outputs.tags }}
-        run: python -m germanized summary --tags "$TAGS" >> "$GITHUB_STEP_SUMMARY"
+        run: python -m erp_germany_tools summary --tags "$TAGS" >> "$GITHUB_STEP_SUMMARY"

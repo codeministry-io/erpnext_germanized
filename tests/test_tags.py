@@ -1,17 +1,7 @@
 import pytest
 
-from germanized.apps import App
-from germanized.tags import (
-	FORMER_IMAGE,
-	IMAGE,
-	IMAGES,
-	Release,
-	image_tags,
-	parse_release,
-	published_tags,
-	release_check,
-	releases,
-)
+from erp_germany_tools.apps import App
+from erp_germany_tools.tags import IMAGE, Release, image_tags, parse_release, release_check, releases
 
 SHA = "0123456789abcdef0123456789abcdef01234567"
 APPS = (
@@ -22,36 +12,6 @@ APPS = (
 
 def test_the_image_lives_in_the_github_container_registry():
 	assert IMAGE == "ghcr.io/encircle360-oss/erp-germany"
-
-
-def test_the_image_is_also_published_under_its_former_name():
-	assert FORMER_IMAGE == "ghcr.io/encircle360-oss/erpnext_germanized"
-	assert IMAGES == (IMAGE, FORMER_IMAGE)
-
-
-def test_every_name_of_the_image_gets_the_same_tags_the_current_name_first():
-	assert published_tags("refs/tags/v16.60.0-1", SHA, iter(("v16.60.0-1",))) == (
-		"ghcr.io/encircle360-oss/erp-germany:16.60.0-1",
-		"ghcr.io/encircle360-oss/erp-germany:16.60.0",
-		"ghcr.io/encircle360-oss/erp-germany:16",
-		"ghcr.io/encircle360-oss/erp-germany:latest",
-		"ghcr.io/encircle360-oss/erpnext_germanized:16.60.0-1",
-		"ghcr.io/encircle360-oss/erpnext_germanized:16.60.0",
-		"ghcr.io/encircle360-oss/erpnext_germanized:16",
-		"ghcr.io/encircle360-oss/erpnext_germanized:latest",
-	)
-
-
-def test_the_moving_tags_stay_with_newer_releases_under_every_name():
-	# The release tags may come as an iterator that runs once; both names have to see them.
-	assert published_tags("refs/tags/v16.60.0-1", SHA, iter(("v16.60.0-2",))) == (
-		"ghcr.io/encircle360-oss/erp-germany:16.60.0-1",
-		"ghcr.io/encircle360-oss/erpnext_germanized:16.60.0-1",
-	)
-
-
-def test_refs_that_are_not_pushed_get_no_tag_under_any_name():
-	assert published_tags("refs/pull/7/merge", SHA) == ()
 
 
 def test_main_gets_a_moving_tag_and_one_per_commit():
@@ -206,5 +166,5 @@ def test_a_release_refuses_an_app_on_a_branch():
 	branch = App("https://github.com/encircle360-oss/briefbote", "main")
 	assert release_check("v16.60.0-1", (*APPS, branch)) == [
 		"briefbote is pinned to the branch main, not to a release; "
-		"python -m germanized bump --write moves it to its newest release"
+		"python -m erp_germany_tools bump --write moves it to its newest release"
 	]

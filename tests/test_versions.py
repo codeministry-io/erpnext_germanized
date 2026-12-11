@@ -6,8 +6,8 @@ import urllib.request
 
 import pytest
 
-from germanized.apps import App, load_apps
-from germanized.versions import (
+from erp_germany_tools.apps import App, load_apps
+from erp_germany_tools.versions import (
 	Row,
 	bump,
 	check,

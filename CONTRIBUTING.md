@@ -13,7 +13,7 @@ Hierher gehören Fehler im Image, im Rezept, im Beispiel, in den Werkzeugen und 
 ## Ein Pull Request
 
 1. **Fork und Branch.** Branches heißen nach dem Thema, etwa `beispiel-reverse-proxy`.
-2. **Test zuerst.** Jede Änderung an den Werkzeugen unter `germanized/` beginnt mit einem Test, der ohne sie fehlschlägt. Kein Test wird abgeschwächt, übersprungen oder gelöscht, um grün zu werden. Die Werkzeuge haben 100 % Testabdeckung, und das bleibt so. Änderungen am Image prüft der Site-Test.
+2. **Test zuerst.** Jede Änderung an den Werkzeugen unter `erp_germany_tools/` beginnt mit einem Test, der ohne sie fehlschlägt. Kein Test wird abgeschwächt, übersprungen oder gelöscht, um grün zu werden. Die Werkzeuge haben 100 % Testabdeckung, und das bleibt so. Änderungen am Image prüft der Site-Test.
 3. **Quelle nennen.** Jede neue Version und jede Aussage über eine App braucht eine Quelle: Release-Notes, README oder Dokumentation des Projekts, für Optionen von bench der Quelltext von Frappe. Die Quelle steht im Pull Request und, wo sie bleibt, in `docs/`.
 4. **Ein Thema pro Pull Request**, Dokumentation und Changelog im selben Pull Request. Kleine Schritte sind leichter zu prüfen.
 5. **Lokal prüfen:** `pre-commit run --all-files` und `pytest`. Wer `Containerfile`, `apps.json` oder `build.sh` ändert, baut zusätzlich mit `./build.sh` und lässt `./tests/site/run.sh erp-germany:local` laufen, siehe [Entwicklung](docs/entwicklung.md).

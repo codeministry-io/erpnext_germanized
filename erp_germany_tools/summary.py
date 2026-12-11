@@ -2,7 +2,7 @@
 
 from collections.abc import Mapping, Sequence
 
-from germanized.apps import App, pin_note
+from erp_germany_tools.apps import App, pin_note
 
 
 def markdown(apps: Sequence[App], pins: Mapping[str, str], tags: Sequence[str]) -> str:

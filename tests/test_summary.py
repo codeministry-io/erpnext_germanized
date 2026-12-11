@@ -1,5 +1,5 @@
-from germanized.apps import App
-from germanized.summary import markdown
+from erp_germany_tools.apps import App
+from erp_germany_tools.summary import markdown
 
 PINS = {
 	"FRAPPE_BRANCH": "v16.60.2",

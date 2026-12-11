@@ -13,9 +13,7 @@
 # Docker pulls the image for the platform of this machine, linux/amd64 or linux/arm64. ERiC for Steuerbote
 # runs on linux/amd64 only, see docs/apps.md.
 
-# The project name is the former name of the image on purpose: Compose names the volumes after it, such as
-# erpnext_germanized_sites, and an installation that takes this file again keeps its data.
-name: erpnext_germanized
+name: erp-germany
 
 x-erpnext: &erpnext
   image: ghcr.io/encircle360-oss/erp-germany:16
@@ -29,7 +27,7 @@ x-site:
 
 services:
   # gunicorn, and next to it Frappe's Flow server, which the image starts and restarts on its own; the workers and the
-  # scheduler reach it through its socket in the volume flow-server. GERMANIZED_FLOW_SERVER: "off" under environment
+  # scheduler reach it through its socket in the volume flow-server. ERP_GERMANY_FLOW_SERVER: "off" under environment
   # switches it off, see docs/betrieb.md.
   backend:
     <<: *erpnext

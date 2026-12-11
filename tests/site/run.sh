@@ -322,7 +322,7 @@ login=$("${compose[@]}" exec -T backend curl -fsS -H "Host: $SITE" http://localh
 grep -qi '<html' <<<"$login" || fail "the login page of the backend is no HTML"
 echo "the login page is HTML"
 
-# The backend runs Frappe's Flow server next to gunicorn (image/germanized-entrypoint.sh): the script stays PID 1, keeps
+# The backend runs Frappe's Flow server next to gunicorn (image/erp-germany-entrypoint.sh): the script stays PID 1, keeps
 # bench flow-server serve running and leaves supervised mode recorded in common_site_config.json, so that no other
 # process starts a Flow server of its own (frappe/flow/daemon/lifecycle.py). Only the reachability and the life cycle
 # of the Flow server are checked; a chat needs a model provider.
@@ -398,8 +398,8 @@ processes() {
 
 step "Flow server: started next to gunicorn, supervised, for $SITE"
 pid1=$("${compose[@]}" exec -T backend sh -c 'tr "\0" " " </proc/1/cmdline')
-[[ "$pid1" == "bash /usr/local/bin/germanized-entrypoint.sh start.sh"* ]] ||
-	fail "PID 1 of the backend is $pid1, not germanized-entrypoint.sh"
+[[ "$pid1" == "bash /usr/local/bin/erp-germany-entrypoint.sh start.sh"* ]] ||
+	fail "PID 1 of the backend is $pid1, not erp-germany-entrypoint.sh"
 echo "PID 1 of the backend is $pid1"
 status=$(wait_for_flow_server backend)
 echo "$status"
@@ -476,7 +476,7 @@ echo "the backend ended with status 0 after $stopped s"
 wait_for backend http://localhost:8000/api/method/ping -H "Host: $SITE" >/dev/null
 wait_for_flow_server backend
 
-step "Flow server: GERMANIZED_FLOW_SERVER=off starts gunicorn alone"
+step "Flow server: ERP_GERMANY_FLOW_SERVER=off starts gunicorn alone"
 "${compose[@]}" up --detach --no-deps backend-flow-off
 wait_for backend-flow-off http://localhost:8000/api/method/ping -H "Host: $SITE" >/dev/null
 pid1=$("${compose[@]}" exec -T backend-flow-off sh -c 'tr "\0" " " </proc/1/cmdline')

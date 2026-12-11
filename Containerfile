@@ -19,20 +19,20 @@
 #   adds --font-render-hinting=none and the parent-death signal
 # - apps.json comes in through a bind mount instead of a build secret, split by the stage app-lists into core.json
 #   and own.json, so that BuildKit keys the cache on the pins; CACHE_BUST is gone. builder runs bench init with
-#   core.json, every app but those of OWN_APPS in germanized/apps.py
+#   core.json, every app but those of OWN_APPS in erp_germany_tools/apps.py
 # - the stage core prunes and moves the bench of builder as the image takes it; the stage own adds the apps of
 #   own.json to it with bench get-app and one bench build and keeps only what they add, change or remove
-#   (python -m germanized bench-delta). backend copies the bench of core in one layer and that difference in
+#   (python -m erp_germany_tools bench-delta). backend copies the bench of core in one layer and that difference in
 #   small layers after it, and the instructions of backend that do not depend on the apps come before the bench,
 #   so that a release that changes only an app of OWN_APPS changes only small layers
 # - RUNs of their own in the stages core and own remove the Node.js packages that nothing loads after the build:
 #   the node_modules of the frontends inside the apps and the build tools in node_modules of each app, among them
 #   the esbuild binaries; Socket.IO with what it requires, the libraries the browser loads from
-#   /assets/<app>/node_modules and what saving a Website Theme needs stay (germanized/node_modules.py). The same
+#   /assets/<app>/node_modules and what saving a Website Theme needs stay (erp_germany_tools/node_modules.py). The same
 #   RUNs move the assets out of sites/assets, which upstream does in backend
 # - the stage debian-updates lists the updates Debian has for the packages of base, and backend installs them in
 #   a layer of their own; the publishing builds run that stage without the cache instead of base
-# - the ENTRYPOINT runs image/germanized-entrypoint.sh of this repository after frappe_docker's entrypoint.sh, which
+# - the ENTRYPOINT runs image/erp-germany-entrypoint.sh of this repository after frappe_docker's entrypoint.sh, which
 #   execs it with the command: for the web server it runs Frappe's Flow server next to gunicorn, every other command
 #   it execs unchanged; the stages core and own create the directory flow-server of the bench, which holds the
 #   socket of the Flow server
@@ -189,14 +189,14 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/* /tmp/apt-plan
 
 # Not in frappe_docker: apps.json split in two, core.json with every app but those of OWN_APPS in
-# germanized/apps.py and own.json with these. The stages builder and own mount one file each, and BuildKit keys
+# erp_germany_tools/apps.py and own.json with these. The stages builder and own mount one file each, and BuildKit keys
 # their cache on its content, so a new pin of an app of OWN_APPS builds only the stage own again.
 FROM base AS app-lists
 
-WORKDIR /opt/germanized
-RUN --mount=type=bind,source=apps.json,target=/opt/germanized/apps.json \
-  --mount=type=bind,source=germanized,target=/opt/germanized/germanized \
-  PYTHONDONTWRITEBYTECODE=1 python3 -m germanized split-apps --out /opt/app-lists
+WORKDIR /opt/tools
+RUN --mount=type=bind,source=apps.json,target=/opt/tools/apps.json \
+  --mount=type=bind,source=erp_germany_tools,target=/opt/tools/erp_germany_tools \
+  PYTHONDONTWRITEBYTECODE=1 python3 -m erp_germany_tools split-apps --out /opt/app-lists
 
 
 FROM base AS builder
@@ -272,10 +272,10 @@ RUN --mount=type=bind,from=app-lists,source=/opt/app-lists/core.json,target=/opt
 FROM builder AS core
 
 WORKDIR /home/frappe/frappe-bench
-RUN --mount=type=bind,source=germanized/__init__.py,target=/opt/germanized/germanized/__init__.py \
-  --mount=type=bind,source=germanized/node_modules.py,target=/opt/germanized/germanized/node_modules.py \
-  PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=/opt/germanized \
-  python3 -m germanized.node_modules /home/frappe/frappe-bench && \
+RUN --mount=type=bind,source=erp_germany_tools/__init__.py,target=/opt/tools/erp_germany_tools/__init__.py \
+  --mount=type=bind,source=erp_germany_tools/node_modules.py,target=/opt/tools/erp_germany_tools/node_modules.py \
+  PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=/opt/tools \
+  python3 -m erp_germany_tools.node_modules /home/frappe/frappe-bench && \
   cp -r sites/assets assets && \
   rm -rf sites/assets && \
   mkdir -m 775 flow-server
@@ -307,15 +307,15 @@ RUN --mount=type=bind,from=app-lists,source=/opt/app-lists/own.json,target=/opt/
   find /home/frappe/frappe-bench -cnewer /tmp/own-start ! -type l -exec chmod g=u {} + && \
   rm /tmp/own-start
 
-RUN --mount=type=bind,source=germanized,target=/opt/germanized/germanized \
+RUN --mount=type=bind,source=erp_germany_tools,target=/opt/tools/erp_germany_tools \
   --mount=type=bind,from=core,source=/home/frappe/frappe-bench,target=/opt/core \
-  PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=/opt/germanized \
-  python3 -m germanized.node_modules /home/frappe/frappe-bench && \
+  PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=/opt/tools \
+  python3 -m erp_germany_tools.node_modules /home/frappe/frappe-bench && \
   cp -r sites/assets assets && \
   rm -rf sites/assets && \
   mkdir -m 775 flow-server && \
-  PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=/opt/germanized \
-  python3 -m germanized bench-delta /opt/core /home/frappe/frappe-bench /home/frappe/own
+  PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=/opt/tools \
+  python3 -m erp_germany_tools bench-delta /opt/core /home/frappe/frappe-bench /home/frappe/own
 
 FROM base AS backend
 
@@ -344,7 +344,7 @@ ADD --checksum=sha256:194a7225d6fb0a49dc0591d1ac450e3ff8060b93ee4a47be503ef40e61
 RUN chmod 755 /usr/local/bin/start.sh
 
 # Not in frappe_docker: the entrypoint of this repository, which frappe_docker's entrypoint.sh runs with the command.
-COPY --chmod=755 image/germanized-entrypoint.sh /usr/local/bin/germanized-entrypoint.sh
+COPY --chmod=755 image/erp-germany-entrypoint.sh /usr/local/bin/erp-germany-entrypoint.sh
 
 USER frappe
 
@@ -383,6 +383,6 @@ LABEL org.opencontainers.image.title="ERP-Germany" \
   org.opencontainers.image.version="${VERSION}" \
   org.opencontainers.image.base.name="docker.io/library/python:${PYTHON_VERSION}-slim-${DEBIAN_BASE}"
 
-ENTRYPOINT ["/usr/local/bin/entrypoint.sh", "/usr/local/bin/germanized-entrypoint.sh"]
+ENTRYPOINT ["/usr/local/bin/entrypoint.sh", "/usr/local/bin/erp-germany-entrypoint.sh"]
 
 CMD ["start.sh"]

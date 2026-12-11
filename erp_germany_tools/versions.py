@@ -14,7 +14,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from germanized.apps import (
+from erp_germany_tools.apps import (
 	GITHUB,
 	App,
 	fork_base,
@@ -24,7 +24,7 @@ from germanized.apps import (
 	is_release_tag,
 	parse_tag,
 )
-from germanized.containerfile import set_arg_default
+from erp_germany_tools.containerfile import set_arg_default
 
 GITHUB_API = "https://api.github.com/"
 

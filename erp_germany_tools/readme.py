@@ -13,7 +13,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from germanized.apps import ERPNEXT_URL, FRAPPE_URL, App, frappe_app
+from erp_germany_tools.apps import ERPNEXT_URL, FRAPPE_URL, App, frappe_app
 
 README = Path("README.md")
 HEADING = "## Enthaltene Apps"

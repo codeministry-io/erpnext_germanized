@@ -42,7 +42,7 @@ ignore = [
 ]
 
 [tool.ruff.lint.per-file-ignores]
-"germanized/__main__.py" = ["T201"] # the command line prints its results
+"erp_germany_tools/__main__.py" = ["T201"] # the command line prints its results
 "tests/*.py" = ["S101"] # assert is fine in tests
 
 [tool.ruff.format]
@@ -54,7 +54,7 @@ docstring-code-format = true
 testpaths = ["tests"]
 # The tools are not installed; the tests import them from the repository root.
 pythonpath = ["."]
-addopts = "--strict-markers --cov=germanized --cov-fail-under=100"
+addopts = "--strict-markers --cov=erp_germany_tools --cov-fail-under=100"
 
 [tool.coverage.run]
 branch = true

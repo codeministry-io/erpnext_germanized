@@ -1,4 +1,4 @@
-"""The command line of the tools: `python -m germanized <command>`, run from the repository root.
+"""The command line of the tools: `python -m erp_germany_tools <command>`, run from the repository root.
 
 Every command exits with 0 when it succeeds and with 1 and a message on stderr on any problem.
 """
@@ -9,8 +9,8 @@ import sys
 from collections.abc import Callable, Sequence
 from pathlib import Path
 
-from germanized import layers, readme, versions
-from germanized.apps import (
+from erp_germany_tools import layers, readme, versions
+from erp_germany_tools.apps import (
 	APPS_JSON,
 	GITHUB,
 	OWN_APPS,
@@ -22,10 +22,10 @@ from germanized.apps import (
 	split_apps,
 	validate,
 )
-from germanized.containerfile import CONTAINERFILE, frappe_tag, pins
-from germanized.node_modules import prune
-from germanized.summary import markdown
-from germanized.tags import TAG_PREFIX, parse_release, published_tags, release_check
+from erp_germany_tools.containerfile import CONTAINERFILE, frappe_tag, pins
+from erp_germany_tools.node_modules import prune
+from erp_germany_tools.summary import markdown
+from erp_germany_tools.tags import TAG_PREFIX, image_tags, parse_release, release_check
 
 type Command = Callable[[argparse.Namespace], int]
 
@@ -65,7 +65,7 @@ def _validate(args: argparse.Namespace) -> int:
 
 
 def _tags(args: argparse.Namespace) -> int:
-	print(",".join(published_tags(args.ref, args.sha, _words(args.existing))))
+	print(",".join(image_tags(args.ref, args.sha, _words(args.existing))))
 	return 0
 
 
@@ -195,7 +195,7 @@ def _pin_previous(args: argparse.Namespace) -> int:
 
 def _parser() -> argparse.ArgumentParser:
 	parser = argparse.ArgumentParser(
-		prog="python -m germanized",
+		prog="python -m erp_germany_tools",
 		description="Tools for the ERP-Germany image recipe, run from the repository root.",
 	)
 	commands = parser.add_subparsers(dest="command", metavar="command", required=True)
@@ -206,9 +206,7 @@ def _parser() -> argparse.ArgumentParser:
 		return subparser
 
 	command("validate", _validate, "check apps.json against the rules of the image")
-	tags = command(
-		"tags", _tags, "print the image tags of a git ref under every name of the image, separated by commas"
-	)
+	tags = command("tags", _tags, "print the image tags of a git ref, separated by commas")
 	tags.add_argument(
 		"--ref", required=True, help="the git ref, such as refs/heads/main or refs/tags/v16.60.0-1"
 	)
