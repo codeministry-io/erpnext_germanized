@@ -89,12 +89,12 @@ def image_labels() -> dict[str, str]:
 
 
 def test_the_labels_name_the_image_its_maker_and_where_to_read_about_it():
-	repository = "https://github.com/encircle360-oss/erpnext_germanized"
+	repository = "https://github.com/encircle360-oss/erp-germany"
 	labels = image_labels()
 	assert {
 		key: labels.get(key) for key in ("title", "vendor", "authors", "url", "source", "documentation")
 	} == {
-		"title": "erpnext_germanized",
+		"title": "ERP-Germany",
 		"vendor": "encircle360 GmbH",
 		"authors": "encircle360 GmbH and contributors <oss@encircle360.com>",
 		"url": repository,

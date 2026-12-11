@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Build the image locally with the same inputs as the CI.
 #
-#   ./build.sh                          build erpnext_germanized:local for linux/amd64
+#   ./build.sh                          build erp-germany:local for linux/amd64
 #   ./build.sh --tag TAG                tag the image as TAG instead
 #   ./build.sh --push                   push the image to the registry of TAG instead of loading it
 #   ./build.sh --no-cache               build every layer again
@@ -20,7 +20,7 @@ value_of() {
 	printf '%s' "$2"
 }
 
-tag="erpnext_germanized:local"
+tag="erp-germany:local"
 platform="linux/amd64"
 output="--load"
 no_cache=false

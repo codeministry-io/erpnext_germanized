@@ -112,7 +112,7 @@ jobs:
       packages: read # pull the image from the registry
       security-events: write # upload the findings to code scanning
     env:
-      IMAGE: ghcr.io/encircle360-oss/erpnext_germanized:latest
+      IMAGE: ghcr.io/encircle360-oss/erp-germany:latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

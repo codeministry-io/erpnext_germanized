@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Prove an image: create a site with every app of apps.json and serve it through gunicorn and nginx.
 #
-#   tests/site/run.sh IMAGE        for example tests/site/run.sh erpnext_germanized:local
+#   tests/site/run.sh IMAGE        for example tests/site/run.sh erp-germany:local
 #
 # MariaDB, Redis and the containers of IMAGE come from compose.yaml next to this script. Every container and
 # volume of the test is removed when it ends, and it fails after 20 minutes.

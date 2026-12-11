@@ -1,10 +1,10 @@
-# Mitwirken an erpnext_germanized
+# Mitwirken an ERP-Germany
 
-Issues und Pull Requests sind willkommen. erpnext_germanized ist ein fertiges Container-Image mit ERPNext und deutschen Apps, gebaut aus `apps.json` mit dem Rezept von frappe_docker. Diese Seite beschreibt, wie ein Beitrag abläuft und welche Regeln gelten. Die Regeln gelten für Menschen und für Coding-Agenten gleichermaßen, siehe [AGENTS.md](AGENTS.md).
+Issues und Pull Requests sind willkommen. ERP-Germany ist ein fertiges Container-Image mit ERPNext und deutschen Apps, gebaut aus `apps.json` mit dem Rezept von frappe_docker. Diese Seite beschreibt, wie ein Beitrag abläuft und welche Regeln gelten. Die Regeln gelten für Menschen und für Coding-Agenten gleichermaßen, siehe [AGENTS.md](AGENTS.md).
 
 ## Fehler und Wünsche melden
 
-Bitte ein [Issue über die Vorlagen](https://github.com/encircle360-oss/erpnext_germanized/issues/new/choose) anlegen. Vorher lohnt ein Blick in die [Roadmap](docs/roadmap.md) und die offenen Issues. Fragen und Austausch gehen in die [Discussions](https://github.com/encircle360-oss/erpnext_germanized/discussions) oder auf [Matrix](https://matrix.to/#/#oss:encircle360.com).
+Bitte ein [Issue über die Vorlagen](https://github.com/encircle360-oss/erp-germany/issues/new/choose) anlegen. Vorher lohnt ein Blick in die [Roadmap](docs/roadmap.md) und die offenen Issues. Fragen und Austausch gehen in die [Discussions](https://github.com/encircle360-oss/erp-germany/discussions) oder auf [Matrix](https://matrix.to/#/#oss:encircle360.com).
 
 Hierher gehören Fehler im Image, im Rezept, im Beispiel, in den Werkzeugen und in der Dokumentation. Fehler in Frappe, ERPNext oder einer der Apps gehören zum jeweiligen Projekt, die Links stehen im [README](README.md#community-support).
 
@@ -16,7 +16,7 @@ Hierher gehören Fehler im Image, im Rezept, im Beispiel, in den Werkzeugen und 
 2. **Test zuerst.** Jede Änderung an den Werkzeugen unter `germanized/` beginnt mit einem Test, der ohne sie fehlschlägt. Kein Test wird abgeschwächt, übersprungen oder gelöscht, um grün zu werden. Die Werkzeuge haben 100 % Testabdeckung, und das bleibt so. Änderungen am Image prüft der Site-Test.
 3. **Quelle nennen.** Jede neue Version und jede Aussage über eine App braucht eine Quelle: Release-Notes, README oder Dokumentation des Projekts, für Optionen von bench der Quelltext von Frappe. Die Quelle steht im Pull Request und, wo sie bleibt, in `docs/`.
 4. **Ein Thema pro Pull Request**, Dokumentation und Changelog im selben Pull Request. Kleine Schritte sind leichter zu prüfen.
-5. **Lokal prüfen:** `pre-commit run --all-files` und `pytest`. Wer `Containerfile`, `apps.json` oder `build.sh` ändert, baut zusätzlich mit `./build.sh` und lässt `./tests/site/run.sh erpnext_germanized:local` laufen, siehe [Entwicklung](docs/entwicklung.md).
+5. **Lokal prüfen:** `pre-commit run --all-files` und `pytest`. Wer `Containerfile`, `apps.json` oder `build.sh` ändert, baut zusätzlich mit `./build.sh` und lässt `./tests/site/run.sh erp-germany:local` laufen, siehe [Entwicklung](docs/entwicklung.md).
 6. **Pull Request stellen.** Die Vorlage fragt nach Änderung, Quelle und Checkliste. Die CI muss grün sein.
 7. **Review.** Neue Apps, neue Hauptversionen und Änderungen am Rezept werden erst gemergt, wenn ein Maintainer sie geprüft hat. Rückfragen im Review sind normal und kein Urteil über den Beitrag.
 

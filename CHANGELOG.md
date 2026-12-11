@@ -1,12 +1,26 @@
 # Changelog
 
-Alle nennenswerten Änderungen an erpnext_germanized stehen in dieser Datei. Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), die Versionen dem Schema `v<ERPNext-Version>-<Revision>` aus [Versionierung](docs/versionierung.md). Ein Release bekommt einen Abschnitt `## [16.60.0-1] - JJJJ-MM-TT`; der Workflow Release übernimmt ihn in die Release-Notes.
+Alle nennenswerten Änderungen an ERP-Germany (bis 16.61.0-28 erpnext_germanized) stehen in dieser Datei. Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), die Versionen dem Schema `v<ERPNext-Version>-<Revision>` aus [Versionierung](docs/versionierung.md). Ein Release bekommt einen Abschnitt `## [16.60.0-1] - JJJJ-MM-TT`; der Workflow Release übernimmt ihn in die Release-Notes.
 
 ## Unveröffentlicht
 
+## [16.61.0-29] - 2026-12-11
+
 ### Geändert
 
+- **Neuer Name: ERP-Germany.** Das Projekt heißt jetzt ERP-Germany, das Repository [encircle360-oss/erp-germany](https://github.com/encircle360-oss/erp-germany) (GitHub leitet die alten Adressen weiter) und das Image `ghcr.io/encircle360-oss/erp-germany`. Bis 16.61.0-28 hießen Projekt und Image erpnext_germanized. Für eine Übergangszeit erscheint jedes Image mit denselben Tags und denselben Digests auch unter `ghcr.io/encircle360-oss/erpnext_germanized`. Bitte die Image-Referenz in `compose.yaml` oder unter `image.repository` des Helm-Charts auf den neuen Namen umstellen; bei gleichem Tag bleibt das Image dasselbe, und `bench migrate` ist nicht nötig, siehe [Betrieb](docs/betrieb.md#neuer-name-des-images). Mit welchem Release der alte Name keine Images mehr bekommt, kündigt dieser Changelog vorher an.
+- Dieses Release ändert nur den Namen. Die Apps sind dieselben wie in 16.61.0-28: Frappe und ERPNext v16.61.0, HRMS v16.60.1, erpnext_germany v16.3.0, erpnext_datev v16.0.2, eu_einvoice v16.4.0, erpnext_pdf-on-submit v16.4.0, banking v16.8.0, Insights v3.51.0, CRM v16.5.0, Bankbote v0.14.0, Automatisierungsbote v0.11.2, Briefbote v0.3.3 und Steuerbote v0.16.0. Vorschläge von `bump` bleiben aus diesem Release heraus. Der Site-Test ist unverändert.
+- Image: Das Label `org.opencontainers.image.title` ist `ERP-Germany`, `source`, `url` und `documentation` zeigen auf das neue Repository. Die SBOMs am GitHub-Release heißen `erp-germany-v<Version>-amd64.spdx.json` und `erp-germany-v<Version>-arm64.spdx.json`.
+- CI: `python -m germanized tags` nennt die Tags unter beiden Namen, die des neuen zuerst. „Publish the image“ schiebt denselben Index unter alle Tags und prüft, dass jedes Tag auf ihn zeigt. Die Builds schreiben den Cache unter dem neuen Namen und lesen für eine Übergangszeit auch den unter dem alten, damit die Schichten des letzten Releases bleiben. Der wöchentliche Scan prüft `ghcr.io/encircle360-oss/erp-germany:latest`.
+- Herkunftsangabe: Releases ab 16.61.0-29 prüft `gh attestation verify` mit `--repo encircle360-oss/erp-germany`, Releases bis 16.61.0-28 weiter mit `--repo encircle360-oss/erpnext_germanized`, siehe [Versionierung](docs/versionierung.md#wie-nutzer-pinnen).
+- Beispiel für docker compose: Image `ghcr.io/encircle360-oss/erp-germany:16`. Der Projektname bleibt `erpnext_germanized`, damit die Volumes ihre Namen behalten.
+- Dokumentation, Vorlagen für Issues und Pull Requests, Werkzeuge, Skripte und Logo (`docs/bilder/erp-germany-logo.svg`) tragen den neuen Namen. Das Python-Paket der Werkzeuge heißt weiter `germanized`, die Apps im Image behalten ihre Namen. Der Hinweis zum Status im README nennt das Image `ghcr.io/encircle360-oss/erp-germany:16.61.0-29`.
+- README: Die Zeile unter dem Titel heißt jetzt „Digitale Souveränität für deutsche Unternehmen.“, darunter eine Zeile, was das Image enthält: Buchhaltung, Steuermeldungen an ELSTER, E-Rechnung und Bankabgleich, als fertiges Container-Image; unter den Sprunglinks steht ein Gruppenbild von Bankbote, Automatisierungsbote, Steuerbote und Briefbote (`docs/bilder/boten-team.svg`).
 - README: Oben stehen jetzt ein Logo, Badges zu CI, Release, Lizenz und Image, Sprunglinks, darunter zur Tabelle der enthaltenen Apps, und eine Reihe mit Bildern aus Steuerbote, Briefbote und Bankbote, gepinnt auf die Tags im Image und mit erfundenen Beispieldaten. Status-Hinweis, Einleitung und Tabelle sind unverändert.
+
+### Behoben
+
+- Seit dem Umbenennen des Repositories hätten Pushes auf `main` und Release-Tags kein Image veröffentlicht: Die Workflows Image und Release prüften den alten Namen des Repositories. Sie prüfen jetzt `encircle360-oss/erp-germany`.
 
 ## [16.61.0-28] - 2026-12-03
 

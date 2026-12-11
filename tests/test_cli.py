@@ -29,7 +29,7 @@ ARG FRAPPE_BRANCH=v16.60.2
 ARG FRAPPE_PATH=https://github.com/frappe/frappe
 """
 README = """\
-# erpnext_germanized
+# ERP-Germany
 
 ## Enthaltene Apps
 
@@ -43,7 +43,8 @@ README = """\
 ## Schnellstart
 """
 SHA = "0123456789abcdef0123456789abcdef01234567"
-IMAGE = "ghcr.io/encircle360-oss/erpnext_germanized"
+IMAGE = "ghcr.io/encircle360-oss/erp-germany"
+FORMER_IMAGE = "ghcr.io/encircle360-oss/erpnext_germanized"
 
 
 @pytest.fixture
@@ -113,24 +114,34 @@ def test_an_unreadable_file_is_an_error(repo, capsys):
 
 def test_tags_prints_the_tags_of_main_separated_by_commas(repo, capsys):
 	assert main(["tags", "--ref", "refs/heads/main", "--sha", SHA]) == 0
-	assert capsys.readouterr().out == f"{IMAGE}:main,{IMAGE}:main-0123456\n"
+	assert capsys.readouterr().out == (
+		f"{IMAGE}:main,{IMAGE}:main-0123456,{FORMER_IMAGE}:main,{FORMER_IMAGE}:main-0123456\n"
+	)
 
 
 def test_tags_prints_the_tags_of_a_release(repo, capsys):
 	assert main(["tags", "--ref", "refs/tags/v16.60.0-2", "--sha", SHA]) == 0
-	assert capsys.readouterr().out == f"{IMAGE}:16.60.0-2,{IMAGE}:16.60.0,{IMAGE}:16,{IMAGE}:latest\n"
+	assert capsys.readouterr().out == (
+		f"{IMAGE}:16.60.0-2,{IMAGE}:16.60.0,{IMAGE}:16,{IMAGE}:latest,"
+		f"{FORMER_IMAGE}:16.60.0-2,{FORMER_IMAGE}:16.60.0,{FORMER_IMAGE}:16,{FORMER_IMAGE}:latest\n"
+	)
 
 
 def test_tags_leaves_the_moving_tags_to_newer_releases(repo, capsys):
 	existing = "v16.59.0-1\nv16.59.0-2\nv16.60.0-1\n"
 	assert main(["tags", "--ref", "refs/tags/v16.59.0-2", "--sha", SHA, "--existing", existing]) == 0
-	assert capsys.readouterr().out == f"{IMAGE}:16.59.0-2,{IMAGE}:16.59.0\n"
+	assert capsys.readouterr().out == (
+		f"{IMAGE}:16.59.0-2,{IMAGE}:16.59.0,{FORMER_IMAGE}:16.59.0-2,{FORMER_IMAGE}:16.59.0\n"
+	)
 
 
 def test_tags_takes_the_existing_release_tags_separated_by_commas(repo, capsys):
 	existing = "v16.60.0-1,v16.60.0-2"
 	assert main(["tags", "--ref", "refs/tags/v16.60.0-2", "--sha", SHA, "--existing", existing]) == 0
-	assert capsys.readouterr().out == f"{IMAGE}:16.60.0-2,{IMAGE}:16.60.0,{IMAGE}:16,{IMAGE}:latest\n"
+	assert capsys.readouterr().out == (
+		f"{IMAGE}:16.60.0-2,{IMAGE}:16.60.0,{IMAGE}:16,{IMAGE}:latest,"
+		f"{FORMER_IMAGE}:16.60.0-2,{FORMER_IMAGE}:16.60.0,{FORMER_IMAGE}:16,{FORMER_IMAGE}:latest\n"
+	)
 
 
 def test_tags_prints_an_empty_line_for_refs_that_are_not_pushed(repo, capsys):

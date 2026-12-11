@@ -1,4 +1,4 @@
-# erpnext_germanized with docker compose: one site with the apps of the image.
+# ERP-Germany with docker compose: one site with the apps of the image.
 #
 # Based on pwd.yml of frappe_docker v4.2.0 (https://github.com/frappe/frappe_docker), with the image of
 # this repository, one place for the image and one for the site settings, and the apps on the new site.
@@ -13,10 +13,12 @@
 # Docker pulls the image for the platform of this machine, linux/amd64 or linux/arm64. ERiC for Steuerbote
 # runs on linux/amd64 only, see docs/apps.md.
 
+# The project name is the former name of the image on purpose: Compose names the volumes after it, such as
+# erpnext_germanized_sites, and an installation that takes this file again keeps its data.
 name: erpnext_germanized
 
 x-erpnext: &erpnext
-  image: ghcr.io/encircle360-oss/erpnext_germanized:16
+  image: ghcr.io/encircle360-oss/erp-germany:16
   networks:
     - frappe_network
 

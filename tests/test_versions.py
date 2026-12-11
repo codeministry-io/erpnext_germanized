@@ -128,7 +128,7 @@ def test_fetch_github_sends_the_api_headers_and_the_token(monkeypatch):
 	assert request.full_url == RELEASES_URL
 	assert request.get_header("Accept") == "application/vnd.github+json"
 	assert request.get_header("X-github-api-version") == "2022-11-28"
-	assert request.get_header("User-agent") == "erpnext_germanized"
+	assert request.get_header("User-agent") == "erp-germany"
 	assert request.get_header("Authorization") == "Bearer fake-token"
 	assert timeout == 30
 

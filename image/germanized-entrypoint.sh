@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Entrypoint of erpnext_germanized: frappe_docker's entrypoint.sh links the assets and then runs this script with
+# Entrypoint of ERP-Germany: frappe_docker's entrypoint.sh links the assets and then runs this script with
 # the command of the container.
 #
 # The web server, gunicorn or start.sh, gets Frappe's Flow server next to it: this script stays PID 1, runs the web

@@ -1,6 +1,6 @@
 # Roadmap
 
-erpnext_germanized soll ein Image sein, das deutsche Unternehmen ohne eigenen Build betreiben und mit einem Tag-Wechsel aktualisieren können. Diese Seite beschreibt Stand, nächste Schritte und Grundsätze, keine Termine.
+ERP-Germany soll ein Image sein, das deutsche Unternehmen ohne eigenen Build betreiben und mit einem Tag-Wechsel aktualisieren können. Diese Seite beschreibt Stand, nächste Schritte und Grundsätze, keine Termine.
 
 ## Stand
 
@@ -10,12 +10,13 @@ erpnext_germanized soll ein Image sein, das deutsche Unternehmen ohne eigenen Bu
 - **CI:** Tests, Linters, Security, Image, Release und App versions, siehe [Entwicklung](entwicklung.md#ci).
 - **Beispiel** für docker compose und Hinweise für den Betrieb auf Kubernetes mit dem Helm-Chart von Frappe, siehe [Betrieb](betrieb.md).
 - **`linux/arm64`:** Releases nach 16.60.0-12 und `main` gibt es für `linux/amd64` und `linux/arm64` unter denselben Tags, beide nativ gebaut und mit Site-Test, siehe [Entwicklung](entwicklung.md#ci). ERiC für Steuerbote gibt es nur für Linux x86_64.
-- **Erstes Release:** `v16.60.0-1` als Image `ghcr.io/encircle360-oss/erpnext_germanized:16.60.0-1`, mit SBOM und Herkunftsangabe, siehe [Changelog](../CHANGELOG.md).
+- **Erstes Release:** `v16.60.0-1` als Image `ghcr.io/encircle360-oss/erpnext_germanized:16.60.0-1`, unter dem früheren Namen des Projekts, mit SBOM und Herkunftsangabe, siehe [Changelog](../CHANGELOG.md).
 
 ## Nächste Schritte
 
 | Paket | Inhalt | Ergebnis |
 |---|---|---|
+| Früherer Name des Images | Das Image erscheint ab 16.61.0-29 als `ghcr.io/encircle360-oss/erp-germany` und für eine Übergangszeit zusätzlich unter `ghcr.io/encircle360-oss/erpnext_germanized`, siehe [Betrieb](betrieb.md#neuer-name-des-images). Nach der Übergangszeit bekommt der alte Name keine Images mehr. | Ein Eintrag im Changelog, der das letzte Release unter dem alten Namen vorher ankündigt; danach schreiben die Workflows nur noch den neuen Namen. |
 | Rückmeldungen | Erfahrungen aus ersten Installationen sammeln: fehlende Apps, Einstellungen, die das Beispiel vorbelegen sollte, Fehler im Betrieb. | Issues und Discussions, die in die nächste Revision einfließen. |
 | Signierte Images | Images zusätzlich mit cosign signieren, falls Betreiber das brauchen, etwa für Richtlinien in ihrem Cluster, die Signaturen von cosign prüfen. | Eine Signatur, die sich mit `cosign verify` prüfen lässt. |
 | Weitere Apps | Apps, die deutsche Unternehmen brauchen, auf Anfrage und nach Prüfung von Lizenz, Pflege und Hauptversion, siehe [Entwicklung](entwicklung.md#eine-app-hinzufügen-oder-entfernen). Weitere Apps von Frappe, etwa Helpdesk, Wiki, LMS oder Gameplan, kommen ebenfalls auf Anfrage und wären dann eine eigene, größere Variante des Images neben diesem. | Jede neue App mit Site-Test, Dokumentation und Eintrag im Changelog. |

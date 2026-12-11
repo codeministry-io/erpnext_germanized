@@ -24,7 +24,7 @@ STEUERBOTE_ROW = (
 def readme(*rows: str, separator: str = "|---|---|---|---|") -> str:
 	return "\n".join(
 		[
-			"# erpnext_germanized",
+			"# ERP-Germany",
 			"",
 			"## Enthaltene Apps",
 			"",
@@ -73,9 +73,7 @@ def test_an_escaped_pipe_stays_inside_its_cell():
 
 
 def test_the_readme_needs_the_section():
-	assert check("# erpnext_germanized\n", APPS, FRAPPE_TAG) == [
-		"README.md has no section '## Enthaltene Apps'"
-	]
+	assert check("# ERP-Germany\n", APPS, FRAPPE_TAG) == ["README.md has no section '## Enthaltene Apps'"]
 
 
 def test_the_section_appears_once():
@@ -260,7 +258,7 @@ def test_update_keeps_the_line_endings():
 
 def test_update_needs_the_table():
 	with pytest.raises(ValueError, match=re.escape("README.md has no section '## Enthaltene Apps'")):
-		update("# erpnext_germanized\n", APPS, FRAPPE_TAG)
+		update("# ERP-Germany\n", APPS, FRAPPE_TAG)
 
 
 FORK_APPS = (

@@ -1,8 +1,8 @@
 [project]
-name = "erpnext-germanized-tools"
+name = "erp-germany-tools"
 version = "0.0.0"
 authors = [{ name = "encircle360 GmbH", email = "oss@encircle360.com" }]
-description = "Tools that validate, tag and update the erpnext_germanized image recipe"
+description = "Tools that validate, tag and update the ERP-Germany image recipe"
 requires-python = ">=3.14"
 readme = "README.md"
 license = "Apache-2.0"
@@ -12,10 +12,10 @@ license-files = ["LICENSE"]
 dependencies = []
 
 [project.urls]
-Homepage = "https://github.com/encircle360-oss/erpnext_germanized"
-Repository = "https://github.com/encircle360-oss/erpnext_germanized.git"
-Documentation = "https://github.com/encircle360-oss/erpnext_germanized#readme"
-Issues = "https://github.com/encircle360-oss/erpnext_germanized/issues"
+Homepage = "https://github.com/encircle360-oss/erp-germany"
+Repository = "https://github.com/encircle360-oss/erp-germany.git"
+Documentation = "https://github.com/encircle360-oss/erp-germany#readme"
+Issues = "https://github.com/encircle360-oss/erp-germany/issues"
 
 [tool.ruff]
 line-length = 110

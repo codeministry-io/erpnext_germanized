@@ -40,8 +40,10 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
-  IMAGE: ghcr.io/encircle360-oss/erpnext_germanized
-  LOCAL_TAG: erpnext_germanized:ci
+  # The publish job pushes the same index under the tags of every name of the image (IMAGES in germanized/tags.py);
+  # the builds push to the current name.
+  IMAGE: ghcr.io/encircle360-oss/erp-germany
+  LOCAL_TAG: erp-germany:ci
   # The most megabytes of compressed layers a release of one app of OWN_APPS may add to the image before it.
   LAYER_LIMIT_MB: 60
 
@@ -50,7 +52,7 @@ jobs:
     name: Build and test (${{ matrix.arch }})
     # Pull requests, runs by hand and forks build and test without publishing, with a token that can write
     # nothing but the scan.
-    if: github.event_name != 'push' || github.repository != 'encircle360-oss/erpnext_germanized'
+    if: github.event_name != 'push' || github.repository != 'encircle360-oss/erp-germany'
     # Each platform builds natively on its own runner: under emulation the bench build of one platform takes
     # hours, and the site test would not show whether the apps run on that platform. ubuntu-26.04-arm has the
     # Docker of ubuntu-latest: the check of the pushed image reads the image ID, which depends on the image
@@ -62,14 +64,16 @@ jobs:
           - arch: amd64
             platform: linux/amd64
             runner: ubuntu-latest
-            build-cache: ghcr.io/encircle360-oss/erpnext_germanized:buildcache
+            build-cache: ghcr.io/encircle360-oss/erp-germany:buildcache
+            former-build-cache: ghcr.io/encircle360-oss/erpnext_germanized:buildcache
             scan-category: trivy-image
             # The layer design does not depend on the platform; one check is enough.
             check-layers: true
           - arch: arm64
             platform: linux/arm64
             runner: ubuntu-26.04-arm
-            build-cache: ghcr.io/encircle360-oss/erpnext_germanized:buildcache-arm64
+            build-cache: ghcr.io/encircle360-oss/erp-germany:buildcache-arm64
+            former-build-cache: ghcr.io/encircle360-oss/erpnext_germanized:buildcache-arm64
             scan-category: trivy-image-arm64
             check-layers: false
     runs-on: ${{ matrix.runner }}
@@ -94,6 +98,7 @@ jobs:
           platform: ${{ matrix.platform }}
           local-tag: ${{ env.LOCAL_TAG }}
           build-cache: ${{ matrix.build-cache }}
+          former-build-cache: ${{ matrix.former-build-cache }}
           scan-category: ${{ matrix.scan-category }}
 
       - name: Write the summary
@@ -143,7 +148,7 @@ jobs:
     # Only pushes publish: to main, and of a release tag after release.yml has checked it. A called workflow
     # sees the event of its caller. Each platform is pushed by digest only; the job publish names both under
     # the tags once both have passed the site test.
-    if: github.event_name == 'push' && github.repository == 'encircle360-oss/erpnext_germanized'
+    if: github.event_name == 'push' && github.repository == 'encircle360-oss/erp-germany'
     strategy:
       # A release is published for both platforms or for none.
       fail-fast: true
@@ -152,12 +157,14 @@ jobs:
           - arch: amd64
             platform: linux/amd64
             runner: ubuntu-latest
-            build-cache: ghcr.io/encircle360-oss/erpnext_germanized:buildcache
+            build-cache: ghcr.io/encircle360-oss/erp-germany:buildcache
+            former-build-cache: ghcr.io/encircle360-oss/erpnext_germanized:buildcache
             scan-category: trivy-image
           - arch: arm64
             platform: linux/arm64
             runner: ubuntu-26.04-arm
-            build-cache: ghcr.io/encircle360-oss/erpnext_germanized:buildcache-arm64
+            build-cache: ghcr.io/encircle360-oss/erp-germany:buildcache-arm64
+            former-build-cache: ghcr.io/encircle360-oss/erpnext_germanized:buildcache-arm64
             scan-category: trivy-image-arm64
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 120
@@ -192,6 +199,7 @@ jobs:
           platform: ${{ matrix.platform }}
           local-tag: ${{ env.LOCAL_TAG }}
           build-cache: ${{ matrix.build-cache }}
+          former-build-cache: ${{ matrix.former-build-cache }}
           push-to: ${{ env.IMAGE }}
           cache-to: type=registry,ref=${{ matrix.build-cache }},mode=max,ignore-error=true
           # The stage debian-updates lists the updates Debian has for the packages of base; from the cache the
@@ -236,14 +244,15 @@ jobs:
         with:
           image: ${{ env.LOCAL_TAG }}
           format: spdx-json
-          artifact-name: erpnext_germanized-${{ matrix.arch }}.spdx.json
+          artifact-name: erp-germany-${{ matrix.arch }}.spdx.json
           upload-release-assets: false
 
   publish:
     name: Publish the image
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # The first push under a name copies the layers of both images into its repository.
+    timeout-minutes: 30
     permissions:
       contents: read
       packages: write # push the index under the tags
@@ -311,6 +320,8 @@ jobs:
               annotation_args+=(--annotation "index:org.opencontainers.image.$key=$value")
             fi
           done
+          # One index for every tag, also those of the former name: buildx copies the images into each repository
+          # and pushes the same index, so every name gives the same digests.
           docker buildx imagetools create "${tag_args[@]}" "${annotation_args[@]}" "${digests[@]}"
 
           # The index has to name exactly the two tested images, one per platform.
@@ -323,10 +334,18 @@ jobs:
             echo "::error::${tags[0]} does not name exactly the tested images of linux/amd64 and linux/arm64."
             exit 1
           fi
+          index=$(jq --raw-output .digest <<< "$manifest")
+          for tag in "${tags[@]:1}"; do
+            digest=$(docker buildx imagetools inspect --format '{{json .Manifest}}' "$tag" | jq --raw-output .digest)
+            if [[ $digest != "$index" ]]; then
+              echo "::error::$tag is $digest, not the index $index of ${tags[0]}."
+              exit 1
+            fi
+          done
 
           # gh attestation verify looks the attestation up by the digest a reference resolves to: the index for
           # a tag, one image for the digest of its platform. One attestation names all three.
-          for digest in "$(jq --raw-output .digest <<< "$manifest")" "${digests[@]#"$IMAGE@"}"; do
+          for digest in "$index" "${digests[@]#"$IMAGE@"}"; do
             printf '%s  %s\n' "${digest#sha256:}" "$IMAGE"
           done > "$RUNNER_TEMP/attestation-subjects"
 
