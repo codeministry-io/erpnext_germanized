@@ -28,6 +28,7 @@ Alle nennenswerten Änderungen an ERP-Germany stehen in dieser Datei. Das Format
 ### Behoben
 
 - Seit dem Umbenennen des Repositories hätten Pushes auf `main` und Release-Tags kein Image veröffentlicht: Die Workflows Image und Release prüften den alten Namen des Repositories. Sie prüfen jetzt `encircle360-oss/erp-germany`.
+- Ein Build ohne Cache brach auf beiden Plattformen im Site-Test ab: Beim Installieren von ERPNext (`holidays~=0.87`) holte bench holidays 0.110, das `python-dateutil>=4` verlangt, und hob python-dateutil auf 4.0.0, obwohl Frappe `python-dateutil~=2.9.0.post0` und botocore `<3.0.0` verlangen; `pip check` meldete beides. bench installiert jede App mit einem eigenen `uv pip install`, das die Anforderungen von Frappe nicht sieht. Die Stufe `builder` schreibt deshalb die Abhängigkeiten aus der `pyproject.toml` von Frappe zum Tag `FRAPPE_BRANCH` als Constraints und nennt sie in `UV_CONSTRAINT` (`python -m erp_germany_tools.constraints`); jedes `uv pip install` von `bench init` und `bench get-app` hält sich daran, und holidays bleibt bei 0.109. Die Constraints folgen dem Pin von Frappe und kommen nicht ins Image, siehe [Architektur](docs/architektur.md#appsjson-im-build).
 
 ## [16.61.0-28] - 2026-12-03
 
