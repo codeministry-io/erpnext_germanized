@@ -20,6 +20,8 @@
 # - apps.json comes in through a bind mount instead of a build secret, split by the stage app-lists into core.json
 #   and own.json, so that BuildKit keys the cache on the pins; CACHE_BUST is gone. builder runs bench init with
 #   core.json, every app but those of OWN_APPS in erp_germany_tools/apps.py
+# - builder writes the dependencies of Frappe's pyproject.toml as constraints and names them in UV_CONSTRAINT, so
+#   that no app installed after Frappe moves a package past Frappe's range (erp_germany_tools/constraints.py)
 # - the stage core prunes and moves the bench of builder as the image takes it; the stage own adds the apps of
 #   own.json to it with bench get-app and one bench build and keeps only what they add, change or remove
 #   (python -m erp_germany_tools bench-delta). backend copies the bench of core in one layer and that difference in
@@ -238,6 +240,22 @@ USER frappe
 
 ARG FRAPPE_BRANCH=v16.61.0
 ARG FRAPPE_PATH=https://github.com/frappe/frappe
+
+# Not in frappe_docker: bench installs every app with a uv pip install of its own, which resolves only the
+# requirements of that app and can move a package that Frappe pins past Frappe's range. The dependencies of
+# Frappe's pyproject.toml at FRAPPE_BRANCH become the constraints of every uv pip install in this stage and in
+# the stages core and own, which start from it; the image itself does not take them. The clone fetches no file
+# but pyproject.toml, and the tool comes in through a bind mount of its two files, so that only a change of these
+# or of the pin of Frappe runs the step again.
+RUN --mount=type=bind,source=erp_germany_tools/__init__.py,target=/opt/tools/erp_germany_tools/__init__.py \
+  --mount=type=bind,source=erp_germany_tools/constraints.py,target=/opt/tools/erp_germany_tools/constraints.py \
+  git clone --quiet --depth=1 --filter=blob:none --no-checkout --branch="${FRAPPE_BRANCH}" "${FRAPPE_PATH}" \
+    /tmp/frappe && \
+  git -C /tmp/frappe show HEAD:pyproject.toml > /tmp/frappe-pyproject.toml && \
+  PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=/opt/tools \
+  python3 -m erp_germany_tools.constraints /tmp/frappe-pyproject.toml > /home/frappe/frappe-constraints.txt && \
+  rm -rf /tmp/frappe /tmp/frappe-pyproject.toml
+ENV UV_CONSTRAINT=/home/frappe/frappe-constraints.txt
 
 # Apply group permissions after app installation and cleanup, before the runtime COPY.
 # This instruction is upstream's apart from the source of apps.json, which is core.json from the stage app-lists
