@@ -3,7 +3,7 @@ example fork they use, the same one in every test."""
 
 import pytest
 
-from germanized.apps import FORKS
+from erp_germany_tools.apps import FORKS
 
 EXAMPLE_FORK = "https://github.com/encircle360-oss/erpnext_germany"
 EXAMPLE_UPSTREAM = "https://github.com/alyf-de/erpnext_germany"

@@ -27,7 +27,7 @@ jobs:
           python-version: '3.14'
 
       - name: Check the tag against apps.json
-        run: python -m germanized release-check --ref "$GITHUB_REF"
+        run: python -m erp_germany_tools release-check --ref "$GITHUB_REF"
 
   image:
     name: Image
@@ -68,7 +68,7 @@ jobs:
           # The tags the image was pushed with; a newer release keeps the moving tags it holds.
           TAGS: ${{ needs.image.outputs.tags }}
         run: |
-          python -m germanized summary --tags "$TAGS" > "$RUNNER_TEMP/notes.md"
+          python -m erp_germany_tools summary --tags "$TAGS" > "$RUNNER_TEMP/notes.md"
           if [[ -f CHANGELOG.md ]]; then
             # The section whose heading starts with this version, such as "## [16.60.0-1] - 2026-11-20".
             awk -v version="${GITHUB_REF_NAME#v}" '

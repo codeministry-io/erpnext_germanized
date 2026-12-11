@@ -1,6 +1,6 @@
 import pytest
 
-from germanized.containerfile import (
+from erp_germany_tools.containerfile import (
 	PIN_ARGS,
 	Download,
 	arg_default,

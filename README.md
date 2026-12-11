@@ -47,9 +47,7 @@ Die Boten für digitale Souveränität in deutschen Unternehmen: [Bankbote](http
 
 > **Status: erstes Release, frühes Stadium.** Das Image `ghcr.io/encircle360-oss/erp-germany:16.61.0-29` enthält alle Apps aus der Tabelle unten und besteht den Site-Test der CI. Es ist für Tests und erste Installationen gedacht; Rückmeldungen über Issues, Discussions oder Matrix sind willkommen, siehe [Roadmap](docs/roadmap.md).
 
-> **Neuer Name.** Bis 16.61.0-28 hieß das Projekt erpnext_germanized und sein Image `ghcr.io/encircle360-oss/erpnext_germanized`. Ab 16.61.0-29 erscheint das Image als `ghcr.io/encircle360-oss/erp-germany`. Für eine Übergangszeit erscheint es zusätzlich unter dem alten Namen, mit denselben Tags und denselben Digests. Bitte stelle die Image-Referenz in `compose.yaml` oder unter `image.repository` des Helm-Charts auf den neuen Namen um, siehe [Betrieb](docs/betrieb.md#neuer-name-des-images). Wann der alte Name keine Images mehr bekommt, kündigt der [Changelog](CHANGELOG.md) an.
-
-ERP-Germany (früher erpnext_germanized) ist ERPNext für deutsche Unternehmen als fertiges Container-Image: Frappe, ERPNext und HRMS mit Steuerbote, Briefbote, Bankbote und Automatisierungsbote, dazu Frappe Insights und Frappe CRM sowie die deutschen Apps von ALYF, in einem versionierten Image für die GitHub Container Registry.
+ERP-Germany ist ERPNext für deutsche Unternehmen als fertiges Container-Image: Frappe, ERPNext und HRMS mit Steuerbote, Briefbote, Bankbote und Automatisierungsbote, dazu Frappe Insights und Frappe CRM sowie die deutschen Apps von ALYF, in einem versionierten Image für die GitHub Container Registry.
 
 Steuermeldungen an ELSTER übernimmt die enthaltene App [Steuerbote](https://github.com/encircle360-oss/steuerbote): Umsatzsteuer-Voranmeldung, Dauerfristverlängerung und Zusammenfassende Meldung, Umsatzsteuer-, Körperschaftsteuer- und Gewerbesteuererklärung und E-Bilanz, dazu den Jahresabschluss mit der Offenlegung für das Unternehmensregister. Die Übermittlung über ERiC geht nur mit `linux/amd64`. Steuerbote verweist in seinem README umgekehrt auf dieses Image.
 
@@ -65,7 +63,7 @@ Geschäftsvorfälle in ERPNext nach Regeln automatisieren soll die optionale App
 - **Deutsche Apps.** Registerangaben, Prüfung der USt-IdNr., Summen- und Saldenliste, DATEV-Export, E-Rechnungen nach XRechnung und ZUGFeRD, Bankanbindung, elektronische Kontoauszüge, die Steuermeldungen an ELSTER von der Umsatzsteuer-Voranmeldung bis zur E-Bilanz und Druckformate nach DIN 5008 kommen als eigene Apps dazu, siehe [Enthaltene Apps](#enthaltene-apps).
 - **Versionen aus `apps.json`.** Jede App ist auf ein Release-Tag gepinnt, nie auf einen Branch. `apps.json` ist die einzige Liste der Apps. Das Tag von Frappe steht als Vorgabe von `FRAPPE_BRANCH` im `Containerfile`.
 - **Updates durch Tag-Wechsel.** Ein Update ist ein anderes Image-Tag und danach `bench migrate`. Sites, Dateien und Datenbank liegen in Volumes und bleiben erhalten.
-- **Flow ohne Handgriffe.** Im Container des Webservers startet das Image den Flow-Server von Frappe, den das Agenten-Modul Flow ab Frappe v16.60.0 braucht, und startet ihn neu, wenn er endet, auch nach jedem Neustart des Containers. Mit docker compose erreichen ihn auch Worker und Scheduler; auf Kubernetes mit dem Helm-Chart nur der Pod des Webservers. `GERMANIZED_FLOW_SERVER=off` schaltet das ab, siehe [Betrieb](docs/betrieb.md#flow-server).
+- **Flow ohne Handgriffe.** Im Container des Webservers startet das Image den Flow-Server von Frappe, den das Agenten-Modul Flow ab Frappe v16.60.0 braucht, und startet ihn neu, wenn er endet, auch nach jedem Neustart des Containers. Mit docker compose erreichen ihn auch Worker und Scheduler; auf Kubernetes mit dem Helm-Chart nur der Pod des Webservers. `ERP_GERMANY_FLOW_SERVER=off` schaltet das ab, siehe [Betrieb](docs/betrieb.md#flow-server).
 - **Site-Test in der CI.** Vor jeder Veröffentlichung installiert die CI alle Apps auf einer frischen Site, druckt mit wkhtmltopdf und mit Chromium die Formate von ERPNext, Briefbote und Steuerbote und prüft, dass das Backend antwortet. Ein Image, das den Test nicht besteht, wird nicht veröffentlicht.
 - **SBOM und Provenance.** Zu jedem veröffentlichten Image erzeugt die CI eine Stückliste der enthaltenen Pakete (SBOM) und eine signierte Herkunftsangabe (Build Provenance), die `gh attestation verify` prüft.
 - **`linux/amd64` und `linux/arm64`.** Releases nach 16.60.0-12 und `main` gibt es für beide Plattformen: Ihre Tags nennen einen Index mit je einem Image, und Docker wählt das passende. Die Releases bis 16.60.0-12 gibt es nur für `linux/amd64`. Die CI baut jede Plattform nativ und lässt den Site-Test auf jeder laufen. ERiC für Steuerbote gibt es nur für Linux x86_64: Prüfen, Testsenden und Senden über ERiC gehen nur mit `linux/amd64`, die Abgabe als XML-Datei über Mein ELSTER geht auch mit `linux/arm64`, siehe [Steuerbote](docs/apps.md#steuerbote).
@@ -147,7 +145,7 @@ Schema, Release-Prozess und die Bedeutung der beweglichen Tags beschreibt [Versi
 Wer andere Apps oder Versionen braucht, baut das Image selbst. Dafür braucht es Docker mit Buildx und Python 3.14.
 
 1. Repository forken und klonen.
-2. `apps.json` anpassen: Apps hinzufügen, entfernen oder andere Tags eintragen. `python3 -m germanized validate` prüft die Datei.
+2. `apps.json` anpassen: Apps hinzufügen, entfernen oder andere Tags eintragen. `python3 -m erp_germany_tools validate` prüft die Datei.
 3. Bauen und testen:
 
    ```bash

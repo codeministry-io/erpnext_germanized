@@ -57,7 +57,7 @@ done
 
 cd "$(dirname "$0")"
 
-python3 -m germanized validate
+python3 -m erp_germany_tools validate
 
 # A download of the sources without git history builds as version dev.
 version=$(git describe --tags --always --dirty 2>/dev/null || echo dev)

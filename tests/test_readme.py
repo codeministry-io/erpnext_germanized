@@ -2,8 +2,8 @@ import re
 
 import pytest
 
-from germanized.apps import App
-from germanized.readme import check, update
+from erp_germany_tools.apps import App
+from erp_germany_tools.readme import check, update
 
 FRAPPE_TAG = "v16.60.2"
 APPS = (

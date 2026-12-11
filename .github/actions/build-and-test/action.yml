@@ -16,12 +16,6 @@ inputs:
   build-cache:
     description: The registry reference of the build cache, which the build reads
     required: true
-  former-build-cache:
-    description: >-
-      The build cache under the former name of the image, which the build reads after build-cache, so that a
-      build without a cache under the current name reuses the layers of the last release; empty reads none
-    required: false
-    default: ''
   push-to:
     description: The repository the build also pushes the image to, by digest without a tag; empty pushes none
     required: false
@@ -60,7 +54,7 @@ runs:
 
     - name: Validate apps.json
       shell: bash
-      run: python -m germanized validate
+      run: python -m erp_germany_tools validate
 
     - name: Plan the build
       id: plan
@@ -104,9 +98,7 @@ runs:
         platforms: ${{ inputs.platform }}
         build-args: |
           VERSION=${{ steps.plan.outputs.version }}
-        cache-from: |
-          type=registry,ref=${{ inputs.build-cache }}
-          ${{ inputs.former-build-cache && format('type=registry,ref={0}', inputs.former-build-cache) || '' }}
+        cache-from: type=registry,ref=${{ inputs.build-cache }}
         cache-to: ${{ inputs.cache-to }}
         no-cache-filters: ${{ inputs.no-cache-filters }}
         # The provenance comes from the attestation of the pushed image.

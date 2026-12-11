@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from germanized.__main__ import main
+from erp_germany_tools.__main__ import main
 
 APPS_JSON = (
 	"[\n"
@@ -44,7 +44,6 @@ README = """\
 """
 SHA = "0123456789abcdef0123456789abcdef01234567"
 IMAGE = "ghcr.io/encircle360-oss/erp-germany"
-FORMER_IMAGE = "ghcr.io/encircle360-oss/erpnext_germanized"
 
 
 @pytest.fixture
@@ -114,34 +113,24 @@ def test_an_unreadable_file_is_an_error(repo, capsys):
 
 def test_tags_prints_the_tags_of_main_separated_by_commas(repo, capsys):
 	assert main(["tags", "--ref", "refs/heads/main", "--sha", SHA]) == 0
-	assert capsys.readouterr().out == (
-		f"{IMAGE}:main,{IMAGE}:main-0123456,{FORMER_IMAGE}:main,{FORMER_IMAGE}:main-0123456\n"
-	)
+	assert capsys.readouterr().out == f"{IMAGE}:main,{IMAGE}:main-0123456\n"
 
 
 def test_tags_prints_the_tags_of_a_release(repo, capsys):
 	assert main(["tags", "--ref", "refs/tags/v16.60.0-2", "--sha", SHA]) == 0
-	assert capsys.readouterr().out == (
-		f"{IMAGE}:16.60.0-2,{IMAGE}:16.60.0,{IMAGE}:16,{IMAGE}:latest,"
-		f"{FORMER_IMAGE}:16.60.0-2,{FORMER_IMAGE}:16.60.0,{FORMER_IMAGE}:16,{FORMER_IMAGE}:latest\n"
-	)
+	assert capsys.readouterr().out == f"{IMAGE}:16.60.0-2,{IMAGE}:16.60.0,{IMAGE}:16,{IMAGE}:latest\n"
 
 
 def test_tags_leaves_the_moving_tags_to_newer_releases(repo, capsys):
 	existing = "v16.59.0-1\nv16.59.0-2\nv16.60.0-1\n"
 	assert main(["tags", "--ref", "refs/tags/v16.59.0-2", "--sha", SHA, "--existing", existing]) == 0
-	assert capsys.readouterr().out == (
-		f"{IMAGE}:16.59.0-2,{IMAGE}:16.59.0,{FORMER_IMAGE}:16.59.0-2,{FORMER_IMAGE}:16.59.0\n"
-	)
+	assert capsys.readouterr().out == f"{IMAGE}:16.59.0-2,{IMAGE}:16.59.0\n"
 
 
 def test_tags_takes_the_existing_release_tags_separated_by_commas(repo, capsys):
 	existing = "v16.60.0-1,v16.60.0-2"
 	assert main(["tags", "--ref", "refs/tags/v16.60.0-2", "--sha", SHA, "--existing", existing]) == 0
-	assert capsys.readouterr().out == (
-		f"{IMAGE}:16.60.0-2,{IMAGE}:16.60.0,{IMAGE}:16,{IMAGE}:latest,"
-		f"{FORMER_IMAGE}:16.60.0-2,{FORMER_IMAGE}:16.60.0,{FORMER_IMAGE}:16,{FORMER_IMAGE}:latest\n"
-	)
+	assert capsys.readouterr().out == f"{IMAGE}:16.60.0-2,{IMAGE}:16.60.0,{IMAGE}:16,{IMAGE}:latest\n"
 
 
 def test_tags_prints_an_empty_line_for_refs_that_are_not_pushed(repo, capsys):
@@ -403,7 +392,7 @@ def test_pin_previous_needs_a_previous_release(repo, github, capsys):
 def test_a_command_is_required(repo, capsys):
 	assert main([]) == 1
 	err = capsys.readouterr().err
-	assert err.startswith("usage: python -m germanized")
+	assert err.startswith("usage: python -m erp_germany_tools")
 	assert "the following arguments are required: command" in err
 
 
@@ -413,11 +402,11 @@ def test_usage_errors_exit_with_one(repo, capsys):
 
 
 def test_the_package_runs_as_a_module(repo, monkeypatch, capsys):
-	monkeypatch.setattr(sys, "argv", ["python -m germanized", "validate"])
-	# The tests import germanized.__main__ already; runpy has to execute it afresh.
-	monkeypatch.delitem(sys.modules, "germanized.__main__")
+	monkeypatch.setattr(sys, "argv", ["python -m erp_germany_tools", "validate"])
+	# The tests import erp_germany_tools.__main__ already; runpy has to execute it afresh.
+	monkeypatch.delitem(sys.modules, "erp_germany_tools.__main__")
 	with pytest.raises(SystemExit) as exit_info:
-		runpy.run_module("germanized", run_name="__main__")
+		runpy.run_module("erp_germany_tools", run_name="__main__")
 	assert exit_info.value.code == 0
 	assert capsys.readouterr().out.startswith("apps.json is valid")
 
@@ -465,7 +454,7 @@ def test_release_check_refuses_a_branch(fork_and_branch, capsys):
 	assert capsys.readouterr().err == (
 		"refs/tags/v16.60.0-1 cannot be released:\n"
 		"- briefbote is pinned to the branch main, not to a release; "
-		"python -m germanized bump --write moves it to its newest release\n"
+		"python -m erp_germany_tools bump --write moves it to its newest release\n"
 	)
 
 

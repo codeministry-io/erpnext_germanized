@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from germanized.apps import (
+from erp_germany_tools.apps import (
 	ERPNEXT_URL,
 	FORKS,
 	FRAPPE_URL,

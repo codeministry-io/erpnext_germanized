@@ -42,7 +42,7 @@ jobs:
         run: python -m pytest
 
       - name: Validate apps.json
-        run: python -m germanized validate
+        run: python -m erp_germany_tools validate
 
       - name: Check the app table in the README
-        run: python -m germanized readme --check
+        run: python -m erp_germany_tools readme --check
