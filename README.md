@@ -18,7 +18,7 @@ Freies ERP auf Basis von ERPNext: Buchhaltung, Steuermeldungen an ELSTER, E-Rech
 [![ERPNext 16](https://img.shields.io/badge/ERPNext-16-0089FF)](https://github.com/frappe/erpnext)
 [![Matrix](https://img.shields.io/badge/Matrix-Chat%20beitreten-0dbd8b?logo=matrix&logoColor=white)](https://matrix.to/#/#oss:encircle360.com)
 
-[Enthaltene Apps](#enthaltene-apps) · [Schnellstart](#schnellstart) · [Dokumentation](#dokumentation) · [Community](#mitwirken-und-community)
+[Enthaltene Apps](#enthaltene-apps) · [Schnellstart](#schnellstart) · [Im Einsatz bei](#im-einsatz-bei) · [Dokumentation](#dokumentation) · [Community](#mitwirken-und-community)
 
 <a href="docs/bilder/boten-team.svg"><img src="docs/bilder/boten-team.svg" width="820" alt="Bankbote, Automatisierungsbote, Steuerbote und Briefbote reichen ihre Arbeit von Hand zu Hand weiter: Kontoauszug, Regel, Steuermeldung und Briefe"></a>
 
@@ -90,6 +90,16 @@ Frappe ist das Framework unter allen Apps. Die Apps stehen in der Reihenfolge vo
 | [steuerbote](https://github.com/encircle360-oss/steuerbote) | v0.16.0 | Steuermeldungen aus ERPNext an ELSTER: Umsatzsteuer-Voranmeldung, Dauerfristverlängerung, Zusammenfassende Meldung, Umsatzsteuer-, Körperschaftsteuer- und Gewerbesteuererklärung, E-Bilanz und Jahresabschluss mit Offenlegung für das Unternehmensregister; Übermittlung über ERiC nur mit `linux/amd64`, noch in Entwicklung und nicht einsatzfähig. | AGPL-3.0-or-later |
 
 Was jede App mitbringt und wo sie eingerichtet wird, steht in [Apps](docs/apps.md).
+
+## Im Einsatz bei
+
+<p align="center">
+  <a href="https://encircle360.com/?ref=github-erp-germany"><img src="docs/bilder/adopters/encircle360.png" alt="encircle360 GmbH" width="240"></a>
+  <a href="https://www.perform-me.de/"><img src="docs/bilder/adopters/performme.png" alt="PerformMe Digital GmbH" width="240"></a>
+  <a href="https://codeministry.de/"><img src="docs/bilder/adopters/codeministry.png" alt="Codeministry, Marcello Muscara" width="240"></a>
+</p>
+
+Wer ERP-Germany einsetzt, steht in [ADOPTERS.md](ADOPTERS.md); dort steht auch, wie man sich einträgt.
 
 ## Schnellstart
 
