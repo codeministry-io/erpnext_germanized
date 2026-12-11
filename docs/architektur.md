@@ -93,7 +93,7 @@ Die App `erp_germany` ist die einzige App aus diesem Repository. Sie zeigt in ER
 **Wie sie ins Image kommt.** Das Image holt sie nicht aus einem Repository wie die Apps aus `apps.json`, sondern aus dem Build-Kontext. Ein eigenes `RUN` der Stufe `own` bindet den Ordner `erp_germany/` ein, nach den Apps aus `OWN_APPS` und vor dem Kürzen der Node.js-Pakete, und installiert die App so, wie `bench get-app` es tut:
 
 1. Der Ordner kommt nach `apps/erp_germany`, ohne `__pycache__`.
-2. `env/bin/python -m pip install --editable apps/erp_germany` installiert das Paket in die Python-Umgebung der Bench, wie bench es für jede App tut; Abhängigkeiten hat es keine.
+2. `uv pip install --editable apps/erp_germany --python env/bin/python` installiert das Paket in die Python-Umgebung der Bench, mit demselben Befehl, den bench für jede App nimmt, und unter denselben Constraints aus `UV_CONSTRAINT`; Abhängigkeiten hat es keine.
 3. `sites/apps.txt` bekommt die Zeile `erp_germany`, und `sites/apps.json`, das Verzeichnis der Apps, das bench schreibt, einen Eintrag mit der Version der App. Einen Branch und einen Commit hat dieser Eintrag nicht, denn der Ordner ist kein Git-Repository.
 4. `bench build --apps erp_germany` legt die Assets an; die App hat keine Bundles, nur ihre Bilder und Symbole unter `public/`, die unter `/assets/erp_germany/` erreichbar werden.
 

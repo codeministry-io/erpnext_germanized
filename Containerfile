@@ -339,7 +339,7 @@ RUN --mount=type=bind,source=erp_germany,target=/opt/erp_germany \
   touch /tmp/own-start && \
   cp -r /opt/erp_germany apps/erp_germany && \
   find apps/erp_germany -name __pycache__ -prune -exec rm -rf {} + && \
-  env/bin/python -m pip install --quiet --no-cache-dir --editable apps/erp_germany && \
+  uv pip install --quiet --no-cache --editable apps/erp_germany --python env/bin/python && \
   if [ -n "$(tail -c 1 sites/apps.txt)" ]; then echo >> sites/apps.txt; fi && \
   echo erp_germany >> sites/apps.txt && \
   version=$(env/bin/python -c "import erp_germany; print(erp_germany.__version__)") && \
