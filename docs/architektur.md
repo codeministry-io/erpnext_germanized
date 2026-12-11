@@ -1,6 +1,6 @@
 # Architektur
 
-erpnext_germanized ist ein Rezept für ein Image, keine eigene App. Das Rezept besteht aus `apps.json` mit den Apps und ihren Tags, dem `Containerfile` aus frappe_docker und `build.sh` für den lokalen Build. Ins Image kommt aus diesem Repository nur ein Startskript, `image/germanized-entrypoint.sh`, das den Flow-Server von Frappe neben dem Webserver betreibt; alles andere sind Frappe, die Apps aus `apps.json` und ihre Laufzeit. Diese Seite beschreibt, wie das Image entsteht und was darin steckt. Den Betrieb beschreibt [Betrieb](betrieb.md), Werkzeuge und CI [Entwicklung](entwicklung.md).
+ERP-Germany ist ein Rezept für ein Image, keine eigene App. Das Rezept besteht aus `apps.json` mit den Apps und ihren Tags, dem `Containerfile` aus frappe_docker und `build.sh` für den lokalen Build. Ins Image kommt aus diesem Repository nur ein Startskript, `image/germanized-entrypoint.sh`, das den Flow-Server von Frappe neben dem Webserver betreibt; alles andere sind Frappe, die Apps aus `apps.json` und ihre Laufzeit. Diese Seite beschreibt, wie das Image entsteht und was darin steckt. Den Betrieb beschreibt [Betrieb](betrieb.md), Werkzeuge und CI [Entwicklung](entwicklung.md).
 
 ## Das Rezept und sein Ursprung
 
@@ -79,7 +79,7 @@ Für ein Release nur von Bankbote sind damit 8,1 MB zu laden statt rund 1,38 GB.
 
 **Updates von Debian.** Bisher lief bei jeder Veröffentlichung die ganze Stufe `base` ohne Cache, und mit ihr alles darauf. Jetzt läuft nur `debian-updates` ohne Cache: `apt-get --simulate --with-new-pkgs upgrade` auf `base` listet jedes Paket mit Update als `name=version`. `backend` bindet diese Liste ein und installiert genau diese Versionen, mit `--force-confold`, damit die angepasste Konfiguration von nginx bleibt, und setzt danach die Gruppenrechte von `base` erneut. BuildKit nimmt den Inhalt der Liste in den Schlüssel des Caches auf, die Schicht entsteht also nur neu, wenn Debian neue Updates hat; sie wächst, bis ein neuer Digest des Basis-Images (Dependabot, wöchentlich) `base` neu baut und die Liste wieder leer ist. Debian-Pakete sind damit auf demselben Stand wie bisher. Die Bench wird gegen `base` ohne diese Updates gebaut; innerhalb einer Debian-Version ändern Updates die Schnittstellen der Bibliotheken nicht. bench, yarn und Node.js 24 aus nvm in `base` kommen nicht mehr mit jeder Veröffentlichung neu, sondern mit jedem Neubau von `base`.
 
-**Der Cache trägt die Reproduzierbarkeit.** Gleiche Digests für unveränderte Eingaben gibt es, weil BuildKit die Schichten aus dem Cache nimmt (`ghcr.io/encircle360-oss/erpnext_germanized:buildcache` und `:buildcache-arm64`, `mode=max`), nicht, weil ein neuer Build dieselben Bytes ergäbe. Ein Neubau der Bench mit denselben Pins ergibt wegen Punkt 3 oben andere Dateien. Zeitstempel auf `SOURCE_DATE_EPOCH` zu setzen (`rewrite-timestamp`) hilft dagegen nicht und schadet: Python prüft eine `.pyc`-Datei am Zeitstempel ihrer Quelle, und mit geänderten Zeitstempeln übersetzte jeder Start alle Module neu. Fehlt der Cache, etwa nach dem Löschen des Pakets `buildcache`, oder ändert sich `base`, entstehen die großen Schichten einmal neu, und das nächste Release lädt wieder alles. Die Prüfung der Schichten in der CI (siehe [Entwicklung](entwicklung.md#ci)) baut das Image zweimal aus demselben Cache, mit Bankbote auf dem gepinnten und auf dem vorherigen Release, und schlägt fehl, wenn das zweite mehr als 60 MB komprimierter Schichten braucht, die das erste nicht hat.
+**Der Cache trägt die Reproduzierbarkeit.** Gleiche Digests für unveränderte Eingaben gibt es, weil BuildKit die Schichten aus dem Cache nimmt (`ghcr.io/encircle360-oss/erp-germany:buildcache` und `:buildcache-arm64`, `mode=max`; für eine Übergangszeit lesen die Builds danach auch die Caches unter dem früheren Namen `ghcr.io/encircle360-oss/erpnext_germanized`, damit ein Build ohne Cache unter dem neuen Namen die Schichten des letzten Releases übernimmt), nicht, weil ein neuer Build dieselben Bytes ergäbe. Ein Neubau der Bench mit denselben Pins ergibt wegen Punkt 3 oben andere Dateien. Zeitstempel auf `SOURCE_DATE_EPOCH` zu setzen (`rewrite-timestamp`) hilft dagegen nicht und schadet: Python prüft eine `.pyc`-Datei am Zeitstempel ihrer Quelle, und mit geänderten Zeitstempeln übersetzte jeder Start alle Module neu. Fehlt der Cache, etwa nach dem Löschen des Pakets `buildcache`, oder ändert sich `base`, entstehen die großen Schichten einmal neu, und das nächste Release lädt wieder alles. Die Prüfung der Schichten in der CI (siehe [Entwicklung](entwicklung.md#ci)) baut das Image zweimal aus demselben Cache, mit Bankbote auf dem gepinnten und auf dem vorherigen Release, und schlägt fehl, wenn das zweite mehr als 60 MB komprimierter Schichten braucht, die das erste nicht hat.
 
 Was bleibt, wie es war: dieselben Apps in denselben Versionen, dieselben Pfade (`/home/frappe/frappe-bench`, Assets unter `assets`, `sites/assets` als Link, den `entrypoint.sh` beim Start anlegt), dieselben Volumes, derselbe Entrypoint und Befehl.
 
@@ -87,12 +87,12 @@ Was bleibt, wie es war: dieselben Apps in denselben Versionen, dieselben Pfade (
 
 | Label | Inhalt |
 |---|---|
-| `org.opencontainers.image.source` | `https://github.com/encircle360-oss/erpnext_germanized` |
-| `org.opencontainers.image.url` | `https://github.com/encircle360-oss/erpnext_germanized` |
-| `org.opencontainers.image.documentation` | `https://github.com/encircle360-oss/erpnext_germanized#readme` |
+| `org.opencontainers.image.source` | `https://github.com/encircle360-oss/erp-germany` |
+| `org.opencontainers.image.url` | `https://github.com/encircle360-oss/erp-germany` |
+| `org.opencontainers.image.documentation` | `https://github.com/encircle360-oss/erp-germany#readme` |
 | `org.opencontainers.image.vendor` | `encircle360 GmbH` |
 | `org.opencontainers.image.authors` | `encircle360 GmbH and contributors <oss@encircle360.com>` |
-| `org.opencontainers.image.title` | `erpnext_germanized` |
+| `org.opencontainers.image.title` | `ERP-Germany` |
 | `org.opencontainers.image.description` | eine Zeile auf Englisch |
 | `org.opencontainers.image.licenses` | `Apache-2.0 AND MIT AND GPL-3.0-only AND GPL-3.0-or-later AND AGPL-3.0-only AND AGPL-3.0-or-later`: das Rezept (Apache-2.0, das `Containerfile` MIT) und die Apps im Image; Einzelheiten nennt das [README](../README.md#lizenz) |
 | `org.opencontainers.image.version` | aus dem Build-Argument `VERSION`, Vorgabe `dev`; `build.sh` setzt es auf die Ausgabe von `git describe --tags --always --dirty`, die CI bei einem Release auf das Tag und sonst ebenfalls auf `git describe` |
@@ -159,7 +159,7 @@ Der Site-Test startet den Socket.IO-Server, lädt jede `realtime/handlers.js` de
 
 ## Woher das Deutsche kommt
 
-erpnext_germanized übersetzt nichts selbst und ändert keine App. Die deutschen Teile kommen aus Frappe, ERPNext und den Apps:
+ERP-Germany übersetzt nichts selbst und ändert keine App. Die deutschen Teile kommen aus Frappe, ERPNext und den Apps:
 
 - **Oberfläche.** Frappe, ERPNext und HRMS bringen ihre deutsche Übersetzung als `locale/de.po` mit. Sie entsteht in der Community über [Crowdin](https://crowdin.com/project/frappe). Die Apps von ALYF haben eigene Dateien `locale/de.po`, Steuerbote `steuerbote/translations/de.csv`, Briefbote `briefbote/translations/de.csv`, Bankbote `bankbote/translations/de.csv` und Automatisierungsbote `automatisierungsbote/translations/de.csv`. Die Sprache gilt für die ganze Site in den Systemeinstellungen und kann je Benutzer abweichen.
 - **Formate.** Wählt man im Einrichtungsassistenten das Land Deutschland, übernimmt Frappe dessen Vorgaben: Datum `dd.mm.yyyy`, Uhrzeit `HH:mm`, Zahlen `#.###,##`, Währung EUR und Zeitzone Europe/Berlin (`frappe/geo/country_info.json`).

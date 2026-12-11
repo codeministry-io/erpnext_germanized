@@ -4,6 +4,17 @@ Diese Seite beschreibt, wie das Image läuft: mit docker compose nach [examples/
 
 Die Befehle unten laufen im Verzeichnis mit `compose.yaml`. `<site>` steht für den Namen der Site, im Beispiel `erp.localhost`.
 
+## Neuer Name des Images
+
+Bis 16.61.0-28 hieß das Projekt erpnext_germanized und sein Image `ghcr.io/encircle360-oss/erpnext_germanized`. Ab 16.61.0-29 heißt das Image `ghcr.io/encircle360-oss/erp-germany`. Für eine Übergangszeit veröffentlicht die CI jedes Image auch unter dem alten Namen, mit denselben Tags und denselben Digests: `ghcr.io/encircle360-oss/erpnext_germanized:16.61.0-29` ist dasselbe Image wie `ghcr.io/encircle360-oss/erp-germany:16.61.0-29`. Mit welchem Release der alte Name keine Images mehr bekommt, kündigt der [Changelog](../CHANGELOG.md) vorher an.
+
+Wer das Image unter dem alten Namen bezieht, stellt die Image-Referenz um:
+
+- **docker compose:** unter `x-erpnext` `image: ghcr.io/encircle360-oss/erp-germany:<tag>` eintragen, dann `docker compose pull` und `docker compose up -d`. Den Projektnamen (`name` oben in der Datei) nicht ändern, siehe unten: Nach ihm heißen die Volumes, und unter einem anderen Namen legt docker compose neue, leere Volumes an.
+- **Kubernetes:** `image.repository: ghcr.io/encircle360-oss/erp-germany` in den Werten des Helm-Charts, dann `helm upgrade` wie unter [Auf Kubernetes](#auf-kubernetes).
+
+Bleibt das Tag dasselbe, bleibt auch das Image dasselbe, und `bench migrate` ist nicht nötig. Den Umstieg mit einem Update zu verbinden geht ebenso, dann gelten die Schritte unter [Updates](#updates). Wie man die Herkunftsangabe eines Images unter beiden Namen prüft, steht in [Versionierung](versionierung.md#wie-nutzer-pinnen).
+
 ## Dienste
 
 Alle Dienste mit Ausnahme von Datenbank und Redis laufen aus demselben Image, nur mit anderem Befehl. Das Beispiel übernimmt Aufbau und Befehle aus `pwd.yml` von [frappe_docker](https://github.com/frappe/frappe_docker) v4.2.0.
@@ -38,7 +49,7 @@ Einstellungen im Beispiel:
 - **Image und Tag** stehen einmal unter `x-erpnext`, Site-Name und Passwörter einmal unter `x-site`. Für eine dauerhafte Installation gehört dort ein volles Tag wie `16.60.0-1` hin, siehe [Versionierung](versionierung.md#wie-nutzer-pinnen).
 - **Der Name der Site** ist `erp.localhost`. Soll die Site unter einer eigenen Domain laufen, ist es am einfachsten, die Site von Anfang an nach der Domain zu nennen, etwa `erp.example.com`. bench hat keinen Befehl, der eine Site umbenennt.
 - **Passwörter** setzt `create-site` nur beim Anlegen der Site, MariaDB das Root-Passwort nur beim ersten Start. Das Passwort des Administrators ändert danach `bench --site <site> set-admin-password`.
-- **Projektname** ist `erpnext_germanized` (Feld `name` oben in der Datei). Die Volumes heißen deshalb etwa `erpnext_germanized_sites`, gleich in welchem Verzeichnis die Datei liegt.
+- **Projektname** ist `erpnext_germanized` (Feld `name` oben in der Datei), der frühere Name des Projekts. Die Volumes heißen deshalb etwa `erpnext_germanized_sites`, gleich in welchem Verzeichnis die Datei liegt. Der Projektname bleibt so, damit eine bestehende Installation, die das Beispiel neu übernimmt, ihre Volumes und damit ihre Daten behält.
 
 ## Auf Kubernetes
 
@@ -47,8 +58,8 @@ Für Kubernetes gibt es das offizielle Helm-Chart [frappe/helm](https://github.c
 ```yaml
 # custom-values.yaml for the chart erpnext 8.0.93
 image:
-  repository: ghcr.io/encircle360-oss/erpnext_germanized
-  tag: "16.60.0-1"
+  repository: ghcr.io/encircle360-oss/erp-germany
+  tag: "16.61.0-29"
   pullPolicy: IfNotPresent
 
 persistence:

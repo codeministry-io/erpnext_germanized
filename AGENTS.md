@@ -20,7 +20,7 @@ Der Einsatz von Coding-Agenten ist in diesem Projekt ausdrücklich erlaubt, für
 7. **Upstream zuerst.** Keine Patches an Apps im Image. Ein Fehler einer App wird beim Projekt gemeldet. Wiegt er im Betrieb schwer, darf das Image die App vorübergehend aus einem Fork in `FORKS` bauen, der genau die Korrektur trägt, die beim Projekt als Pull Request liegt, bis ein Release sie enthält.
 8. **Keine neuen Abhängigkeiten ohne Grund.** Die Werkzeuge bleiben bei der Standardbibliothek. Was für die Entwicklung dazukommt, wird exakt gepinnt und begründet.
 9. **Fremder Code nur mit Herkunft und Lizenz.** Übernommene Dateien nennen ihre Quelle und behalten ihre Lizenz unter `LICENSES/`.
-10. **Prüfen, was sicher prüfbar ist:** `pre-commit run --all-files`, `pytest`, `python -m germanized validate`, `python -m germanized readme --check`, bei Änderungen am Image `./build.sh` und `./tests/site/run.sh erpnext_germanized:local`.
+10. **Prüfen, was sicher prüfbar ist:** `pre-commit run --all-files`, `pytest`, `python -m germanized validate`, `python -m germanized readme --check`, bei Änderungen am Image `./build.sh` und `./tests/site/run.sh erp-germany:local`.
 
 ## Wiederkehrende Aufgaben
 

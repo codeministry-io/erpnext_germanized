@@ -1,6 +1,6 @@
 # Versionierung
 
-Diese Seite beschreibt, wie Releases von erpnext_germanized heißen, welche Image-Tags daraus entstehen, was eine Revision ändert und wie ein Release entsteht. Wie ein Update im Betrieb abläuft, steht in [Betrieb](betrieb.md#updates).
+Diese Seite beschreibt, wie Releases von ERP-Germany heißen, welche Image-Tags daraus entstehen, was eine Revision ändert und wie ein Release entsteht. Wie ein Update im Betrieb abläuft, steht in [Betrieb](betrieb.md#updates).
 
 ## Das Schema
 
@@ -21,7 +21,7 @@ Ein Release ist ein Git-Tag der Form `v<ERPNext-Version>-<Revision>`, etwa `v16.
 | Push des Git-Tags `v16.60.0-1` | `16.60.0-1`, dazu `16.60.0`, `16` und `latest`, soweit kein neueres Release sie trägt |
 | Pull Request, Lauf von Hand oder anderer Branch | keine; das Image wird gebaut und getestet, aber nicht veröffentlicht |
 
-`<sha7>` sind die ersten sieben Zeichen des Commits. Alle Tags gehören zu `ghcr.io/encircle360-oss/erpnext_germanized`. Veröffentlicht wird nur aus Pushes, auf `main` oder eines Release-Tags; ein Lauf von Hand baut und testet nur.
+`<sha7>` sind die ersten sieben Zeichen des Commits. Alle Tags gehören zu `ghcr.io/encircle360-oss/erp-germany`. Für eine Übergangszeit bekommt jedes Image dieselben Tags auch unter dem früheren Namen `ghcr.io/encircle360-oss/erpnext_germanized`, unter dem die Releases bis 16.61.0-28 erschienen sind: Die CI schiebt denselben Index unter die Tags beider Namen, jedes Tag hat also unter beiden Namen denselben Digest. `python -m germanized tags` nennt die Tags aller Namen aus `IMAGES` in `germanized/tags.py`, die des neuen Namens zuerst, siehe [Betrieb](betrieb.md#neuer-name-des-images). Veröffentlicht wird nur aus Pushes, auf `main` oder eines Release-Tags; ein Lauf von Hand baut und testet nur.
 
 Bewegliche Tags gehen nur vorwärts. Neuer als ein Release ist eines mit höherer ERPNext-Version oder eine spätere Revision derselben Version. Ein Release bekommt `16.60.0`, `16` und `latest` nur, solange kein neueres Release das jeweilige Tag trägt: Eine spätere Revision einer älteren ERPNext-Version, etwa `v16.60.0-2` nach `v16.61.0-1`, bekommt ihr volles Tag und `16.60.0`, aber weder `16` noch `latest`. Die CI übergibt dafür die Release-Tags des Repositories mit `--existing "$(git tag -l 'v*')"`.
 
@@ -55,22 +55,28 @@ Mit einer neuen ERPNext-Version beginnt die Revision wieder bei 1: Auf `v16.60.0
 Für den Betrieb gehört das volle Tag in die Konfiguration, in docker compose so:
 
 ```yaml
-image: ghcr.io/encircle360-oss/erpnext_germanized:16.60.0-1
+image: ghcr.io/encircle360-oss/erp-germany:16.61.0-29
 ```
 
-Im Helm-Chart von Frappe entsprechend `image.tag: "16.60.0-1"`. Noch strenger ist der Digest, der sich auch dann nicht ändert, wenn ein Tag neu vergeben würde:
+Im Helm-Chart von Frappe entsprechend `image.tag: "16.61.0-29"`. Noch strenger ist der Digest, der sich auch dann nicht ändert, wenn ein Tag neu vergeben würde:
 
 ```bash
-docker buildx imagetools inspect ghcr.io/encircle360-oss/erpnext_germanized:16.60.0-1
+docker buildx imagetools inspect ghcr.io/encircle360-oss/erp-germany:16.61.0-29
 ```
 
-Die Ausgabe nennt unter `Digest` den Wert für `ghcr.io/encircle360-oss/erpnext_germanized:16.60.0-1@sha256:<digest>`. Bei Releases nach 16.60.0-12 ist das der Digest des Index, der für beide Plattformen gilt; die Digests unter `Manifests` gelten je einer Plattform.
+Die Ausgabe nennt unter `Digest` den Wert für `ghcr.io/encircle360-oss/erp-germany:16.61.0-29@sha256:<digest>`. Bei Releases nach 16.60.0-12 ist das der Digest des Index, der für beide Plattformen gilt; die Digests unter `Manifests` gelten je einer Plattform.
 
 Woher ein veröffentlichtes Image kommt, prüft `gh attestation verify` gegen die Herkunftsangabe (Build Provenance), die die CI dazu ablegt. Bei Releases nach 16.60.0-12 nennt sie den Index und die Images beider Plattformen, die Prüfung geht also mit dem Tag wie mit dem Digest einer Plattform:
 
 ```bash
-gh attestation verify oci://ghcr.io/encircle360-oss/erpnext_germanized:16.60.0-1 --repo encircle360-oss/erpnext_germanized
-gh attestation verify oci://ghcr.io/encircle360-oss/erpnext_germanized@sha256:<digest> --repo encircle360-oss/erpnext_germanized
+gh attestation verify oci://ghcr.io/encircle360-oss/erp-germany:16.61.0-29 --repo encircle360-oss/erp-germany
+gh attestation verify oci://ghcr.io/encircle360-oss/erp-germany@sha256:<digest> --repo encircle360-oss/erp-germany
+```
+
+`--repo` nennt das Repository, dessen Workflow das Image gebaut hat, so wie es zum Zeitpunkt des Builds hieß. Releases ab 16.61.0-29 prüft man mit `--repo encircle360-oss/erp-germany`, unter welchem der beiden Image-Namen man sie auch bezieht, denn die Herkunftsangabe hängt am Digest. Releases bis 16.61.0-28 sind unter dem früheren Namen des Repositories entstanden und lassen sich nur mit `--repo encircle360-oss/erpnext_germanized` prüfen:
+
+```bash
+gh attestation verify oci://ghcr.io/encircle360-oss/erpnext_germanized:16.61.0-28 --repo encircle360-oss/erpnext_germanized
 ```
 
 Ein Update ist dann ein bewusster Wechsel auf ein neues volles Tag, gefolgt von `bench migrate`.
@@ -104,6 +110,6 @@ Es gibt Images nur für die aktuelle Hauptversion von Frappe und ERPNext, derzei
    git push origin v16.60.0-1
    ```
 
-5. **Veröffentlichen.** Der Push des Tags startet den Workflow Release (`release.yml`). Er prüft das Tag mit `release-check`, baut das Image, führt den Site-Test und den Scan auf Schwachstellen aus, veröffentlicht das volle Tag und die beweglichen Tags, die ihm zustehen (siehe [Image-Tags](#image-tags)), legt Herkunftsangabe und SBOM ab und erstellt das GitHub-Release mit der Zusammenfassung von `python -m germanized summary` und dem Abschnitt aus dem Changelog. Schlagen Prüfung, Build oder Site-Test fehl, wird nichts veröffentlicht.
+5. **Veröffentlichen.** Der Push des Tags startet den Workflow Release (`release.yml`). Er prüft das Tag mit `release-check`, baut das Image, führt den Site-Test und den Scan auf Schwachstellen aus, veröffentlicht das volle Tag und die beweglichen Tags, die ihm zustehen (siehe [Image-Tags](#image-tags)), unter beiden Namen des Images, legt Herkunftsangabe und SBOM ab und erstellt das GitHub-Release mit der Zusammenfassung von `python -m germanized summary` und dem Abschnitt aus dem Changelog. Schlagen Prüfung, Build oder Site-Test fehl, wird nichts veröffentlicht.
 
 Ein Release, das schon veröffentlicht ist, wird nicht neu getaggt. Eine Korrektur ist eine neue Revision.

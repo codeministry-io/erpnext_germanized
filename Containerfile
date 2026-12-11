@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 
-# erpnext_germanized: ERPNext 16 with HRMS and the German apps listed in apps.json.
+# ERP-Germany: ERPNext 16 with HRMS and the German apps listed in apps.json.
 #
 # Based on images/custom/Containerfile of frappe_docker v4.2.0 (https://github.com/frappe/frappe_docker),
 # MIT License, Copyright (c) 2017 Frappe Technologies Pvt. Ltd., see LICENSES/frappe_docker.MIT.txt.
@@ -39,7 +39,7 @@
 # The upstream instructions are otherwise unchanged; hadolint findings in them are ignored per instruction
 # with the reason, so the next upstream release can be compared line by line.
 #
-# The recipe itself, the repository erpnext_germanized, is Apache-2.0, apart from this Containerfile, which
+# The recipe itself, the repository erp-germany, is Apache-2.0, apart from this Containerfile, which
 # stays MIT like its upstream. The label org.opencontainers.image.licenses joins that license with those of
 # the software in the image: Frappe (MIT), ERPNext, HRMS, erpnext_germany, erpnext_datev and banking
 # (GPL-3.0-only), eu_einvoice and erpnext_pdf-on-submit (GPL-3.0-or-later), Insights and CRM (AGPL-3.0-only),
@@ -372,11 +372,11 @@ VOLUME [ \
 ARG PYTHON_VERSION
 ARG DEBIAN_BASE
 ARG VERSION=dev
-LABEL org.opencontainers.image.title="erpnext_germanized" \
+LABEL org.opencontainers.image.title="ERP-Germany" \
   org.opencontainers.image.description="ERPNext 16 for German companies, with HRMS and German apps for accounting, e-invoicing, banking and ELSTER" \
-  org.opencontainers.image.source="https://github.com/encircle360-oss/erpnext_germanized" \
-  org.opencontainers.image.url="https://github.com/encircle360-oss/erpnext_germanized" \
-  org.opencontainers.image.documentation="https://github.com/encircle360-oss/erpnext_germanized#readme" \
+  org.opencontainers.image.source="https://github.com/encircle360-oss/erp-germany" \
+  org.opencontainers.image.url="https://github.com/encircle360-oss/erp-germany" \
+  org.opencontainers.image.documentation="https://github.com/encircle360-oss/erp-germany#readme" \
   org.opencontainers.image.vendor="encircle360 GmbH" \
   org.opencontainers.image.authors="encircle360 GmbH and contributors <oss@encircle360.com>" \
   org.opencontainers.image.licenses="Apache-2.0 AND MIT AND GPL-3.0-only AND GPL-3.0-or-later AND AGPL-3.0-only AND AGPL-3.0-or-later" \

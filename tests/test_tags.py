@@ -1,7 +1,17 @@
 import pytest
 
 from germanized.apps import App
-from germanized.tags import IMAGE, Release, image_tags, parse_release, release_check, releases
+from germanized.tags import (
+	FORMER_IMAGE,
+	IMAGE,
+	IMAGES,
+	Release,
+	image_tags,
+	parse_release,
+	published_tags,
+	release_check,
+	releases,
+)
 
 SHA = "0123456789abcdef0123456789abcdef01234567"
 APPS = (
@@ -11,22 +21,52 @@ APPS = (
 
 
 def test_the_image_lives_in_the_github_container_registry():
-	assert IMAGE == "ghcr.io/encircle360-oss/erpnext_germanized"
+	assert IMAGE == "ghcr.io/encircle360-oss/erp-germany"
+
+
+def test_the_image_is_also_published_under_its_former_name():
+	assert FORMER_IMAGE == "ghcr.io/encircle360-oss/erpnext_germanized"
+	assert IMAGES == (IMAGE, FORMER_IMAGE)
+
+
+def test_every_name_of_the_image_gets_the_same_tags_the_current_name_first():
+	assert published_tags("refs/tags/v16.60.0-1", SHA, iter(("v16.60.0-1",))) == (
+		"ghcr.io/encircle360-oss/erp-germany:16.60.0-1",
+		"ghcr.io/encircle360-oss/erp-germany:16.60.0",
+		"ghcr.io/encircle360-oss/erp-germany:16",
+		"ghcr.io/encircle360-oss/erp-germany:latest",
+		"ghcr.io/encircle360-oss/erpnext_germanized:16.60.0-1",
+		"ghcr.io/encircle360-oss/erpnext_germanized:16.60.0",
+		"ghcr.io/encircle360-oss/erpnext_germanized:16",
+		"ghcr.io/encircle360-oss/erpnext_germanized:latest",
+	)
+
+
+def test_the_moving_tags_stay_with_newer_releases_under_every_name():
+	# The release tags may come as an iterator that runs once; both names have to see them.
+	assert published_tags("refs/tags/v16.60.0-1", SHA, iter(("v16.60.0-2",))) == (
+		"ghcr.io/encircle360-oss/erp-germany:16.60.0-1",
+		"ghcr.io/encircle360-oss/erpnext_germanized:16.60.0-1",
+	)
+
+
+def test_refs_that_are_not_pushed_get_no_tag_under_any_name():
+	assert published_tags("refs/pull/7/merge", SHA) == ()
 
 
 def test_main_gets_a_moving_tag_and_one_per_commit():
 	assert image_tags("refs/heads/main", SHA) == (
-		"ghcr.io/encircle360-oss/erpnext_germanized:main",
-		"ghcr.io/encircle360-oss/erpnext_germanized:main-0123456",
+		"ghcr.io/encircle360-oss/erp-germany:main",
+		"ghcr.io/encircle360-oss/erp-germany:main-0123456",
 	)
 
 
 def test_a_release_gets_its_full_version_and_the_moving_tags():
 	assert image_tags("refs/tags/v16.60.0-1", SHA) == (
-		"ghcr.io/encircle360-oss/erpnext_germanized:16.60.0-1",
-		"ghcr.io/encircle360-oss/erpnext_germanized:16.60.0",
-		"ghcr.io/encircle360-oss/erpnext_germanized:16",
-		"ghcr.io/encircle360-oss/erpnext_germanized:latest",
+		"ghcr.io/encircle360-oss/erp-germany:16.60.0-1",
+		"ghcr.io/encircle360-oss/erp-germany:16.60.0",
+		"ghcr.io/encircle360-oss/erp-germany:16",
+		"ghcr.io/encircle360-oss/erp-germany:latest",
 	)
 
 
@@ -72,8 +112,8 @@ def test_existing_tags_that_are_no_releases_hold_no_moving_tag():
 
 def test_main_does_not_depend_on_the_releases():
 	assert image_tags("refs/heads/main", SHA, ("v99.0.0-1",)) == (
-		"ghcr.io/encircle360-oss/erpnext_germanized:main",
-		"ghcr.io/encircle360-oss/erpnext_germanized:main-0123456",
+		"ghcr.io/encircle360-oss/erp-germany:main",
+		"ghcr.io/encircle360-oss/erp-germany:main-0123456",
 	)
 
 

@@ -38,7 +38,7 @@ def fetch_github(url: str) -> bytes:
 	headers = {
 		"Accept": "application/vnd.github+json",
 		"X-GitHub-Api-Version": "2022-11-28",
-		"User-Agent": "erpnext_germanized",
+		"User-Agent": "erp-germany",
 	}
 	if token := os.environ.get("GITHUB_TOKEN"):
 		headers["Authorization"] = f"Bearer {token}"
