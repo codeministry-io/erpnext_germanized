@@ -12,9 +12,9 @@ import re
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 
-from germanized.apps import ERPNEXT_URL, App, is_branch
+from erp_germany_tools.apps import ERPNEXT_URL, App, is_branch
 
-IMAGE = "ghcr.io/encircle360-oss/erpnext_germanized"
+IMAGE = "ghcr.io/encircle360-oss/erp-germany"
 MAIN = "refs/heads/main"
 TAG_PREFIX = "refs/tags/"
 
@@ -96,7 +96,7 @@ def release_check(tag: str, apps: Sequence[App]) -> list[str]:
 		)
 	problems += [
 		f"{app.name} is pinned to the branch {app.tag}, not to a release; "
-		"python -m germanized bump --write moves it to its newest release"
+		"python -m erp_germany_tools bump --write moves it to its newest release"
 		for app in apps
 		if is_branch(app.tag)
 	]

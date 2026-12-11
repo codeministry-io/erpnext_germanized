@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from germanized.__main__ import main
+from erp_germany_tools.__main__ import main
 
 APPS_JSON = (
 	"[\n"
@@ -29,7 +29,7 @@ ARG FRAPPE_BRANCH=v16.60.2
 ARG FRAPPE_PATH=https://github.com/frappe/frappe
 """
 README = """\
-# erpnext_germanized
+# ERP-Germany
 
 ## Enthaltene Apps
 
@@ -39,11 +39,14 @@ README = """\
 | [erpnext](https://github.com/frappe/erpnext) | v16.60.0 | ERP | GPL-3.0 |
 | [hrms](https://github.com/frappe/hrms) | v16.59.0 | Personal | GPL-3.0 |
 | [steuerbote](https://github.com/encircle360-oss/steuerbote) | v0.1.1 | ELSTER | AGPL-3.0 |
+| [erp_germany](https://github.com/encircle360-oss/erp-germany/tree/main/erp_germany) | 16.60.0.1 | ERP-Germany | Apache-2.0 |
 
 ## Schnellstart
 """
+APP_INIT = '"""The app."""\n\n__version__ = "16.60.0.1"\n'
+CHANGELOG = "# Changelog\n\n## Unveröffentlicht\n\n## [16.60.0-1] - 2026-11-20\n"
 SHA = "0123456789abcdef0123456789abcdef01234567"
-IMAGE = "ghcr.io/encircle360-oss/erpnext_germanized"
+IMAGE = "ghcr.io/encircle360-oss/erp-germany"
 
 
 @pytest.fixture
@@ -51,6 +54,9 @@ def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 	(tmp_path / "apps.json").write_text(APPS_JSON, encoding="utf-8")
 	(tmp_path / "Containerfile").write_text(CONTAINERFILE, encoding="utf-8")
 	(tmp_path / "README.md").write_text(README, encoding="utf-8")
+	(tmp_path / "erp_germany" / "erp_germany").mkdir(parents=True)
+	(tmp_path / "erp_germany" / "erp_germany" / "__init__.py").write_text(APP_INIT, encoding="utf-8")
+	(tmp_path / "CHANGELOG.md").write_text(CHANGELOG, encoding="utf-8")
 	monkeypatch.chdir(tmp_path)
 	return tmp_path
 
@@ -149,10 +155,30 @@ def test_release_check_accepts_a_release_of_the_pinned_erpnext(repo, capsys):
 
 
 def test_release_check_refuses_another_erpnext_version(repo, capsys):
+	(repo / "erp_germany" / "erp_germany" / "__init__.py").write_text(
+		APP_INIT.replace("16.60.0.1", "16.61.0.1"), encoding="utf-8"
+	)
+	(repo / "CHANGELOG.md").write_text(CHANGELOG.replace("16.60.0-1", "16.61.0-1"), encoding="utf-8")
 	assert main(["release-check", "--ref", "refs/tags/v16.61.0-1"]) == 1
 	assert capsys.readouterr().err == (
 		"refs/tags/v16.61.0-1 cannot be released:\n"
 		"- the release v16.61.0-1 names ERPNext 16.61.0, but apps.json pins v16.60.0\n"
+	)
+
+
+def test_release_check_refuses_a_release_without_the_app_in_its_version_or_a_section_in_the_changelog(
+	repo, capsys
+):
+	(repo / "erp_germany" / "erp_germany" / "__init__.py").write_text(
+		APP_INIT.replace("16.60.0.1", "16.60.0.2"), encoding="utf-8"
+	)
+	(repo / "CHANGELOG.md").write_text(CHANGELOG.replace("16.60.0-1", "16.60.0-2"), encoding="utf-8")
+	assert main(["release-check", "--ref", "refs/tags/v16.60.0-1"]) == 1
+	assert capsys.readouterr().err == (
+		"refs/tags/v16.60.0-1 cannot be released:\n"
+		"- the app erp_germany has the version 16.60.0.2, the release v16.60.0-1 needs 16.60.0.1 "
+		"in erp_germany/erp_germany/__init__.py\n"
+		"- CHANGELOG.md has no section ## [16.60.0-1] for the release v16.60.0-1\n"
 	)
 
 
@@ -250,7 +276,9 @@ def test_bump_says_when_every_pin_is_current(repo, monkeypatch, capsys):
 
 def test_readme_check_accepts_a_table_in_step(repo, capsys):
 	assert main(["readme", "--check"]) == 0
-	assert capsys.readouterr().out == "README.md lists frappe and the 3 apps with their pinned versions\n"
+	assert capsys.readouterr().out == (
+		"README.md lists frappe and the 3 apps with their pinned versions, and erp_germany 16.60.0.1\n"
+	)
 
 
 def test_readme_check_lists_the_differences(repo, capsys):
@@ -269,6 +297,16 @@ def test_readme_write_updates_the_versions(repo, capsys):
 	assert (repo / "README.md").read_text(encoding="utf-8") == README
 	assert main(["readme", "--write"]) == 0
 	assert capsys.readouterr().out == "README.md: the versions of the app table are up to date\n"
+
+
+def test_readme_write_updates_the_version_of_the_app_of_this_repository(repo, capsys):
+	(repo / "README.md").write_text(README.replace("| 16.60.0.1 |", "| 16.59.0.1 |"), encoding="utf-8")
+	assert main(["readme", "--check"]) == 1
+	assert "erp_germany has the version '16.59.0.1', erp_germany/erp_germany/__init__.py has 16.60.0.1" in (
+		capsys.readouterr().err
+	)
+	assert main(["readme", "--write"]) == 0
+	assert (repo / "README.md").read_text(encoding="utf-8") == README
 
 
 def test_readme_needs_check_or_write(repo, capsys):
@@ -392,7 +430,7 @@ def test_pin_previous_needs_a_previous_release(repo, github, capsys):
 def test_a_command_is_required(repo, capsys):
 	assert main([]) == 1
 	err = capsys.readouterr().err
-	assert err.startswith("usage: python -m germanized")
+	assert err.startswith("usage: python -m erp_germany_tools")
 	assert "the following arguments are required: command" in err
 
 
@@ -402,11 +440,11 @@ def test_usage_errors_exit_with_one(repo, capsys):
 
 
 def test_the_package_runs_as_a_module(repo, monkeypatch, capsys):
-	monkeypatch.setattr(sys, "argv", ["python -m germanized", "validate"])
-	# The tests import germanized.__main__ already; runpy has to execute it afresh.
-	monkeypatch.delitem(sys.modules, "germanized.__main__")
+	monkeypatch.setattr(sys, "argv", ["python -m erp_germany_tools", "validate"])
+	# The tests import erp_germany_tools.__main__ already; runpy has to execute it afresh.
+	monkeypatch.delitem(sys.modules, "erp_germany_tools.__main__")
 	with pytest.raises(SystemExit) as exit_info:
-		runpy.run_module("germanized", run_name="__main__")
+		runpy.run_module("erp_germany_tools", run_name="__main__")
 	assert exit_info.value.code == 0
 	assert capsys.readouterr().out.startswith("apps.json is valid")
 
@@ -454,7 +492,7 @@ def test_release_check_refuses_a_branch(fork_and_branch, capsys):
 	assert capsys.readouterr().err == (
 		"refs/tags/v16.60.0-1 cannot be released:\n"
 		"- briefbote is pinned to the branch main, not to a release; "
-		"python -m germanized bump --write moves it to its newest release\n"
+		"python -m erp_germany_tools bump --write moves it to its newest release\n"
 	)
 
 

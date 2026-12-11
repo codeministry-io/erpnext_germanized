@@ -1,0 +1,23 @@
+[project]
+name = "erp_germany"
+authors = [{ name = "encircle360 GmbH", email = "oss@encircle360.com" }]
+description = "Shows inside ERPNext that the site runs ERP-Germany, the distribution of ERPNext for German companies"
+requires-python = ">=3.14"
+license = "Apache-2.0"
+dynamic = ["version"]
+# frappe and erpnext are installed and managed by bench, see [tool.bench.frappe-dependencies]
+dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/encircle360-oss/erp-germany"
+Repository = "https://github.com/encircle360-oss/erp-germany.git"
+Documentation = "https://github.com/encircle360-oss/erp-germany/blob/main/docs/apps.md#erp-germany"
+Issues = "https://github.com/encircle360-oss/erp-germany/issues"
+
+[build-system]
+requires = ["flit_core >=3.12,<5"]
+build-backend = "flit_core.buildapi"
+
+[tool.bench.frappe-dependencies]
+frappe = ">=16.0.0,<17.0.0"
+erpnext = ">=16.0.0,<17.0.0"

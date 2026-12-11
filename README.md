@@ -1,8 +1,53 @@
-# erpnext_germanized
+<div align="center">
 
-ERPNext für deutsche Unternehmen als fertiges Container-Image: Frappe, ERPNext und HRMS mit den deutschen Apps von ALYF, Steuerbote, Briefbote und Bankbote, dazu Frappe Insights, Frappe CRM und Automatisierungsbote, in einem versionierten Image für die GitHub Container Registry.
+<img src="docs/bilder/erp-germany-logo.svg" alt="" width="88" height="88">
 
-> **Status: erstes Release, frühes Stadium.** Das Image `ghcr.io/encircle360-oss/erpnext_germanized:16.61.0-28` enthält alle Apps aus der Tabelle unten und besteht den Site-Test der CI. Es ist für Tests und erste Installationen gedacht; Rückmeldungen über Issues, Discussions oder Matrix sind willkommen, siehe [Roadmap](docs/roadmap.md).
+# ERP-Germany
+
+**Digitale Souveränität für deutsche Unternehmen.**
+
+Freies ERP auf Basis von ERPNext: Buchhaltung, Steuermeldungen an ELSTER, E-Rechnung und Bankabgleich in eigener Hand, als fertiges Container-Image.
+
+[![Tests](https://github.com/encircle360-oss/erp-germany/actions/workflows/tests.yml/badge.svg)](https://github.com/encircle360-oss/erp-germany/actions/workflows/tests.yml)
+[![Build](https://github.com/encircle360-oss/erp-germany/actions/workflows/build.yml/badge.svg)](https://github.com/encircle360-oss/erp-germany/actions/workflows/build.yml)
+[![Security](https://github.com/encircle360-oss/erp-germany/actions/workflows/security.yml/badge.svg)](https://github.com/encircle360-oss/erp-germany/actions/workflows/security.yml)
+[![Release](https://img.shields.io/github/v/release/encircle360-oss/erp-germany?label=Release&color=blue)](https://github.com/encircle360-oss/erp-germany/releases/latest)
+[![Letzter Commit](https://img.shields.io/github/last-commit/encircle360-oss/erp-germany?label=Letzter%20Commit)](https://github.com/encircle360-oss/erp-germany/commits/main)
+[![Lizenz](https://img.shields.io/github/license/encircle360-oss/erp-germany?label=Lizenz)](LICENSE)
+[![Image](https://img.shields.io/badge/ghcr.io-erp--germany-blue?logo=docker&logoColor=white)](https://github.com/encircle360-oss/erp-germany/pkgs/container/erp-germany)
+[![ERPNext 16](https://img.shields.io/badge/ERPNext-16-0089FF)](https://github.com/frappe/erpnext)
+[![Matrix](https://img.shields.io/badge/Matrix-Chat%20beitreten-0dbd8b?logo=matrix&logoColor=white)](https://matrix.to/#/#oss:encircle360.com)
+
+[Enthaltene Apps](#enthaltene-apps) · [Schnellstart](#schnellstart) · [Im Einsatz bei](#im-einsatz-bei) · [Dokumentation](#dokumentation) · [Community](#mitwirken-und-community)
+
+<a href="docs/bilder/boten-team.svg"><img src="docs/bilder/boten-team.svg" width="820" alt="Bankbote, Automatisierungsbote, Steuerbote und Briefbote reichen ihre Arbeit von Hand zu Hand weiter: Kontoauszug, Regel, Steuermeldung und Briefe"></a>
+
+Die Boten für digitale Souveränität in deutschen Unternehmen: [Bankbote](https://github.com/encircle360-oss/bankbote), [Automatisierungsbote](https://github.com/encircle360-oss/automatisierungsbote), [Steuerbote](https://github.com/encircle360-oss/steuerbote) und [Briefbote](https://github.com/encircle360-oss/briefbote) arbeiten Hand in Hand.
+
+<table width="820">
+  <tr>
+    <td align="center" valign="bottom" width="336">
+      <a href="https://raw.githubusercontent.com/encircle360-oss/steuerbote/v0.16.1/docs/bilder/voranmeldung.png"><img src="https://raw.githubusercontent.com/encircle360-oss/steuerbote/v0.16.1/docs/bilder/voranmeldung.png" width="336" alt="Umsatzsteuer-Voranmeldung Oktober 2026 nach Berechnen: die Kennzahlen 81, 46, 47, 21, 67 und 83 mit Betrag laut Vordruck, Korrektur und gemeldetem Betrag, darunter die Summen mit Umsatzsteuer, Vorsteuer und Kz 83, bereit zur Abgabe"></a><br>
+      <sub><a href="https://github.com/encircle360-oss/steuerbote">Steuerbote</a>: ELSTER</sub>
+    </td>
+    <td align="center" valign="bottom" width="200">
+      <a href="https://raw.githubusercontent.com/encircle360-oss/briefbote/v0.3.4/docs/bilder/beispiele/rechnung.png"><img src="https://raw.githubusercontent.com/encircle360-oss/briefbote/v0.3.4/docs/bilder/beispiele/rechnung.png" width="148" alt="Rechnung RE-2026-0117 an die Kunde Muster AG mit Logo, Rücksendeangabe, Anschriftfeld und Informationsblock mit Bestellung, Leistungszeitraum und USt-IdNr., vier Positionen zu 19 % und 7 %, Nettobetrag, Umsatzsteuer je Satz und Gesamtbetrag, Zahlungsaufforderung mit Fälligkeit und 2 % Skonto, im Fuß Anschrift, Kontakt, Register und Geschäftsführung, USt-IdNr. und Bankverbindung"></a><br>
+      <sub><a href="https://github.com/encircle360-oss/briefbote">Briefbote</a>: Druckformate</sub>
+    </td>
+    <td align="center" valign="bottom" width="279">
+      <a href="https://raw.githubusercontent.com/encircle360-oss/bankbote/v0.14.1/docs/bilder/abgleich-ein-kandidat.png"><img src="https://raw.githubusercontent.com/encircle360-oss/bankbote/v0.14.1/docs/bilder/abgleich-ein-kandidat.png" width="279" alt="Der Bankabgleich mit der Liste der Banktransaktionen nach Fundlage gruppiert, ein Zahlungseingang über 1.190,00 € mit markierter Rechnungsnummer im Text und markierter IBAN, ein Kandidat, die Ausgangsrechnung RE-2027-0003 mit bestätigter Nummer, Betrag, IBAN, Frist und Name, daneben der Druck dieser Rechnung"></a><br>
+      <sub><a href="https://github.com/encircle360-oss/bankbote">Bankbote</a>: Bankabgleich</sub>
+    </td>
+  </tr>
+</table>
+
+<sub>Die Bilder stammen aus den enthaltenen Apps und zeigen erfundene Beispieldaten.</sub>
+
+</div>
+
+> **Status: erstes Release, frühes Stadium.** Das Image `ghcr.io/encircle360-oss/erp-germany:16.61.0-29` enthält alle Apps aus der Tabelle unten und besteht den Site-Test der CI. Es ist für Tests und erste Installationen gedacht; Rückmeldungen über Issues, Discussions oder Matrix sind willkommen, siehe [Roadmap](docs/roadmap.md).
+
+ERP-Germany ist ERPNext für deutsche Unternehmen als fertiges Container-Image: Frappe, ERPNext und HRMS mit Steuerbote, Briefbote, Bankbote und Automatisierungsbote, dazu Frappe Insights und Frappe CRM sowie die deutschen Apps von ALYF, in einem versionierten Image für die GitHub Container Registry. In ERPNext zeigt sich die Distribution selbst: Der Arbeitsbereich „ERP-Germany“ nennt die Version des Images und die Apps der Site, siehe [Apps](docs/apps.md#erp-germany).
 
 Steuermeldungen an ELSTER übernimmt die enthaltene App [Steuerbote](https://github.com/encircle360-oss/steuerbote): Umsatzsteuer-Voranmeldung, Dauerfristverlängerung und Zusammenfassende Meldung, Umsatzsteuer-, Körperschaftsteuer- und Gewerbesteuererklärung und E-Bilanz, dazu den Jahresabschluss mit der Offenlegung für das Unternehmensregister. Die Übermittlung über ERiC geht nur mit `linux/amd64`. Steuerbote verweist in seinem README umgekehrt auf dieses Image.
 
@@ -12,20 +57,20 @@ Elektronische Kontoauszüge bringt die enthaltene App [Bankbote](https://github.
 
 Geschäftsvorfälle in ERPNext nach Regeln automatisieren soll die optionale App [Automatisierungsbote](https://github.com/encircle360-oss/automatisierungsbote): Jede Entscheidung durchläuft feste Prüfungen, landet in einer Prüfliste, wenn sie nicht sicher ist, und wird in einem Entscheidungsprotokoll festgehalten; das erste Paket bucht aus Bank- und PayPal-Daten. Nach ihrem README steht die App vor 1.0, und ihr erster produktiver Einsatz steht noch bevor: Sie entscheidet gebuchte Banktransaktionen und eingehende Belege nach Regeln, eine neue Regel beginnt im Modus Schatten, und ohne eine Person wird nichts ausgeführt, bis das Unternehmen die automatische Ausführung erlaubt. Sie ist optional, und die Beispiele installieren sie nicht, siehe [Apps](docs/apps.md#automatisierungsbote).
 
-## Was erpnext_germanized ist
+## Was ERP-Germany ist
 
-- **Ein Image.** Frappe, ERPNext, HRMS, die Apps von ALYF, Steuerbote, Briefbote, Bankbote, Insights, CRM und Automatisierungsbote stecken zusammen in `ghcr.io/encircle360-oss/erpnext_germanized`. Backend, Frontend, Websocket, Worker und Scheduler starten aus demselben Image mit unterschiedlichen Befehlen, wie bei den Images von [frappe_docker](https://github.com/frappe/frappe_docker).
+- **Ein Image.** Frappe, ERPNext, HRMS, die Apps von ALYF, Steuerbote, Briefbote, Bankbote, Insights, CRM und Automatisierungsbote stecken zusammen in `ghcr.io/encircle360-oss/erp-germany`. Backend, Frontend, Websocket, Worker und Scheduler starten aus demselben Image mit unterschiedlichen Befehlen, wie bei den Images von [frappe_docker](https://github.com/frappe/frappe_docker).
 - **Deutsche Apps.** Registerangaben, Prüfung der USt-IdNr., Summen- und Saldenliste, DATEV-Export, E-Rechnungen nach XRechnung und ZUGFeRD, Bankanbindung, elektronische Kontoauszüge, die Steuermeldungen an ELSTER von der Umsatzsteuer-Voranmeldung bis zur E-Bilanz und Druckformate nach DIN 5008 kommen als eigene Apps dazu, siehe [Enthaltene Apps](#enthaltene-apps).
 - **Versionen aus `apps.json`.** Jede App ist auf ein Release-Tag gepinnt, nie auf einen Branch. `apps.json` ist die einzige Liste der Apps. Das Tag von Frappe steht als Vorgabe von `FRAPPE_BRANCH` im `Containerfile`.
 - **Updates durch Tag-Wechsel.** Ein Update ist ein anderes Image-Tag und danach `bench migrate`. Sites, Dateien und Datenbank liegen in Volumes und bleiben erhalten.
-- **Flow ohne Handgriffe.** Im Container des Webservers startet das Image den Flow-Server von Frappe, den das Agenten-Modul Flow ab Frappe v16.60.0 braucht, und startet ihn neu, wenn er endet, auch nach jedem Neustart des Containers. Mit docker compose erreichen ihn auch Worker und Scheduler; auf Kubernetes mit dem Helm-Chart nur der Pod des Webservers. `GERMANIZED_FLOW_SERVER=off` schaltet das ab, siehe [Betrieb](docs/betrieb.md#flow-server).
+- **Flow ohne Handgriffe.** Im Container des Webservers startet das Image den Flow-Server von Frappe, den das Agenten-Modul Flow ab Frappe v16.60.0 braucht, und startet ihn neu, wenn er endet, auch nach jedem Neustart des Containers. Mit docker compose erreichen ihn auch Worker und Scheduler; auf Kubernetes mit dem Helm-Chart nur der Pod des Webservers. `ERP_GERMANY_FLOW_SERVER=off` schaltet das ab, siehe [Betrieb](docs/betrieb.md#flow-server).
 - **Site-Test in der CI.** Vor jeder Veröffentlichung installiert die CI alle Apps auf einer frischen Site, druckt mit wkhtmltopdf und mit Chromium die Formate von ERPNext, Briefbote und Steuerbote und prüft, dass das Backend antwortet. Ein Image, das den Test nicht besteht, wird nicht veröffentlicht.
 - **SBOM und Provenance.** Zu jedem veröffentlichten Image erzeugt die CI eine Stückliste der enthaltenen Pakete (SBOM) und eine signierte Herkunftsangabe (Build Provenance), die `gh attestation verify` prüft.
 - **`linux/amd64` und `linux/arm64`.** Releases nach 16.60.0-12 und `main` gibt es für beide Plattformen: Ihre Tags nennen einen Index mit je einem Image, und Docker wählt das passende. Die Releases bis 16.60.0-12 gibt es nur für `linux/amd64`. Die CI baut jede Plattform nativ und lässt den Site-Test auf jeder laufen. ERiC für Steuerbote gibt es nur für Linux x86_64: Prüfen, Testsenden und Senden über ERiC gehen nur mit `linux/amd64`, die Abgabe als XML-Datei über Mein ELSTER geht auch mit `linux/arm64`, siehe [Steuerbote](docs/apps.md#steuerbote).
 
 ## Enthaltene Apps
 
-Frappe ist das Framework unter allen Apps. Die Apps stehen in der Reihenfolge von `apps.json`, in der sie auch installiert werden.
+Frappe ist das Framework unter allen Apps. Die Apps stehen in der Reihenfolge von `apps.json`, in der sie auch installiert werden. Zuletzt steht erp_germany, die App dieses Repositories: Das Image baut sie aus dem Ordner `erp_germany/` statt aus `apps.json`, und ihre Version folgt dem Release des Images, siehe [Versionierung](docs/versionierung.md#die-app-erp_germany).
 
 | App | Version | Zweck | Lizenz |
 |---|---|---|---|
@@ -39,12 +84,23 @@ Frappe ist das Framework unter allen Apps. Die Apps stehen in der Reihenfolge vo
 | [banking](https://github.com/alyf-de/banking) | v16.8.0 | Holt Bankumsätze per EBICS in ERPNext, erstellt SEPA-Zahlungsaufträge und gleicht Umsätze mit Belegen ab, wobei EBICS ein Abonnement bei ALYF braucht und der Abgleich nicht; optional, die Beispiele installieren es nicht. | GPL-3.0 |
 | [insights](https://github.com/frappe/insights) | v3.51.0 | Auswertungen (Business Intelligence) mit Abfragen ohne SQL, Diagrammen und Dashboards; die Standard-Dashboards von ERPNext und HRMS öffnen in ihrer Fassung für Insights. | AGPL-3.0 |
 | [crm](https://github.com/frappe/crm) | v16.5.0 | CRM für Vertriebsteams mit Leads, Deals, Kanban-Ansicht und Telefonie über Twilio und Exotel; optional, die Beispiele installieren es nicht. | AGPL-3.0 |
-| [bankbote](https://github.com/encircle360-oss/bankbote) | v0.14.0 | Elektronische Kontoauszüge als private PDF-Dateien am Bankkonto eines Unternehmens (Beleg Kontoauszug, Bank Statement), dazu die Rolle `Bankbote` für den Dienstbenutzer und die API, über die der Bankbote Connector die Auszüge von einem Hibiscus Server liefert, wenn ein Ziel `statement-mode: document` setzt; ohne den Connector tut die App nichts von selbst. Dazu die Seite Bankabgleich, auf der eine Person Banktransaktionen mit vorgeschlagenen Belegen, Vorschau und Skonto bucht und abgleicht. Gibt der Rolle Rechte auf Bank Transaction und Bank Account, deren Rechte damit auf der Site angepasst sind; vor 1.0, der erste produktive Einsatz steht noch bevor. | AGPL-3.0-or-later |
-| [automatisierungsbote](https://github.com/encircle360-oss/automatisierungsbote) | v0.11.2 | Automatisiert Geschäftsvorfälle in ERPNext nach Regeln: Jede Entscheidung durchläuft feste Prüfungen, landet in einer Prüfliste, wenn sie nicht sicher ist, und wird in einem Entscheidungsprotokoll festgehalten; das erste Paket bucht aus Bank- und PayPal-Daten, mit Auswertungen und einem Regelblatt für die Verfahrensdokumentation. Vor 1.0, der erste produktive Einsatz steht noch bevor; optional, die Beispiele installieren sie nicht. | AGPL-3.0-or-later |
-| [briefbote](https://github.com/encircle360-oss/briefbote) | v0.3.3 | Druckformate für Geschäftsdokumente deutscher Unternehmen nach DIN 5008 mit den Pflichtangaben: siebzehn Formate vom Angebot über Anzahlungs-, Schluss- und Proforma-Rechnung, Lieferschein, Packliste und Mahnung bis zu Anfrage, Bestellung, Zahlungsavis und Geschäftsbrief; Alpha, noch in Entwicklung und nicht einsatzfähig. | AGPL-3.0-or-later |
-| [steuerbote](https://github.com/encircle360-oss/steuerbote) | v0.16.0 | Steuermeldungen aus ERPNext an ELSTER: Umsatzsteuer-Voranmeldung, Dauerfristverlängerung, Zusammenfassende Meldung, Umsatzsteuer-, Körperschaftsteuer- und Gewerbesteuererklärung, E-Bilanz und Jahresabschluss mit Offenlegung für das Unternehmensregister; Übermittlung über ERiC nur mit `linux/amd64`, noch in Entwicklung und nicht einsatzfähig. | AGPL-3.0-or-later |
+| [bankbote](https://github.com/encircle360-oss/bankbote) | v0.14.1 | Elektronische Kontoauszüge als private PDF-Dateien am Bankkonto eines Unternehmens (Beleg Kontoauszug, Bank Statement), dazu die Rolle `Bankbote` für den Dienstbenutzer und die API, über die der Bankbote Connector die Auszüge von einem Hibiscus Server liefert, wenn ein Ziel `statement-mode: document` setzt; ohne den Connector tut die App nichts von selbst. Dazu die Seite Bankabgleich, auf der eine Person Banktransaktionen mit vorgeschlagenen Belegen, Vorschau und Skonto bucht und abgleicht. Gibt der Rolle Rechte auf Bank Transaction und Bank Account, deren Rechte damit auf der Site angepasst sind; vor 1.0, der erste produktive Einsatz steht noch bevor. | AGPL-3.0-or-later |
+| [automatisierungsbote](https://github.com/encircle360-oss/automatisierungsbote) | v0.11.3 | Automatisiert Geschäftsvorfälle in ERPNext nach Regeln: Jede Entscheidung durchläuft feste Prüfungen, landet in einer Prüfliste, wenn sie nicht sicher ist, und wird in einem Entscheidungsprotokoll festgehalten; das erste Paket bucht aus Bank- und PayPal-Daten, mit Auswertungen und einem Regelblatt für die Verfahrensdokumentation. Vor 1.0, der erste produktive Einsatz steht noch bevor; optional, die Beispiele installieren sie nicht. | AGPL-3.0-or-later |
+| [briefbote](https://github.com/encircle360-oss/briefbote) | v0.3.4 | Druckformate für Geschäftsdokumente deutscher Unternehmen nach DIN 5008 mit den Pflichtangaben: siebzehn Formate vom Angebot über Anzahlungs-, Schluss- und Proforma-Rechnung, Lieferschein, Packliste und Mahnung bis zu Anfrage, Bestellung, Zahlungsavis und Geschäftsbrief; Alpha, noch in Entwicklung und nicht einsatzfähig. | AGPL-3.0-or-later |
+| [steuerbote](https://github.com/encircle360-oss/steuerbote) | v0.16.1 | Steuermeldungen aus ERPNext an ELSTER: Umsatzsteuer-Voranmeldung, Dauerfristverlängerung, Zusammenfassende Meldung, Umsatzsteuer-, Körperschaftsteuer- und Gewerbesteuererklärung, E-Bilanz und Jahresabschluss mit Offenlegung für das Unternehmensregister; Übermittlung über ERiC nur mit `linux/amd64`, noch in Entwicklung und nicht einsatzfähig. | AGPL-3.0-or-later |
+| [erp_germany](https://github.com/encircle360-oss/erp-germany/tree/main/erp_germany) | 16.61.0.29 | Zeigt in ERPNext, dass die Site mit ERP-Germany läuft: der Arbeitsbereich ERP-Germany mit dem Gruppenbild der Boten, der Version des Images, den Apps der Site mit ihren Versionen, Verweisen auf die Arbeitsbereiche der installierten Boten und dem Kasten „Über ERP-Germany“. Kommt aus diesem Repository (Ordner `erp_germany/`), ohne DocTypes, Einstellungen oder geplante Aufgaben. | Apache-2.0 |
 
 Was jede App mitbringt und wo sie eingerichtet wird, steht in [Apps](docs/apps.md).
+
+## Im Einsatz bei
+
+<p align="center">
+  <a href="https://encircle360.com/?ref=github-erp-germany"><img src="docs/bilder/adopters/encircle360.png" alt="encircle360 GmbH" width="240"></a>
+  <a href="https://www.perform-me.de/"><img src="docs/bilder/adopters/performme.png" alt="PerformMe Digital GmbH" width="240"></a>
+  <a href="https://codeministry.de/"><img src="docs/bilder/adopters/codeministry.png" alt="codeministry, Marcello Muscara" width="240"></a>
+</p>
+
+Wer ERP-Germany einsetzt, steht in [ADOPTERS.md](ADOPTERS.md); dort steht auch, wie man sich einträgt.
 
 ## Schnellstart
 
@@ -54,7 +110,7 @@ Du brauchst Docker mit dem Compose-Plugin auf einem Rechner mit `linux/amd64` od
 
    ```bash
    mkdir erpnext && cd erpnext
-   curl -fsSLO https://raw.githubusercontent.com/encircle360-oss/erpnext_germanized/main/examples/compose.yaml
+   curl -fsSLO https://raw.githubusercontent.com/encircle360-oss/erp-germany/main/examples/compose.yaml
    ```
 
 2. Ersetze in `compose.yaml` unter `x-site` beide `CHANGE_ME`: das Root-Passwort der Datenbank und das Passwort des Benutzers Administrator.
@@ -66,7 +122,7 @@ Du brauchst Docker mit dem Compose-Plugin auf einem Rechner mit `linux/amd64` od
    docker compose logs -f create-site
    ```
 
-   Der Dienst `create-site` legt beim ersten Start die Site `erp.localhost` an und installiert die Apps in der Reihenfolge von `apps.json`, alle außer den optionalen Apps banking, Frappe CRM und Automatisierungsbote, siehe [banking](docs/apps.md#banking), [CRM](docs/apps.md#crm) und [Automatisierungsbote](docs/apps.md#automatisierungsbote). Das dauert einige Minuten, danach beendet sich der Dienst.
+   Der Dienst `create-site` legt beim ersten Start die Site `erp.localhost` an und installiert die Apps in der Reihenfolge von `apps.json` und zuletzt `erp_germany`, alle außer den optionalen Apps banking, Frappe CRM und Automatisierungsbote, siehe [banking](docs/apps.md#banking), [CRM](docs/apps.md#crm) und [Automatisierungsbote](docs/apps.md#automatisierungsbote). Das dauert einige Minuten, danach beendet sich der Dienst.
 
 4. Öffne <http://localhost:8080> und melde dich als `Administrator` mit dem Passwort aus Schritt 2 an.
 
@@ -100,19 +156,19 @@ Schema, Release-Prozess und die Bedeutung der beweglichen Tags beschreibt [Versi
 Wer andere Apps oder Versionen braucht, baut das Image selbst. Dafür braucht es Docker mit Buildx und Python 3.14.
 
 1. Repository forken und klonen.
-2. `apps.json` anpassen: Apps hinzufügen, entfernen oder andere Tags eintragen. `python3 -m germanized validate` prüft die Datei.
+2. `apps.json` anpassen: Apps hinzufügen, entfernen oder andere Tags eintragen. `python3 -m erp_germany_tools validate` prüft die Datei.
 3. Bauen und testen:
 
    ```bash
-   ./build.sh                                     # builds erpnext_germanized:local
+   ./build.sh                                     # builds erp-germany:local
    ./build.sh --platform linux/arm64              # the same for linux/arm64, best on an ARM machine
-   ./tests/site/run.sh erpnext_germanized:local   # installs every app on a test site
+   ./tests/site/run.sh erp-germany:local          # installs every app on a test site
    ```
 
 4. Nach `docker login` in die eigene Registry schieben:
 
    ```bash
-   ./build.sh --tag registry.example.com/erp/erpnext_germanized:16.60.0-1 --push
+   ./build.sh --tag registry.example.com/erp/erp-germany:16.60.0-1 --push
    ```
 
 Was beim Hinzufügen oder Entfernen einer App sonst zu tun ist, steht in [Entwicklung](docs/entwicklung.md#eine-app-hinzufügen-oder-entfernen).
@@ -132,7 +188,7 @@ Was beim Hinzufügen oder Entfernen einer App sonst zu tun ist, steht in [Entwic
 
 ### Beiträge sind willkommen
 
-erpnext_germanized lebt davon, dass Menschen das Image in ihren Firmen, Branchen und Umgebungen betreiben und zurückmelden, was fehlt. Du kannst
+ERP-Germany lebt davon, dass Menschen das Image in ihren Firmen, Branchen und Umgebungen betreiben und zurückmelden, was fehlt. Du kannst
 
 - **Maintainer werden**, für einen Bereich (etwa den Betrieb auf Kubernetes oder eine App) oder das ganze Projekt,
 - **Apps vorschlagen**, die deutsche Unternehmen brauchen,
@@ -147,7 +203,7 @@ Jeder Beitrag zählt. Du musst kein ERPNext-Profi sein, wir helfen beim Einstieg
 
 1. Repository forken und einen Branch anlegen
 2. Änderung samt Tests schreiben (Test zuerst, siehe [Mitwirken](CONTRIBUTING.md))
-3. Lokal prüfen: `pre-commit run --all-files` und `pytest`, bei Änderungen am Image zusätzlich `./build.sh` und `./tests/site/run.sh erpnext_germanized:local`
+3. Lokal prüfen: `pre-commit run --all-files` und `pytest`, bei Änderungen am Image zusätzlich `./build.sh` und `./tests/site/run.sh erp-germany:local`
 4. Pull Request mit kurzer Beschreibung und Quelle stellen, etwa den Release-Notes einer App
 5. Review gemeinsam durchgehen, bis es passt
 
@@ -160,8 +216,8 @@ Wer dauerhaft Verantwortung übernehmen möchte, zeigt das am einfachsten durch 
 ### Community-Support
 
 - **Matrix:** [#oss:encircle360.com](https://matrix.to/#/#oss:encircle360.com) für den direkten Austausch mit Maintainern und Nutzern
-- **Issues:** [Fehler und Wünsche zu erpnext_germanized](https://github.com/encircle360-oss/erpnext_germanized/issues)
-- **Discussions:** [Fragen und Austausch](https://github.com/encircle360-oss/erpnext_germanized/discussions)
+- **Issues:** [Fehler und Wünsche zu ERP-Germany](https://github.com/encircle360-oss/erp-germany/issues)
+- **Discussions:** [Fragen und Austausch](https://github.com/encircle360-oss/erp-germany/discussions)
 - **Fehler in Frappe, ERPNext oder einer der Apps** bitte beim jeweiligen Projekt melden: [frappe/frappe](https://github.com/frappe/frappe/issues), [frappe/erpnext](https://github.com/frappe/erpnext/issues), [frappe/hrms](https://github.com/frappe/hrms/issues), [alyf-de/erpnext_germany](https://github.com/alyf-de/erpnext_germany/issues), [alyf-de/erpnext_datev](https://github.com/alyf-de/erpnext_datev/issues), [alyf-de/eu_einvoice](https://github.com/alyf-de/eu_einvoice/issues), [alyf-de/erpnext_pdf-on-submit](https://github.com/alyf-de/erpnext_pdf-on-submit/issues), [alyf-de/banking](https://github.com/alyf-de/banking/issues), [frappe/insights](https://github.com/frappe/insights/issues), [frappe/crm](https://github.com/frappe/crm/issues), [encircle360-oss/bankbote](https://github.com/encircle360-oss/bankbote/issues), [encircle360-oss/automatisierungsbote](https://github.com/encircle360-oss/automatisierungsbote/issues), [encircle360-oss/briefbote](https://github.com/encircle360-oss/briefbote/issues), [encircle360-oss/steuerbote](https://github.com/encircle360-oss/steuerbote/issues). Fehler im Image, im Beispiel und in den Werkzeugen gehören in die Issues dieses Repositories.
 
 ### Professioneller Support
@@ -172,13 +228,13 @@ Für Einführung, Betrieb, Updates, Anpassungen oder Schulung rund um ERPNext un
 
 Rezept, Werkzeuge und Beispiele stehen unter der [Apache License 2.0](LICENSE) und werden ohne jede Gewährleistung bereitgestellt, „wie besehen“ (Abschnitt 7 der Lizenz). Die Maintainer, die encircle360 GmbH und alle Mitwirkenden haften nicht für Schäden aus der Nutzung, etwa Datenverlust, Ausfallzeiten, Steuernachzahlungen oder Bußgelder, soweit das Gesetz es erlaubt (Abschnitt 8 der Lizenz).
 
-- **Software Dritter.** Das Image enthält Frappe, ERPNext, HRMS, die Apps von ALYF, Insights, CRM, Steuerbote, Briefbote, Bankbote, Automatisierungsbote und ihre Pakete. Für sie gelten ihre eigenen Lizenzen, Gewährleistungsausschlüsse und Hinweise, siehe [Lizenz](#lizenz); für Steuerbote etwa dessen [Haftungsausschluss](https://github.com/encircle360-oss/steuerbote/blob/v0.16.0/README.md#haftungsausschluss), für Briefbote dessen [Haftungsausschluss](https://github.com/encircle360-oss/briefbote/blob/v0.3.3/docs/haftungsausschluss.md), für Bankbote dessen [Haftungsausschluss](https://github.com/encircle360-oss/bankbote/blob/v0.14.0/README.md#disclaimer), für Automatisierungsbote dessen [Haftungsausschluss](https://github.com/encircle360-oss/automatisierungsbote/blob/v0.11.2/README.de.md#haftungsausschluss).
+- **Software Dritter.** Das Image enthält Frappe, ERPNext, HRMS, die Apps von ALYF, Insights, CRM, Steuerbote, Briefbote, Bankbote, Automatisierungsbote und ihre Pakete. Für sie gelten ihre eigenen Lizenzen, Gewährleistungsausschlüsse und Hinweise, siehe [Lizenz](#lizenz); für Steuerbote etwa dessen [Haftungsausschluss](https://github.com/encircle360-oss/steuerbote/blob/v0.16.1/README.md#haftungsausschluss), für Briefbote dessen [Haftungsausschluss](https://github.com/encircle360-oss/briefbote/blob/v0.3.4/docs/haftungsausschluss.md), für Bankbote dessen [Haftungsausschluss](https://github.com/encircle360-oss/bankbote/blob/v0.14.1/README.md#disclaimer), für Automatisierungsbote dessen [Haftungsausschluss](https://github.com/encircle360-oss/automatisierungsbote/blob/v0.11.3/README.de.md#haftungsausschluss).
 - **Betrieb und Datenschutz.** Wer das Image betreibt, ist für Betrieb, Sicherungen, Updates, die Sicherheit der Installation und den Datenschutz verantwortlich.
 - **Keine Steuer- oder Rechtsberatung.** Ein grüner Site-Test zeigt, dass sich alle Apps installieren lassen, PDFs entstehen und das Backend antwortet, nicht, dass jede Funktion richtig rechnet. Lass Kontenrahmen, Steuereinstellungen und Abläufe von deiner Steuerberatung prüfen.
 
 ### Marken
 
-ERPNext und Frappe sind Marken der Frappe Technologies Pvt. Ltd., DATEV ist eine Marke der DATEV eG. erpnext_germanized ist ein unabhängiges Projekt der encircle360 GmbH, steht mit der Frappe Technologies Pvt. Ltd., der ALYF GmbH und der DATEV eG nicht in Verbindung und wird von ihnen weder unterstützt noch empfohlen. Der Name ERPNext beschreibt hier nur, welche Software das Image enthält.
+ERPNext und Frappe sind Marken der Frappe Technologies Pvt. Ltd., DATEV ist eine Marke der DATEV eG. ERP-Germany ist ein unabhängiges Projekt der encircle360 GmbH, steht mit der Frappe Technologies Pvt. Ltd., der ALYF GmbH und der DATEV eG nicht in Verbindung und wird von ihnen weder unterstützt noch empfohlen. Der Name ERPNext beschreibt hier nur, welche Software das Image enthält.
 
 Für den Einsatz mit zugesichertem Support und Reaktionszeiten sprich uns an: **hello@encircle360.com**
 
@@ -186,7 +242,7 @@ Für den Einsatz mit zugesichertem Support und Reaktionszeiten sprich uns an: **
 
 Dieses Repository steht unter der [Apache License 2.0](LICENSE) (Apache-2.0). Das `Containerfile` basiert auf `images/custom/Containerfile` aus [frappe_docker](https://github.com/frappe/frappe_docker) v4.2.0 und steht wie das Original unter der MIT-Lizenz (Copyright Frappe Technologies Pvt. Ltd.). Ihr Text liegt in [LICENSES/frappe_docker.MIT.txt](LICENSES/frappe_docker.MIT.txt).
 
-Das Image enthält Software unter eigenen Lizenzen. Frappe steht unter MIT, ERPNext und HRMS unter GPL-3.0, die Apps von ALYF unter GPL-3.0 oder GPL-3.0-or-later, Insights und CRM unter AGPL-3.0, Steuerbote, Briefbote, Bankbote und Automatisierungsbote unter AGPL-3.0-or-later, wie es die Tabelle unter [Enthaltene Apps](#enthaltene-apps) für jede App nennt. Dazu kommen die Python- und Node-Pakete der Apps und die Debian-Pakete des Basis-Images, jeweils unter ihrer eigenen Lizenz. Die SBOM eines Images listet diese Pakete auf. Den Quelltext von Frappe und jeder App gibt es öffentlich auf GitHub, jeweils zum gepinnten Tag.
+Das Image enthält die App `erp_germany` aus diesem Repository, ebenfalls unter Apache-2.0, und Software unter eigenen Lizenzen. Frappe steht unter MIT, ERPNext und HRMS unter GPL-3.0, die Apps von ALYF unter GPL-3.0 oder GPL-3.0-or-later, Insights und CRM unter AGPL-3.0, Steuerbote, Briefbote, Bankbote und Automatisierungsbote unter AGPL-3.0-or-later, wie es die Tabelle unter [Enthaltene Apps](#enthaltene-apps) für jede App nennt. Dazu kommen die Python- und Node-Pakete der Apps und die Debian-Pakete des Basis-Images, jeweils unter ihrer eigenen Lizenz. Die SBOM eines Images listet diese Pakete auf. Den Quelltext von Frappe und jeder App gibt es öffentlich auf GitHub, jeweils zum gepinnten Tag.
 
 Eine Ausnahme ist das Python-Paket [fintech](https://www.joonis.de/fintech/), das die App banking voraussetzt. Es steht unter keiner Open-Source-Lizenz, PyPI führt es als „Free To Use But Restricted“. Für EBICS erwirbt ALYF mit dem Abonnement eine Lizenz dafür, siehe die [EBICS-Dokumentation von banking](https://github.com/alyf-de/banking/blob/v16.8.0/banking/docs/en/banking/ebics-integration.md).
 
@@ -194,7 +250,7 @@ Das Label `org.opencontainers.image.licenses` des Images verbindet als SPDX-Ausd
 
 ## Maintainer
 
-erpnext_germanized wird von der **[encircle360 GmbH](https://encircle360.com/?ref=github-erpnext-germanized)** entwickelt und gepflegt, zusammen mit allen Mitwirkenden. Für Einführung, Hosting, Betrieb und Unterstützung ist die encircle360 GmbH unter [encircle360.com](https://encircle360.com/?ref=github-erpnext-germanized) erreichbar, ohne Gewähr wie unter [Haftungsausschluss](#haftungsausschluss) beschrieben.
+ERP-Germany wird von der **[encircle360 GmbH](https://encircle360.com/?ref=github-erp-germany)** entwickelt und gepflegt, zusammen mit allen Mitwirkenden. Für Einführung, Hosting, Betrieb und Unterstützung ist die encircle360 GmbH unter [encircle360.com](https://encircle360.com/?ref=github-erp-germany) erreichbar, ohne Gewähr wie unter [Haftungsausschluss](#haftungsausschluss) beschrieben.
 
 ## Credits
 
@@ -205,4 +261,4 @@ Danke an alle, auf deren Arbeit dieses Image aufsetzt:
 - die [ALYF GmbH](https://github.com/alyf-de) für ihre Apps für Deutschland,
 - die ERPNext-Community. Die deutsche Übersetzung von Frappe, ERPNext und HRMS entsteht dort über [Crowdin](https://crowdin.com/project/frappe), nicht in diesem Repository.
 
-Alle Mitwirkenden stehen in der [Contributors-Liste](https://github.com/encircle360-oss/erpnext_germanized/graphs/contributors).
+Alle Mitwirkenden stehen in der [Contributors-Liste](https://github.com/encircle360-oss/erp-germany/graphs/contributors).

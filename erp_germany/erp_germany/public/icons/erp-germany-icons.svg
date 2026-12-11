@@ -1,0 +1,13 @@
+<!-- The icon of the app on the rail of the desk and in the header of its sidebar: the logo of ERP-Germany
+     (docs/bilder/erp-germany-logo.svg) with its white tile, so that the black layer reads on a dark surface too. -->
+
+<svg id="erp-germany-symbols" aria-hidden="true" style="display: none;" class="icon" xmlns="http://www.w3.org/2000/svg">
+	<symbol id="icon-erp-germany" viewBox="0 0 512 512">
+		<rect x="4" y="4" width="504" height="504" rx="144" fill="#FFFFFF" stroke="#D0D7DE" stroke-width="8"/>
+		<g stroke="#FFFFFF" stroke-width="18" stroke-linejoin="round">
+			<path d="M256 240 428 326 256 412 84 326Z" fill="#FFCC00"/>
+			<path d="M256 170 428 256 256 342 84 256Z" fill="#DD0000"/>
+			<path d="M256 100 428 186 256 272 84 186Z" fill="#111111"/>
+		</g>
+	</symbol>
+</svg>

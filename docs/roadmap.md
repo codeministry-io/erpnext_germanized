@@ -1,16 +1,16 @@
 # Roadmap
 
-erpnext_germanized soll ein Image sein, das deutsche Unternehmen ohne eigenen Build betreiben und mit einem Tag-Wechsel aktualisieren können. Diese Seite beschreibt Stand, nächste Schritte und Grundsätze, keine Termine.
+ERP-Germany soll ein Image sein, das deutsche Unternehmen ohne eigenen Build betreiben und mit einem Tag-Wechsel aktualisieren können. Diese Seite beschreibt Stand, nächste Schritte und Grundsätze, keine Termine.
 
 ## Stand
 
 - **Rezept:** `Containerfile` aus frappe_docker v4.2.0 mit Ghostscript, gepinnten Vorgaben, darunter Frappe in `FRAPPE_BRANCH`, und OCI-Labels; `apps.json` mit ERPNext, HRMS, den fünf Apps von ALYF, Insights, dem optionalen CRM, Bankbote, dem optionalen Automatisierungsbote, Briefbote und Steuerbote; banking, CRM und Automatisierungsbote sind im Image, aber nicht in den Beispielen, siehe [Apps](apps.md). Die Versionen nennt die Tabelle im [README](../README.md#enthaltene-apps), den Aufbau [Architektur](architektur.md).
-- **Werkzeuge:** `python -m germanized` prüft `apps.json`, leitet die Image-Tags ab, prüft Release-Tags, hebt Versionen an und hält die Tabelle im README aktuell, mit 100 % Testabdeckung, siehe [Entwicklung](entwicklung.md#werkzeuge).
+- **Werkzeuge:** `python -m erp_germany_tools` prüft `apps.json`, leitet die Image-Tags ab, prüft Release-Tags, hebt Versionen an und hält die Tabelle im README aktuell, mit 100 % Testabdeckung, siehe [Entwicklung](entwicklung.md#werkzeuge).
 - **Site-Test:** `tests/site/run.sh` installiert alle Apps auf einer frischen Site, erzeugt PDFs mit wkhtmltopdf und Chromium, druckt jedes Druckformat von Briefbote mit beiden, prüft die Rolle von Bankbote mit ihren Rechten, entfernt Automatisierungsbote wieder und prüft Backend und nginx.
 - **CI:** Tests, Linters, Security, Image, Release und App versions, siehe [Entwicklung](entwicklung.md#ci).
 - **Beispiel** für docker compose und Hinweise für den Betrieb auf Kubernetes mit dem Helm-Chart von Frappe, siehe [Betrieb](betrieb.md).
 - **`linux/arm64`:** Releases nach 16.60.0-12 und `main` gibt es für `linux/amd64` und `linux/arm64` unter denselben Tags, beide nativ gebaut und mit Site-Test, siehe [Entwicklung](entwicklung.md#ci). ERiC für Steuerbote gibt es nur für Linux x86_64.
-- **Erstes Release:** `v16.60.0-1` als Image `ghcr.io/encircle360-oss/erpnext_germanized:16.60.0-1`, mit SBOM und Herkunftsangabe, siehe [Changelog](../CHANGELOG.md).
+- **Erstes Release:** `v16.60.0-1` als Image `ghcr.io/encircle360-oss/erpnext_germanized:16.60.0-1`, unter dem früheren Namen des Projekts, mit SBOM und Herkunftsangabe, siehe [Changelog](../CHANGELOG.md).
 
 ## Nächste Schritte
 

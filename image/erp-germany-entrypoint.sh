@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Entrypoint of erpnext_germanized: frappe_docker's entrypoint.sh links the assets and then runs this script with
+# Entrypoint of ERP-Germany: frappe_docker's entrypoint.sh links the assets and then runs this script with
 # the command of the container.
 #
 # The web server, gunicorn or start.sh, gets Frappe's Flow server next to it: this script stays PID 1, runs the web
 # server and a keeper of the Flow server as its children, passes signals on to the web server and ends with its exit
 # status. Every other command runs as it is, through exec, and so does the web server in a bench without Flow or with
-# GERMANIZED_FLOW_SERVER=off.
+# ERP_GERMANY_FLOW_SERVER=off.
 #
 # gunicorn must not be PID 1 next to other processes: its master reaps any child, counts it as a worker and stops the
 # web server when one exits with status 3 or 4, and every orphan of the container becomes a child of PID 1. bash as
@@ -37,11 +37,11 @@ is_web_server() {
 }
 
 flow_server_wanted() {
-	case "${GERMANIZED_FLOW_SERVER:-on}" in
+	case "${ERP_GERMANY_FLOW_SERVER:-on}" in
 	on) [[ -x $BENCH/env/bin/flow ]] ;;
 	off) return 1 ;;
 	*)
-		log "GERMANIZED_FLOW_SERVER is ${GERMANIZED_FLOW_SERVER@Q}, not on or off; the Flow server is not started"
+		log "ERP_GERMANY_FLOW_SERVER is ${ERP_GERMANY_FLOW_SERVER@Q}, not on or off; the Flow server is not started"
 		return 1
 		;;
 	esac

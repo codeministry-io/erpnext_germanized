@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 
-# erpnext_germanized: ERPNext 16 with HRMS and the German apps listed in apps.json.
+# ERP-Germany: ERPNext 16 with HRMS and the German apps listed in apps.json.
 #
 # Based on images/custom/Containerfile of frappe_docker v4.2.0 (https://github.com/frappe/frappe_docker),
 # MIT License, Copyright (c) 2017 Frappe Technologies Pvt. Ltd., see LICENSES/frappe_docker.MIT.txt.
@@ -19,32 +19,37 @@
 #   adds --font-render-hinting=none and the parent-death signal
 # - apps.json comes in through a bind mount instead of a build secret, split by the stage app-lists into core.json
 #   and own.json, so that BuildKit keys the cache on the pins; CACHE_BUST is gone. builder runs bench init with
-#   core.json, every app but those of OWN_APPS in germanized/apps.py
+#   core.json, every app but those of OWN_APPS in erp_germany_tools/apps.py
+# - builder writes the dependencies of Frappe's pyproject.toml as constraints and names them in UV_CONSTRAINT, so
+#   that no app installed after Frappe moves a package past Frappe's range (erp_germany_tools/constraints.py)
 # - the stage core prunes and moves the bench of builder as the image takes it; the stage own adds the apps of
 #   own.json to it with bench get-app and one bench build and keeps only what they add, change or remove
-#   (python -m germanized bench-delta). backend copies the bench of core in one layer and that difference in
+#   (python -m erp_germany_tools bench-delta). backend copies the bench of core in one layer and that difference in
 #   small layers after it, and the instructions of backend that do not depend on the apps come before the bench,
 #   so that a release that changes only an app of OWN_APPS changes only small layers
 # - RUNs of their own in the stages core and own remove the Node.js packages that nothing loads after the build:
 #   the node_modules of the frontends inside the apps and the build tools in node_modules of each app, among them
 #   the esbuild binaries; Socket.IO with what it requires, the libraries the browser loads from
-#   /assets/<app>/node_modules and what saving a Website Theme needs stay (germanized/node_modules.py). The same
+#   /assets/<app>/node_modules and what saving a Website Theme needs stay (erp_germany_tools/node_modules.py). The same
 #   RUNs move the assets out of sites/assets, which upstream does in backend
 # - the stage debian-updates lists the updates Debian has for the packages of base, and backend installs them in
 #   a layer of their own; the publishing builds run that stage without the cache instead of base
-# - the ENTRYPOINT runs image/germanized-entrypoint.sh of this repository after frappe_docker's entrypoint.sh, which
+# - a RUN of its own in the stage own installs the app erp_germany of this repository from its folder erp_germany in
+#   the build context, like bench get-app installs an app, and the stage backend sets ERP_GERMANY_VERSION to the
+#   version of the label org.opencontainers.image.version, which the app shows
+# - the ENTRYPOINT runs image/erp-germany-entrypoint.sh of this repository after frappe_docker's entrypoint.sh, which
 #   execs it with the command: for the web server it runs Frappe's Flow server next to gunicorn, every other command
 #   it execs unchanged; the stages core and own create the directory flow-server of the bench, which holds the
 #   socket of the Flow server
 # The upstream instructions are otherwise unchanged; hadolint findings in them are ignored per instruction
 # with the reason, so the next upstream release can be compared line by line.
 #
-# The recipe itself, the repository erpnext_germanized, is Apache-2.0, apart from this Containerfile, which
+# The recipe itself, the repository erp-germany, is Apache-2.0, apart from this Containerfile, which
 # stays MIT like its upstream. The label org.opencontainers.image.licenses joins that license with those of
 # the software in the image: Frappe (MIT), ERPNext, HRMS, erpnext_germany, erpnext_datev and banking
 # (GPL-3.0-only), eu_einvoice and erpnext_pdf-on-submit (GPL-3.0-or-later), Insights and CRM (AGPL-3.0-only),
-# Steuerbote, Briefbote, Bankbote and Automatisierungsbote (AGPL-3.0-or-later). The Python, Node.js and Debian
-# packages underneath keep their own licenses.
+# Steuerbote, Briefbote, Bankbote and Automatisierungsbote (AGPL-3.0-or-later), and the app erp_germany of this
+# repository (Apache-2.0). The Python, Node.js and Debian packages underneath keep their own licenses.
 
 # The stages switch to the frappe user (uid 1000, gid 0) by name like the frappe images do, so the image
 # behaves the same under their compose files and Helm chart.
@@ -189,14 +194,14 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/* /tmp/apt-plan
 
 # Not in frappe_docker: apps.json split in two, core.json with every app but those of OWN_APPS in
-# germanized/apps.py and own.json with these. The stages builder and own mount one file each, and BuildKit keys
+# erp_germany_tools/apps.py and own.json with these. The stages builder and own mount one file each, and BuildKit keys
 # their cache on its content, so a new pin of an app of OWN_APPS builds only the stage own again.
 FROM base AS app-lists
 
-WORKDIR /opt/germanized
-RUN --mount=type=bind,source=apps.json,target=/opt/germanized/apps.json \
-  --mount=type=bind,source=germanized,target=/opt/germanized/germanized \
-  PYTHONDONTWRITEBYTECODE=1 python3 -m germanized split-apps --out /opt/app-lists
+WORKDIR /opt/tools
+RUN --mount=type=bind,source=apps.json,target=/opt/tools/apps.json \
+  --mount=type=bind,source=erp_germany_tools,target=/opt/tools/erp_germany_tools \
+  PYTHONDONTWRITEBYTECODE=1 python3 -m erp_germany_tools split-apps --out /opt/app-lists
 
 
 FROM base AS builder
@@ -239,6 +244,22 @@ USER frappe
 ARG FRAPPE_BRANCH=v16.61.0
 ARG FRAPPE_PATH=https://github.com/frappe/frappe
 
+# Not in frappe_docker: bench installs every app with a uv pip install of its own, which resolves only the
+# requirements of that app and can move a package that Frappe pins past Frappe's range. The dependencies of
+# Frappe's pyproject.toml at FRAPPE_BRANCH become the constraints of every uv pip install in this stage and in
+# the stages core and own, which start from it; the image itself does not take them. The clone fetches no file
+# but pyproject.toml, and the tool comes in through a bind mount of its two files, so that only a change of these
+# or of the pin of Frappe runs the step again.
+RUN --mount=type=bind,source=erp_germany_tools/__init__.py,target=/opt/tools/erp_germany_tools/__init__.py \
+  --mount=type=bind,source=erp_germany_tools/constraints.py,target=/opt/tools/erp_germany_tools/constraints.py \
+  git clone --quiet --depth=1 --filter=blob:none --no-checkout --branch="${FRAPPE_BRANCH}" "${FRAPPE_PATH}" \
+    /tmp/frappe && \
+  git -C /tmp/frappe show HEAD:pyproject.toml > /tmp/frappe-pyproject.toml && \
+  PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=/opt/tools \
+  python3 -m erp_germany_tools.constraints /tmp/frappe-pyproject.toml > /home/frappe/frappe-constraints.txt && \
+  rm -rf /tmp/frappe /tmp/frappe-pyproject.toml
+ENV UV_CONSTRAINT=/home/frappe/frappe-constraints.txt
+
 # Apply group permissions after app installation and cleanup, before the runtime COPY.
 # This instruction is upstream's apart from the source of apps.json, which is core.json from the stage app-lists
 # instead of a build secret: it changes into the bench directory that bench init has just created and removes the
@@ -272,10 +293,10 @@ RUN --mount=type=bind,from=app-lists,source=/opt/app-lists/core.json,target=/opt
 FROM builder AS core
 
 WORKDIR /home/frappe/frappe-bench
-RUN --mount=type=bind,source=germanized/__init__.py,target=/opt/germanized/germanized/__init__.py \
-  --mount=type=bind,source=germanized/node_modules.py,target=/opt/germanized/germanized/node_modules.py \
-  PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=/opt/germanized \
-  python3 -m germanized.node_modules /home/frappe/frappe-bench && \
+RUN --mount=type=bind,source=erp_germany_tools/__init__.py,target=/opt/tools/erp_germany_tools/__init__.py \
+  --mount=type=bind,source=erp_germany_tools/node_modules.py,target=/opt/tools/erp_germany_tools/node_modules.py \
+  PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=/opt/tools \
+  python3 -m erp_germany_tools.node_modules /home/frappe/frappe-bench && \
   cp -r sites/assets assets && \
   rm -rf sites/assets && \
   mkdir -m 775 flow-server
@@ -307,15 +328,38 @@ RUN --mount=type=bind,from=app-lists,source=/opt/app-lists/own.json,target=/opt/
   find /home/frappe/frappe-bench -cnewer /tmp/own-start ! -type l -exec chmod g=u {} + && \
   rm /tmp/own-start
 
-RUN --mount=type=bind,source=germanized,target=/opt/germanized/germanized \
+# Not in frappe_docker: the app erp_germany of this repository, which shows inside ERPNext that the site runs
+# ERP-Germany, from its folder in the build context instead of a repository, after the apps of OWN_APPS, so that a
+# change of it builds only this step and the next again. It is installed the way bench get-app installs an app: the
+# folder under apps, its package in editable mode in the environment of the bench, its line in sites/apps.txt and its
+# entry in the manifest sites/apps.json, without a branch because the folder is no git repository, then its assets.
+# The jq program reads $version from --arg, not from the shell.
+# hadolint ignore=SC2016
+RUN --mount=type=bind,source=erp_germany,target=/opt/erp_germany \
+  touch /tmp/own-start && \
+  cp -r /opt/erp_germany apps/erp_germany && \
+  find apps/erp_germany -name __pycache__ -prune -exec rm -rf {} + && \
+  uv pip install --quiet --no-cache --editable apps/erp_germany --python env/bin/python && \
+  if [ -n "$(tail -c 1 sites/apps.txt)" ]; then echo >> sites/apps.txt; fi && \
+  echo erp_germany >> sites/apps.txt && \
+  version=$(env/bin/python -c "import erp_germany; print(erp_germany.__version__)") && \
+  jq --arg version "${version}" \
+    '. + {erp_germany: {is_repo: false, resolution: {commit_hash: null, branch: null}, required: [], idx: (length + 1), version: $version}}' \
+    sites/apps.json > /tmp/apps.json && \
+  mv /tmp/apps.json sites/apps.json && \
+  bench build --apps erp_germany && \
+  find /home/frappe/frappe-bench -cnewer /tmp/own-start ! -type l -exec chmod g=u {} + && \
+  rm /tmp/own-start
+
+RUN --mount=type=bind,source=erp_germany_tools,target=/opt/tools/erp_germany_tools \
   --mount=type=bind,from=core,source=/home/frappe/frappe-bench,target=/opt/core \
-  PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=/opt/germanized \
-  python3 -m germanized.node_modules /home/frappe/frappe-bench && \
+  PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=/opt/tools \
+  python3 -m erp_germany_tools.node_modules /home/frappe/frappe-bench && \
   cp -r sites/assets assets && \
   rm -rf sites/assets && \
   mkdir -m 775 flow-server && \
-  PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=/opt/germanized \
-  python3 -m germanized bench-delta /opt/core /home/frappe/frappe-bench /home/frappe/own
+  PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=/opt/tools \
+  python3 -m erp_germany_tools bench-delta /opt/core /home/frappe/frappe-bench /home/frappe/own
 
 FROM base AS backend
 
@@ -344,7 +388,7 @@ ADD --checksum=sha256:194a7225d6fb0a49dc0591d1ac450e3ff8060b93ee4a47be503ef40e61
 RUN chmod 755 /usr/local/bin/start.sh
 
 # Not in frappe_docker: the entrypoint of this repository, which frappe_docker's entrypoint.sh runs with the command.
-COPY --chmod=755 image/germanized-entrypoint.sh /usr/local/bin/germanized-entrypoint.sh
+COPY --chmod=755 image/erp-germany-entrypoint.sh /usr/local/bin/erp-germany-entrypoint.sh
 
 USER frappe
 
@@ -372,17 +416,20 @@ VOLUME [ \
 ARG PYTHON_VERSION
 ARG DEBIAN_BASE
 ARG VERSION=dev
-LABEL org.opencontainers.image.title="erpnext_germanized" \
+LABEL org.opencontainers.image.title="ERP-Germany" \
   org.opencontainers.image.description="ERPNext 16 for German companies, with HRMS and German apps for accounting, e-invoicing, banking and ELSTER" \
-  org.opencontainers.image.source="https://github.com/encircle360-oss/erpnext_germanized" \
-  org.opencontainers.image.url="https://github.com/encircle360-oss/erpnext_germanized" \
-  org.opencontainers.image.documentation="https://github.com/encircle360-oss/erpnext_germanized#readme" \
+  org.opencontainers.image.source="https://github.com/encircle360-oss/erp-germany" \
+  org.opencontainers.image.url="https://github.com/encircle360-oss/erp-germany" \
+  org.opencontainers.image.documentation="https://github.com/encircle360-oss/erp-germany#readme" \
   org.opencontainers.image.vendor="encircle360 GmbH" \
   org.opencontainers.image.authors="encircle360 GmbH and contributors <oss@encircle360.com>" \
   org.opencontainers.image.licenses="Apache-2.0 AND MIT AND GPL-3.0-only AND GPL-3.0-or-later AND AGPL-3.0-only AND AGPL-3.0-or-later" \
   org.opencontainers.image.version="${VERSION}" \
   org.opencontainers.image.base.name="docker.io/library/python:${PYTHON_VERSION}-slim-${DEBIAN_BASE}"
 
-ENTRYPOINT ["/usr/local/bin/entrypoint.sh", "/usr/local/bin/germanized-entrypoint.sh"]
+# Not in frappe_docker: the version of the label for the app erp_germany, which shows it in the workspace ERP-Germany.
+ENV ERP_GERMANY_VERSION=${VERSION}
+
+ENTRYPOINT ["/usr/local/bin/entrypoint.sh", "/usr/local/bin/erp-germany-entrypoint.sh"]
 
 CMD ["start.sh"]

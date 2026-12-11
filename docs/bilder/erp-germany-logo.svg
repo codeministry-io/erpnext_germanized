@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="ERP-Germany">
+  <rect x="4" y="4" width="504" height="504" rx="144" fill="#FFFFFF" stroke="#D0D7DE" stroke-width="8"/>
+  <g stroke="#FFFFFF" stroke-width="18" stroke-linejoin="round">
+    <path d="M256 240 428 326 256 412 84 326Z" fill="#FFCC00"/>
+    <path d="M256 170 428 256 256 342 84 256Z" fill="#DD0000"/>
+    <path d="M256 100 428 186 256 272 84 186Z" fill="#111111"/>
+  </g>
+</svg>

@@ -54,7 +54,7 @@ updates:
         update-types: ['version-update:semver-major']
       # The example runs the image of this repository on its moving tag 16 on purpose. Dependabot names the
       # image without its registry.
-      - dependency-name: encircle360-oss/erpnext_germanized
+      - dependency-name: encircle360-oss/erp-germany
     labels: []
 
   - package-ecosystem: pip

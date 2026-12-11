@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Build the image locally with the same inputs as the CI.
 #
-#   ./build.sh                          build erpnext_germanized:local for linux/amd64
+#   ./build.sh                          build erp-germany:local for linux/amd64
 #   ./build.sh --tag TAG                tag the image as TAG instead
 #   ./build.sh --push                   push the image to the registry of TAG instead of loading it
 #   ./build.sh --no-cache               build every layer again
@@ -20,7 +20,7 @@ value_of() {
 	printf '%s' "$2"
 }
 
-tag="erpnext_germanized:local"
+tag="erp-germany:local"
 platform="linux/amd64"
 output="--load"
 no_cache=false
@@ -57,7 +57,7 @@ done
 
 cd "$(dirname "$0")"
 
-python3 -m germanized validate
+python3 -m erp_germany_tools validate
 
 # A download of the sources without git history builds as version dev.
 version=$(git describe --tags --always --dirty 2>/dev/null || echo dev)

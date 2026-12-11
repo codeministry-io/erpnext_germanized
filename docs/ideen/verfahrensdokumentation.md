@@ -139,7 +139,7 @@ Rz. 160 verlangt, dass die Teile der Verfahrensdokumentation, die einen vollstä
 | Site, Unternehmen | `frappe.local.site`, `Company.company_name` |
 | Versionen aller Apps und der Datenbank | `frappe.utils.change_log.get_versions()`, `select version()` [S35, S36] |
 | Komponenten-Prüfsumme (SBOM) | SHA-256 über die sortierte Liste aus `frappe.utils.sbom.collector.collect()`: Apps, Python- und npm-Pakete mit Version und Lizenz [S35]. Nicht über eine SPDX-Datei, weil diese vermutlich Erzeugungszeit und Namespace trägt (unbestätigt). |
-| Image-Stand | `ERPNEXT_GERMANIZED_VERSION` (Vorschlag in 4.1), sonst „manuell: …“ aus dem Formular, sonst Lücke |
+| Image-Stand | `ERP_GERMANY_VERSION` (Vorschlag in 4.1), sonst „manuell: …“ aus dem Formular, sonst Lücke |
 | Version des Generators | `<app>.__version__` und Stand des Textkatalogs |
 | SHA-256 der Markdown-Datei | im PDF und im Formular; die Markdown-Datei trägt den Stempel ohne ihre eigene Prüfsumme |
 | Fehlende Angaben | Anzahl |
@@ -333,7 +333,7 @@ Durchgesetzt wird das dreifach: mit Hilfsfunktionen im Kern; mit einem Kanarient
 - **Markdown.** Gleiche Daten ergeben dieselben Bytes: Zeilen nach festen Schlüsseln sortiert, keine Uhrzeit außer im Stempel, UTF-8 in NFC, LF, Datenwerte maskiert (`|`, `*`, `#`, `<`, `>`, `&`). Text aus dem Formular: Überschriften unter die Ebene des Abschnitts verschoben, rohes HTML maskiert. Dateiname `verfahrensdokumentation-<abbr>-fassung-<n>.md`.
 - **HTML.** `frappe.utils.md_to_html()` mit markdown2 2.5.5 (Tabellen, Inhaltsverzeichnis, Code-Blöcke) [S39]. Ob es rohes HTML entschärft, ist unbestätigt, deshalb maskiert die App vorher. Das Druckformat ruft eine Funktion der App über den Hook `jinja` auf.
 - **PDF.** `frappe.get_print(doctype, name, print_format, as_pdf=True, pdf_generator=None)` nimmt das Argument, dann `pdf_generator` des Druckformats, dann `Print Settings.pdf_generator` (chrome), dann wkhtmltopdf; im Image stehen wkhtmltopdf, chrome, PlutoPrint, Typst und WeasyPrint bereit. `frappe.utils.pdf.get_pdf()` nutzt immer wkhtmltopdf und scheidet aus [S39]. Hinweisband und Haftungshinweis als Kopf- und Fußzeile des Druckformats; ob chrome sie auf jeder Seite setzt, ist unbestätigt.
-- **PDF/A.** Mit Ghostscript im Image möglich [S39]; eu_einvoice braucht dafür das Profil `srgb.icc`, das der Site-Test von erpnext_germanized prüft [S54]. Optional je Dokument (`pdfa`).
+- **PDF/A.** Mit Ghostscript im Image möglich [S39]; eu_einvoice braucht dafür das Profil `srgb.icc`, das der Site-Test von ERP-Germany prüft [S54]. Optional je Dokument (`pdfa`).
 - **Dateien.** Private Datei über `frappe.get_doc({"doctype": "File", "file_name": …, "attached_to_doctype": …, "attached_to_name": …, "is_private": 1, "content": …}).insert()`, wie Frappes SBOM und Steuerbote [S38, S48].
 
 ### 3.8 Rechte
@@ -366,8 +366,8 @@ Niemand legt Fassungen an, ändert oder löscht sie; niemand löscht ein Dokumen
 - **Kern ohne Bench** (`pytest`, 100 % Zweigabdeckung, `fail_under = 100`): Golden-Dateien Byte für Byte, Prüfsummen gegen bekannte Werte, Kette (intakt, Lücke, verändert, vertauscht), Lückenzählung und Mehrzahl, Maskierung, Gültigkeitszeiträume, fällige Jahresstände (Rumpfjahr, Schaltjahr), Regeln für „veraltet“, verbotene Wörter, jede Katalogangabe mit Quelle, jede Gliederungszeile mit Klasse und Stufe, jeder Formularabschnitt mit Frage.
 - **Frappe** (`IntegrationTestCase` aus `frappe.tests`, `bench run-tests --app <app>`, wie Steuerbote [S48]): Sammler gegen ein Testunternehmen mit gesetzten Einstellungen; Kanarientest; Beiträge über gepatchtes `frappe.get_hooks` (gültig, Ausnahme, falsche Form, doppelter Schlüssel); Golden-Kapitel 2, 7 und 8 mit festem Stempel; Unveränderlichkeit (Ändern, Löschen, Dateien ändern und löschen, auch als Eigentümer und als System Manager, Anlegen über REST); Kettenprüfung nach `frappe.db.delete`; Rechte je Rolle; Freigabe (ohne Bestätigung bei Lücken, „gültig ab“ zu früh, Gültigkeit der ersetzten Fassung); „veraltet“ (Accounts Settings, Patch Log, App-Version); Jahresstand (einmal, nicht doppelt, Benachrichtigung); zwei Unternehmen; „Delete Company Transactions“; Übersetzungen; Arbeitsbereich und Leiste.
 - **Browser** wie Steuerbote (Playwright mit Chromium gegen die Testsite, Daten über `bench execute …seed.run`) [S53]: Vorschau, Freigabedialog mit Bestätigung der Lücken, Fassung herunterladen.
-- **CI** wie Steuerbote: pre-commit, Kern ohne Bench, Frappe-Site mit ERPNext version-16 und gepinntem `frappe-bench`, semgrep mit den Frappe-Regeln an fester Revision, Security mit gitleaks, zizmor, pip-audit und CodeQL [S53]. Dazu ein Job mit den Pins von erpnext_germanized, damit die Adapter gegen die ausgelieferten Versionen laufen: Frappe-Tag aus der Zeile `ARG FRAPPE_BRANCH=` im `Containerfile`, die Apps mit `jq -r '.[] | "\(.url) \(.branch)"'` aus `apps.json`, die App selbst aus dem Checkout [S33, S54]. Ziel unter 30 Minuten, sonst nächtlich und bei Änderungen an Adaptern.
-- **PDF.** Steuerbotes CI installiert keinen PDF-Generator und prüft Drucke als HTML [S48]; der PDF-Test gehört als neuer Schritt in `tests/site/run.sh` von erpnext_germanized (`bench --site … execute <app>.smoke.pdf`, nur mit `allow_tests`) [S33].
+- **CI** wie Steuerbote: pre-commit, Kern ohne Bench, Frappe-Site mit ERPNext version-16 und gepinntem `frappe-bench`, semgrep mit den Frappe-Regeln an fester Revision, Security mit gitleaks, zizmor, pip-audit und CodeQL [S53]. Dazu ein Job mit den Pins von ERP-Germany, damit die Adapter gegen die ausgelieferten Versionen laufen: Frappe-Tag aus der Zeile `ARG FRAPPE_BRANCH=` im `Containerfile`, die Apps mit `jq -r '.[] | "\(.url) \(.branch)"'` aus `apps.json`, die App selbst aus dem Checkout [S33, S54]. Ziel unter 30 Minuten, sonst nächtlich und bei Änderungen an Adaptern.
+- **PDF.** Steuerbotes CI installiert keinen PDF-Generator und prüft Drucke als HTML [S48]; der PDF-Test gehört als neuer Schritt in `tests/site/run.sh` von ERP-Germany (`bench --site … execute <app>.smoke.pdf`, nur mit `allow_tests`) [S33].
 
 ### 3.11 Code-Aufbau und Regeln
 
@@ -386,7 +386,7 @@ Die Feldlisten stehen in 3.5; hier geht es um Verhalten, Vorgaben und Lücken.
 | Komponenten, Lizenzen | Frappe 16 baut aus `collect()` ein SPDX-2.3-SBOM und die Seite `/attribution`; `generate_sbom()` (System Manager) hängt eine private SPDX-Datei an Installed Applications | interne API: kapseln, sonst `__version__` |
 | Upgrade-Historie | Patch Log mit datierten Zeilen je Migration | eine Migration ohne neue Patches hinterlässt keine Zeile [Einschätzung] |
 | Plattform | Python 3.14.10, Debian trixie; MariaDB-Version und Binärlog wie im System Health Report; plutoprint 0.22.0, typst 0.15.2, weasyprint 70.0, chromium-headless-shell, wkhtmltopdf, Ghostscript | Redis-Schlüssel `redis_version` im Quelltext nicht gelesen (unbestätigt) |
-| Image-Stand | nur das OCI-Label `org.opencontainers.image.version` | im Container nicht lesbar: `.git` wird beim Bau entfernt (Installed Applications zeigt „UNVERSIONED“), `sites/apps.json` liegt auf dem Volume `sites` [S33–S35]. Vorschlag: `ENV ERPNEXT_GERMANIZED_VERSION=${VERSION}` neben die Labels, die schon hinter dem letzten `RUN` stehen, damit eine neue Version keine Schicht neu baut [S54] |
+| Image-Stand | nur das OCI-Label `org.opencontainers.image.version` | im Container nicht lesbar: `.git` wird beim Bau entfernt (Installed Applications zeigt „UNVERSIONED“), `sites/apps.json` liegt auf dem Volume `sites` [S33–S35]. Vorschlag: `ENV ERP_GERMANY_VERSION=${VERSION}` neben die Labels, die schon hinter dem letzten `RUN` stehen, damit eine neue Version keine Schicht neu baut [S54] |
 | Scheduler | `is_scheduler_disabled()`, `is_scheduler_inactive()`, `get_scheduler_status()` | `is_schduler_process_running()` (sic) prüft eine Sperre unter `<bench>/config`, die kein anderer Container sieht; deshalb `Scheduled Job Type.last_execution`. `scheduler_status` des System Health Report zeigt aus einem Web-Pod vermutlich „Process Not Found“ (unbestätigt) |
 | Zeitzone | `System Settings.time_zone`, `get_system_timezone()` | leer fällt auf „Asia/Kolkata“ zurück |
 
@@ -511,16 +511,16 @@ Kapitel 17 erzeugt in Stufe 1 die Betriebsangaben der Site (Scheduler, Konfigura
 | 2 | Beitrags-Hook, Registry, Lücken, Fehlerisolierung, Abschnittsmodell, Gliederung mit allen Schlüsseln | 2 |
 | 3 | Sammler der Site: Software, Konfiguration, Scheduler, Zugriff, Protokolle, Sicherungen, MCP und Agenten | 4 |
 | 4 | Sammler der Buchhaltung: Unternehmen, Abweichung des Kontenplans, Perioden, Nummernkreise, Löschungen, Protokollierung, Druck, E-Mail, Bank | 4 |
-| 5 | Adapter für die fünf Apps von ALYF und HRMS; Beitrag von Steuerbote; CI-Job mit den Pins von erpnext_germanized | 4 |
+| 5 | Adapter für die fünf Apps von ALYF und HRMS; Beitrag von Steuerbote; CI-Job mit den Pins von ERP-Germany | 4 |
 | 6 | Darstellung: Markdown, Druckformat, PDF, PDF/A als Option | 3 |
 | 7 | Einfrieren, Freigabe, Hash-Kette, Jahresstand, „veraltet“ (ein Tag mehr mit `Software Version Log`) | 3 |
 | 8 | Textkatalog: Kapiteltexte, Formularfragen, Hinweise, Glossar, Haftungshinweis, jede Angabe mit Quelle | 4 |
-| 9 | Site-Tests, Browser-Tests, Dokumentation, Changelog, Einbindung in erpnext_germanized | 4 |
+| 9 | Site-Tests, Browser-Tests, Dokumentation, Changelog, Einbindung in ERP-Germany | 4 |
 | | **Summe** | **31** |
 
 Die Pakete 3, 4, 5 und 8 laufen nach 1 und 2 parallel; 6 und 7 brauchen den Kern aus 2; 9 kommt zuletzt.
 
-**Abnahme von Stufe 1** auf einer Testsite mit dem Image von erpnext_germanized:
+**Abnahme von Stufe 1** auf einer Testsite mit dem Image von ERP-Germany:
 
 1. Installation und `bench migrate` ohne Fehler; „Verfahrensdoku“ erscheint auf der Leiste für die vier Rollen aus 3.8 und für keine andere.
 2. Für jedes Unternehmen lässt sich das Dokument anlegen; die Vorschau zeigt alle Kapitel auf Deutsch, das Hinweisband und die Herkunft je Absatz.
@@ -531,7 +531,7 @@ Die Pakete 3, 4, 5 und 8 laufen nach 1 und 2 parallel; 6 und 7 brauchen den Kern
 7. Ändern und Löschen von Fassung und Dateien scheitern auch für System Manager; „Kette prüfen“ meldet die Kette als intakt.
 8. Nach einer geänderten Druckeinstellung zeigt das Dokument „veraltet“ mit Grund.
 9. Mit installiertem Steuerbote erscheinen dessen Abschnitte.
-10. README und Dokumentation enthalten keines der Wörter aus 2.9; die CI ist grün, der Kern hat 100 % Abdeckung; der PDF-Schritt im Site-Test von erpnext_germanized läuft durch.
+10. README und Dokumentation enthalten keines der Wörter aus 2.9; die CI ist grün, der Kern hat 100 % Abdeckung; der PDF-Schritt im Site-Test von ERP-Germany läuft durch.
 
 ## 6. Verortung
 
@@ -541,16 +541,16 @@ Entscheidung der Maintainer vom 21.11.2026: Variante A, eigene App. Die Fakten z
 |---|---|---|---|
 | Name | `erpnext_gobd` oder `verfahrensbote`: frei auf PyPI und GitHub, kein Konflikt unter den 1.079 DocType-Namen im Image [S52] | – | – |
 | Abhängigkeiten | `required_apps` erpnext; Apps von ALYF nur über DocType-Namen, wenn installiert, ohne Import | Steuerbote („ELSTER tax filings“) läse fachfremde Apps | ALYF liest die eigenen Apps; braucht deren Zustimmung |
-| Releases | eigene Tags, in erpnext_germanized unter `INDEPENDENTLY_VERSIONED`; jedes Release eine Revision über den Workflow App versions [S33, S54] | mit Steuerbotes Releases | im Takt von ALYF: v16-Tags am 20.01., 30.01., 29.07., 17.09., 23.10. und 24.10.2026 [S49] |
-| CI | eigener Bench-Job mit allen Apps an ihren Pins; PDF im Site-Test von erpnext_germanized | Steuerbotes CI installiert nur ERPNext: Adapter ungetestet | ALYFs CI installiert ERPNext und die App: dieselbe Lücke |
+| Releases | eigene Tags, in ERP-Germany unter `INDEPENDENTLY_VERSIONED`; jedes Release eine Revision über den Workflow App versions [S33, S54] | mit Steuerbotes Releases | im Takt von ALYF: v16-Tags am 20.01., 30.01., 29.07., 17.09., 23.10. und 24.10.2026 [S49] |
+| CI | eigener Bench-Job mit allen Apps an ihren Pins; PDF im Site-Test von ERP-Germany | Steuerbotes CI installiert nur ERPNext: Adapter ungetestet | ALYFs CI installiert ERPNext und die App: dieselbe Lücke |
 | Hooks anderer | Adapter in der App, später ein Hook-Angebot an ALYF | wie A | ALYF könnte aus datev, einvoice und banking beitragen |
 | Auffindbarkeit | eigener Dock-Eintrag und Kachel | unter „Steuern“ | am breitesten: Frappe Cloud, 98 Sterne [S49] |
 | Lizenz, Prozess | AGPL-3.0-or-later wie Steuerbote oder GPL-3.0, um C offen zu halten | AGPL-3.0-or-later, deutsche Dokumentation, 100 % Kernabdeckung | GPL-3.0, englisch, semantic-release, keine CONTRIBUTING-Datei; externe Pull Requests nach 2 Tagen (#139, #122) bis 3 Monaten (#103, #120, #121) gemergt, #142 und #143 offen seit 03.11.2026 [S49] |
 | Aufwand Stufe 1 | 31 Tage | etwa 2 Tage weniger | mehr Review-Runden und Wartezeit auf Releases |
 
-**Einbindung in erpnext_germanized** (A und B): ein Eintrag in `apps.json`; die URL in `INDEPENDENTLY_VERSIONED` (`germanized/apps.py`) samt Test, weil die App nicht der Hauptversion von Frappe folgt; eine Zeile in der Tabelle „Enthaltene Apps“ im README, die `python -m germanized readme --check` prüft; ein Abschnitt in `docs/apps.md`; ein Eintrag unter „Unveröffentlicht“ im CHANGELOG; die Umgebungsvariable aus 4.1; der PDF-Schritt in `tests/site/run.sh`. Das Lizenz-Label des Images enthält AGPL-3.0-or-later schon [S33, S54].
+**Einbindung in ERP-Germany** (A und B): ein Eintrag in `apps.json`; die URL in `INDEPENDENTLY_VERSIONED` (`erp_germany_tools/apps.py`) samt Test, weil die App nicht der Hauptversion von Frappe folgt; eine Zeile in der Tabelle „Enthaltene Apps“ im README, die `python -m erp_germany_tools readme --check` prüft; ein Abschnitt in `docs/apps.md`; ein Eintrag unter „Unveröffentlicht“ im CHANGELOG; die Umgebungsvariable aus 4.1; der PDF-Schritt in `tests/site/run.sh`. Das Lizenz-Label des Images enthält AGPL-3.0-or-later schon [S33, S54].
 
-**Repository** (A): wie Steuerbote und erpnext_germanized deutsche Dokumentation mit README, CONTRIBUTING und SECURITY, Vorlagen für Issues und Pull Requests, Discussions, Dependabot für Actions und pip, SHA-gepinnte Actions, Workflows Tests, Linters und Security [S53, S54]. Einen Verhaltenskodex hat bisher keines der beiden Repositories.
+**Repository** (A): wie Steuerbote und ERP-Germany deutsche Dokumentation mit README, CONTRIBUTING und SECURITY, Vorlagen für Issues und Pull Requests, Discussions, Dependabot für Actions und pip, SHA-gepinnte Actions, Workflows Tests, Linters und Security [S53, S54]. Einen Verhaltenskodex hat bisher keines der beiden Repositories.
 
 **Steuerbote** trägt in jedem Fall selbst bei: Einstellungen (Kap. 2), ERiC-Einstellungen (Kap. 4), Übermittlungen, Archiv und Nachweise zu USt-IdNrn. (Kap. 12), Fristenerinnerungen (Kap. 14); den Dateischutz der `ELSTER Transmission` bringt Steuerbote 0.4.0 mit (4.6).
 
@@ -574,7 +574,7 @@ Entscheidung der Maintainer vom 21.11.2026: Variante A, eigene App. Die Fakten z
 | 7.14 | Softwarestände zwischen zwei Fassungen lückenlos festhalten? | ja, mit dem kleinen DocType `Software Version Log` (etwa ein Tag); ohne ihn bleiben nur Patch Logs, die Migrationen ohne Patches nicht zeigen |
 | 7.15 | Wann friert der Jahresstand ein? | 30 Tage nach Ende des Geschäftsjahres, einstellbar |
 | 7.16 | Personenbezogene Daten in einem zehn Jahre aufbewahrten Dokument? | Name, Kennung, Rollen, Anlage- und letztes Anmeldedatum, Sperre; keine IP-Adressen, Anmeldungen nur als Summen; mit dem Datenschutz abstimmen |
-| 7.17 | Image-Stand im Container? | `ENV ERPNEXT_GERMANIZED_VERSION=${VERSION}` in erpnext_germanized |
+| 7.17 | Image-Stand im Container? | `ENV ERP_GERMANY_VERSION=${VERSION}` in ERP-Germany |
 | 7.18 | Dateischutz der ELSTER-Übermittlung? | erledigt mit Steuerbote 0.4.0 |
 | 7.19 | Wer prüft die Texte fachlich? | eine Steuerberaterin oder ein Steuerberater vor dem ersten Release |
 | 7.20 | Name und Lizenz der App? | Entscheidung der Maintainer bei der Gründung des Repositorys; Verortung als eigene App ist entschieden (Abschnitt 6) |

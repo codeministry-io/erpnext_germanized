@@ -1,6 +1,6 @@
 # Betrieb
 
-Diese Seite beschreibt, wie das Image läuft: mit docker compose nach [examples/compose.yaml](../examples/compose.yaml) oder auf Kubernetes mit dem Helm-Chart von Frappe. Dazu kommen Volumes, Sicherungen, Updates, Scheduler und Worker, der Flow-Server und der Reverse Proxy davor. Was im Image steckt, beschreibt [Architektur](architektur.md), welche Tags es gibt, [Versionierung](versionierung.md).
+Diese Seite beschreibt, wie das Image läuft: mit docker compose nach [examples/compose.yaml](../examples/compose.yaml) oder auf Kubernetes mit dem Helm-Chart von Frappe. Dazu kommen Volumes, Sicherungen, Updates, die App erp_germany auf einer bestehenden Site, Scheduler und Worker, der Flow-Server und der Reverse Proxy davor. Was im Image steckt, beschreibt [Architektur](architektur.md), welche Tags es gibt, [Versionierung](versionierung.md).
 
 Die Befehle unten laufen im Verzeichnis mit `compose.yaml`. `<site>` steht für den Namen der Site, im Beispiel `erp.localhost`.
 
@@ -38,7 +38,7 @@ Einstellungen im Beispiel:
 - **Image und Tag** stehen einmal unter `x-erpnext`, Site-Name und Passwörter einmal unter `x-site`. Für eine dauerhafte Installation gehört dort ein volles Tag wie `16.60.0-1` hin, siehe [Versionierung](versionierung.md#wie-nutzer-pinnen).
 - **Der Name der Site** ist `erp.localhost`. Soll die Site unter einer eigenen Domain laufen, ist es am einfachsten, die Site von Anfang an nach der Domain zu nennen, etwa `erp.example.com`. bench hat keinen Befehl, der eine Site umbenennt.
 - **Passwörter** setzt `create-site` nur beim Anlegen der Site, MariaDB das Root-Passwort nur beim ersten Start. Das Passwort des Administrators ändert danach `bench --site <site> set-admin-password`.
-- **Projektname** ist `erpnext_germanized` (Feld `name` oben in der Datei). Die Volumes heißen deshalb etwa `erpnext_germanized_sites`, gleich in welchem Verzeichnis die Datei liegt.
+- **Projektname** ist `erp-germany` (Feld `name` oben in der Datei). Die Volumes heißen deshalb etwa `erp-germany_sites`, gleich in welchem Verzeichnis die Datei liegt.
 
 ## Auf Kubernetes
 
@@ -47,8 +47,8 @@ Für Kubernetes gibt es das offizielle Helm-Chart [frappe/helm](https://github.c
 ```yaml
 # custom-values.yaml for the chart erpnext 8.0.93
 image:
-  repository: ghcr.io/encircle360-oss/erpnext_germanized
-  tag: "16.60.0-1"
+  repository: ghcr.io/encircle360-oss/erp-germany
+  tag: "16.61.0-29"
   pullPolicy: IfNotPresent
 
 persistence:
@@ -87,6 +87,7 @@ jobs:
       # - automatisierungsbote # optional, see docs/apps.md
       - briefbote
       - steuerbote
+      - erp_germany
 ```
 
 ```bash
@@ -108,7 +109,7 @@ Geprüft ist das Beispiel gegen das Chart 8.0.93: `helm template` rendert es ohn
   dbExistingSecretPasswordKey: password
   ```
 
-- **Apps** stehen unter `jobs.createSite.installApps` in der Reihenfolge von `apps.json` und mit den Namen, die bench kennt, also `pdf_on_submit` statt `erpnext_pdf-on-submit`. banking ist im Image, wird aber nur installiert, wo man EBICS-Anbindungen und SEPA-Zahlungsaufträge will: Dafür kommt `banking` an seiner Stelle nach `pdf_on_submit` in die Liste, oder man installiert es später, siehe [Apps](apps.md#banking). Frappe CRM ist ebenso im Image, wird aber nur installiert, wo man es will: Dafür kommt `crm` an seiner Stelle nach `insights` in die Liste, oder man installiert es später, siehe [Apps](apps.md#crm). Ebenso Automatisierungsbote, das im Aufbau und nicht für eine Site mit echten Daten gedacht ist: `automatisierungsbote` nach `bankbote`, siehe [Apps](apps.md#automatisierungsbote). Statt `adminPassword` kann `adminExistingSecret` auf ein vorhandenes Secret zeigen.
+- **Apps** stehen unter `jobs.createSite.installApps` in der Reihenfolge von `apps.json` und mit den Namen, die bench kennt, also `pdf_on_submit` statt `erpnext_pdf-on-submit`; zuletzt kommt `erp_germany`, die App dieses Repositories, die in ERPNext zeigt, dass die Site mit ERP-Germany läuft, siehe [Apps](apps.md#erp-germany). banking ist im Image, wird aber nur installiert, wo man EBICS-Anbindungen und SEPA-Zahlungsaufträge will: Dafür kommt `banking` an seiner Stelle nach `pdf_on_submit` in die Liste, oder man installiert es später, siehe [Apps](apps.md#banking). Frappe CRM ist ebenso im Image, wird aber nur installiert, wo man es will: Dafür kommt `crm` an seiner Stelle nach `insights` in die Liste, oder man installiert es später, siehe [Apps](apps.md#crm). Ebenso Automatisierungsbote, das im Aufbau und nicht für eine Site mit echten Daten gedacht ist: `automatisierungsbote` nach `bankbote`, siehe [Apps](apps.md#automatisierungsbote). Statt `adminPassword` kann `adminExistingSecret` auf ein vorhandenes Secret zeigen.
 - **Chromium:** Anders als das Beispiel für docker compose setzt das Chart `chromium_path` nicht. Ohne den Eintrag lädt Frappe beim ersten PDF mit dem Generator „chrome“, der Vorgabe der Druckeinstellungen, in jedem Pod, der ein PDF erzeugt, ein eigenes Chromium aus dem Internet, siehe [Architektur](architektur.md#chromium). Weil `common_site_config.json` im Volume `sites` liegt, reicht es, den Eintrag einmal zu setzen: `kubectl --namespace erpnext exec deploy/frappe-bench-erpnext-gunicorn -- bench set-config -g chromium_path /usr/lib/chromium/chromium-headless-shell`.
 - **Flow:** Der Flow-Server startet im Pod von gunicorn, aber die Worker erreichen ihn nicht; was das heißt, steht unter [Flow-Server auf Kubernetes](#flow-server-auf-kubernetes).
 - **Migration und Sicherung** laufen als Jobs des Charts. `jobs.migrate` mit `siteName` schaltet den Wartungsmodus ein, führt `bench migrate` aus und schaltet ihn wieder aus, auch wenn die Migration fehlschlägt: Die drei Befehle stehen mit `;` hintereinander, und der Job endet mit dem Ergebnis des letzten. Ob die Migration gelungen ist, zeigt deshalb nur das Log des Jobs. `jobs.backup` mit `siteName` und `withFiles` legt eine Sicherung im Volume `sites` an.
@@ -183,6 +184,19 @@ Schlägt die Migration fehl, bleibt der Wartungsmodus an. Das Log von `bench mig
 
 Auf Kubernetes gilt dieselbe Reihenfolge: Sicherung über `jobs.backup`, neues `image.tag`, dann `jobs.migrate`. Während der Rollout Pods beider Images gleichzeitig laufen lässt, zeigen die Namen der Asset-Bündel im gemeinsamen Cache auf die Dateien des einen oder des anderen Images; in dieser Zeit keine Belege anlegen oder drucken. Laufen alle Pods aus dem neuen Image, einmal `bench --site <site> clear-cache` in einem davon ausführen, etwa `kubectl --namespace erpnext exec deploy/frappe-bench-erpnext-gunicorn -- bench --site <site> clear-cache`. Anders als oben bleibt der Wartungsmodus nach einer fehlgeschlagenen Migration nicht an: `jobs.migrate` schaltet ihn in jedem Fall aus, und nur das Log des Jobs zeigt, ob `bench migrate` durchgelaufen ist, siehe [Auf Kubernetes](#auf-kubernetes).
 
+## Die App erp_germany auf einer bestehenden Site
+
+Ab 16.61.0-29 enthält das Image die App `erp_germany`, die in ERPNext den Arbeitsbereich „ERP-Germany“ mit der Version des Images und den Apps der Site zeigt, siehe [Apps](apps.md#erp-germany). Neue Sites aus den Beispielen bekommen sie mit. Eine Site, die vorher angelegt wurde, bekommt sie nicht durch das Update allein, denn `bench migrate` installiert keine neue App. Nach dem Update wie oben:
+
+```bash
+docker compose exec backend bench --site <site> install-app erp_germany
+docker compose exec backend bench --site <site> migrate
+```
+
+Danach lädt man den Desk im Browser neu; der Eintrag „ERP-Germany“ steht in der Leiste. Meldet bench `App erp_germany not in apps.txt`, ist `sites/apps.txt` noch die alte, siehe **Neue App aus dem Image installieren** unter [Updates](#updates). Auf Kubernetes laufen dieselben Befehle in einem Pod des Backends, etwa `kubectl --namespace erpnext exec deploy/frappe-bench-erpnext-gunicorn -- bench --site <site> install-app erp_germany`, danach `jobs.migrate`.
+
+Die App legt keine Daten an und ändert keine Belege. `bench --site <site> uninstall-app erp_germany` entfernt sie wieder mit Arbeitsbereich, Seitenleiste, Eintrag in der Leiste und ihren beiden Blöcken.
+
 ## Scheduler und Worker
 
 - **Scheduler.** Der Dienst `scheduler` (`bench schedule`) startet die geplanten Jobs aller Sites. Davon hängen etwa Versand und Abruf von E-Mails ab, ebenso die Wartezeit der Bestätigung der USt-IdNr. nach einer Änderung des Partners in Steuerbote (ein Eintrag alle fünf Minuten) und die regelmäßige Prüfung der USt-IdNr. in erpnext_germany: Der Scheduler legt die Prüfungen an, die Abfrage bei VIES läuft dann als Hintergrundjob in der Queue `long`. Der Einrichtungsassistent schaltet den Scheduler einer Site ein. Den Zustand zeigt `docker compose exec backend bench --site <site> scheduler status`.
@@ -193,7 +207,7 @@ Auf Kubernetes gilt dieselbe Reihenfolge: Sicherung über `jobs.backup`, neues `
 
 Frappe bringt ab v16.60.0 Flow mit, ein Modul für Agenten mit Chat, Werkzeugen und Triggern. Frappe spricht dafür mit einem eigenen Dienst je Bench, dem Flow-Server (`bench flow-server`), und zwar nur über den Unix-Socket `/home/frappe/frappe-bench/flow-server/flow.sock` (`DaemonClient.for_site` in `frappe/flow/daemon/client.py`, `socket_path` in `frappe/flow/daemon/lifecycle.py`). Ohne laufenden Flow-Server antwortet Flow mit „flow server unreachable“.
 
-**Start.** Das Image startet den Flow-Server im Container des Webservers, also wenn der Befehl `gunicorn` oder `start.sh` ist, wie im Dienst `backend` und im Pod von gunicorn des Helm-Charts. Nach jedem Neustart des Containers läuft er wieder, ohne dass jemand etwas tun muss. Dafür sorgt `image/germanized-entrypoint.sh`, das `entrypoint.sh` von frappe_docker nach dem Verlinken der Assets aufruft:
+**Start.** Das Image startet den Flow-Server im Container des Webservers, also wenn der Befehl `gunicorn` oder `start.sh` ist, wie im Dienst `backend` und im Pod von gunicorn des Helm-Charts. Nach jedem Neustart des Containers läuft er wieder, ohne dass jemand etwas tun muss. Dafür sorgt `image/erp-germany-entrypoint.sh`, das `entrypoint.sh` von frappe_docker nach dem Verlinken der Assets aufruft:
 
 - Es startet zuerst den Webserver, dann daneben `bench flow-server serve` mit `FLOW_SERVER_MANAGER=supervisor`, so wie Frappe es in seiner `pyproject.toml` für einen Prozessmanager festlegt (`frappe_command = ["flow-server", "serve"]` mit `FLOW_SERVER_MANAGER = "supervisor"`; `serve` in `frappe/flow/daemon/lifecycle.py`). Der Webserver wartet nicht auf den Flow-Server.
 - Vor dem ersten Start wartet es, bis `sites/common_site_config.json` `db_host` und `redis_queue` nennt. Diese Einträge schreiben der Dienst `configurator` oder der Job `jobs.configure` des Charts, unter Umständen erst nach dem Start des Webservers.
@@ -205,7 +219,7 @@ Frappe bringt ab v16.60.0 Flow mit, ein Modul für Agenten mit Chat, Werkzeugen 
 
 **Überwachter Modus.** Beim ersten Start schreibt `bench flow-server serve` `flow_server_manager: supervisor` in `common_site_config.json`. Von da an startet Frappe auf der ganzen Bench keinen Flow-Server mehr selbst: `bench migrate` in einem anderen Container lässt ihn in Ruhe (`after_migrate` und `_restart_if_needed` in `frappe/flow/daemon/lifecycle.py`), und `bench flow-server stop` und `restart` lehnen ab und verweisen auf einen Prozessmanager, den es im Image nicht gibt (`frappe/flow/commands/__init__.py`). Den Zustand zeigt `docker compose exec backend bench flow-server status`, etwa „flow server running on /home/frappe/frappe-bench/flow-server/flow.sock · sites: erp.localhost“. Neu starten, etwa damit er neue Erweiterungen lädt, geht so: `docker compose exec backend sh -c 'kill "$(cat flow-server/daemon.pid)"'`; das Image startet ihn nach einer Sekunde wieder.
 
-**Abschalten.** `GERMANIZED_FLOW_SERVER: "off"` in der Umgebung des Webservers schaltet den Start ab; der Container verhält sich dann wie ohne diese Funktion, mit gunicorn als PID 1. Vorgabe ist `on`, jeder andere Wert schaltet ebenfalls ab und steht als Warnung im Log. Auf Kubernetes gehört der Eintrag unter `worker.gunicorn.envVars`. Der überwachte Modus bleibt danach in `common_site_config.json` stehen: Frappe startet keinen Flow-Server selbst, Flow meldet „flow server unreachable“, und `bench flow-server start` wartet 30 Sekunden auf einen Prozessmanager (`ensure_running` in `frappe/flow/daemon/lifecycle.py`). Zurück zur Vorgabe von Frappe geht es mit `docker compose exec backend bench set-config -g flow_server_manager local` (`supervised` in `frappe/flow/daemon/lifecycle.py` kennt `local` und `supervisor`, ohne Eintrag gilt `local`). Dann startet Frappe den Flow-Server wieder selbst, etwa bei `bench migrate` oder `bench flow-server start`, und zwar in dem Container, in dem der Befehl läuft; mit diesem Container endet er auch.
+**Abschalten.** `ERP_GERMANY_FLOW_SERVER: "off"` in der Umgebung des Webservers schaltet den Start ab; der Container verhält sich dann wie ohne diese Funktion, mit gunicorn als PID 1. Vorgabe ist `on`, jeder andere Wert schaltet ebenfalls ab und steht als Warnung im Log. Auf Kubernetes gehört der Eintrag unter `worker.gunicorn.envVars`. Der überwachte Modus bleibt danach in `common_site_config.json` stehen: Frappe startet keinen Flow-Server selbst, Flow meldet „flow server unreachable“, und `bench flow-server start` wartet 30 Sekunden auf einen Prozessmanager (`ensure_running` in `frappe/flow/daemon/lifecycle.py`). Zurück zur Vorgabe von Frappe geht es mit `docker compose exec backend bench set-config -g flow_server_manager local` (`supervised` in `frappe/flow/daemon/lifecycle.py` kennt `local` und `supervisor`, ohne Eintrag gilt `local`). Dann startet Frappe den Flow-Server wieder selbst, etwa bei `bench migrate` oder `bench flow-server start`, und zwar in dem Container, in dem der Befehl läuft; mit diesem Container endet er auch.
 
 **Mit docker compose.** Im Beispiel hängt das Volume `flow-server` in `backend`, `queue-short`, `queue-long` und `scheduler` unter `/home/frappe/frappe-bench/flow-server`. So erreichen auch die Worker den Socket, und Flow ist auf einem Rechner vollständig. Der Flow-Server legt den Socket mit den Rechten 0600 für den Benutzer `frappe` (UID 1000) an; alle Dienste des Beispiels laufen als dieser Benutzer. Ein Dienst, der unter einer anderen UID läuft, erreicht ihn nicht. Es darf nur einen Dienst `backend` je Volume `flow-server` geben: Ein zweiter Flow-Server startet nicht, solange der erste antwortet, und sein Container versucht es mit wachsender Pause weiter. `create-site` hängt das Volume nicht ein. Läuft der Flow-Server schon, wenn `bench new-site` die Site anlegt, wartet `after_install` 30 Sekunden auf ihn und meldet dann „flow server not running: flow server did not become ready under supervisor“; die Site bekommt ihr Geheimnis `flow_server_secret` trotzdem, und Flow funktioniert danach.
 
@@ -219,7 +233,7 @@ Mit dem Helm-Chart startet der Flow-Server im Pod von gunicorn genauso, denn das
 
 Eine Verbindung zwischen den Pods baut das Image nicht. Hintergrund-Werkzeuge und Trigger von Flow gehen deshalb nur, wo Webserver und Worker das Verzeichnis `flow-server` teilen, wie im Beispiel für docker compose.
 
-**Geprüft** ist, dass der Flow-Server läuft, antwortet und neu startet, nicht der Chat selbst: Der braucht einen Schlüssel eines Anbieters von Sprachmodellen. Der Site-Test prüft mit docker compose, dass `bench flow-server status` im Container von gunicorn den laufenden Flow-Server mit der Site meldet und `common_site_config.json` den überwachten Modus nennt, dass er nach einem `kill` wiederkommt, dass ein Ende des Flow-Servers oder verwaister Prozesse mit Status 3 oder 4 den Webserver nicht beendet und keine Zombies bleiben, dass ein Worker ihn über das Volume `flow-server` als die Site erreicht, dass `bench migrate` in einem anderen Container durchläuft und ihn stehen lässt, dass `docker stop` den Container mit Status 0 beendet und er nach dem Start wieder läuft, und dass mit `GERMANIZED_FLOW_SERVER=off` gunicorn allein als PID 1 läuft, siehe [Entwicklung](entwicklung.md#lokaler-build-und-site-test).
+**Geprüft** ist, dass der Flow-Server läuft, antwortet und neu startet, nicht der Chat selbst: Der braucht einen Schlüssel eines Anbieters von Sprachmodellen. Der Site-Test prüft mit docker compose, dass `bench flow-server status` im Container von gunicorn den laufenden Flow-Server mit der Site meldet und `common_site_config.json` den überwachten Modus nennt, dass er nach einem `kill` wiederkommt, dass ein Ende des Flow-Servers oder verwaister Prozesse mit Status 3 oder 4 den Webserver nicht beendet und keine Zombies bleiben, dass ein Worker ihn über das Volume `flow-server` als die Site erreicht, dass `bench migrate` in einem anderen Container durchläuft und ihn stehen lässt, dass `docker stop` den Container mit Status 0 beendet und er nach dem Start wieder läuft, und dass mit `ERP_GERMANY_FLOW_SERVER=off` gunicorn allein als PID 1 läuft, siehe [Entwicklung](entwicklung.md#lokaler-build-und-site-test).
 
 ## Reverse Proxy
 

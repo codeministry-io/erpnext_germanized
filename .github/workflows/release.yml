@@ -14,7 +14,7 @@ concurrency:
 jobs:
   check:
     name: Check the tag against apps.json
-    if: github.repository == 'encircle360-oss/erpnext_germanized'
+    if: github.repository == 'encircle360-oss/erp-germany'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -27,7 +27,7 @@ jobs:
           python-version: '3.14'
 
       - name: Check the tag against apps.json
-        run: python -m germanized release-check --ref "$GITHUB_REF"
+        run: python -m erp_germany_tools release-check --ref "$GITHUB_REF"
 
   image:
     name: Image
@@ -59,7 +59,7 @@ jobs:
       - name: Download the SBOMs
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: erpnext_germanized-*.spdx.json
+          pattern: erp-germany-*.spdx.json
           path: ${{ runner.temp }}/sbom
           merge-multiple: true
 
@@ -68,7 +68,7 @@ jobs:
           # The tags the image was pushed with; a newer release keeps the moving tags it holds.
           TAGS: ${{ needs.image.outputs.tags }}
         run: |
-          python -m germanized summary --tags "$TAGS" > "$RUNNER_TEMP/notes.md"
+          python -m erp_germany_tools summary --tags "$TAGS" > "$RUNNER_TEMP/notes.md"
           if [[ -f CHANGELOG.md ]]; then
             # The section whose heading starts with this version, such as "## [16.60.0-1] - 2026-11-20".
             awk -v version="${GITHUB_REF_NAME#v}" '
@@ -91,11 +91,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          # One SBOM per platform, such as erpnext_germanized-v16.60.0-1-arm64.spdx.json.
+          # One SBOM per platform, such as erp-germany-v16.60.0-1-arm64.spdx.json.
           sboms=()
           for arch in amd64 arm64; do
-            sboms+=("$RUNNER_TEMP/erpnext_germanized-$GITHUB_REF_NAME-$arch.spdx.json")
-            mv "$RUNNER_TEMP/sbom/erpnext_germanized-$arch.spdx.json" "${sboms[-1]}"
+            sboms+=("$RUNNER_TEMP/erp-germany-$GITHUB_REF_NAME-$arch.spdx.json")
+            mv "$RUNNER_TEMP/sbom/erp-germany-$arch.spdx.json" "${sboms[-1]}"
           done
           gh release create "$GITHUB_REF_NAME" "${sboms[@]}" --repo "$GITHUB_REPOSITORY" --verify-tag \
             --title "$GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/notes.md"

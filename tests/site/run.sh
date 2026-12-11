@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Prove an image: create a site with every app of apps.json and serve it through gunicorn and nginx.
+# Prove an image: create a site with every app of apps.json and the app erp_germany of this repository and serve it
+# through gunicorn and nginx.
 #
-#   tests/site/run.sh IMAGE        for example tests/site/run.sh erpnext_germanized:local
+#   tests/site/run.sh IMAGE        for example tests/site/run.sh erp-germany:local
 #
 # MariaDB, Redis and the containers of IMAGE come from compose.yaml next to this script. Every container and
 # volume of the test is removed when it ends, and it fails after 20 minutes.
@@ -29,6 +30,7 @@ fi
 image=$1
 here=$(cd "$(dirname "$0")" && pwd)
 apps_json="$here/../../apps.json"
+app_init="$here/../../erp_germany/erp_germany/__init__.py"
 export SITE_TEST_IMAGE="$image"
 compose=(docker compose --file "$here/compose.yaml" --ansi never --progress plain)
 
@@ -103,8 +105,9 @@ mapfile -t pinned < <(jq -r '.[] | "\(.url) \(.branch)"' "$apps_json")
 # which it fetched the apps.
 manifest=$(docker run --rm --quiet --entrypoint cat "$image" sites/apps.json)
 mapfile -t names < <(jq -r 'to_entries | sort_by(.value.idx) | .[].key' <<<"$manifest")
-if [[ ${#names[@]} -ne $((${#pinned[@]} + 1)) || "${names[0]}" != frappe ]]; then
-	fail "the image has the apps ${names[*]}, apps.json lists ${#pinned[@]} apps besides frappe"
+# The app erp_germany comes from the folder of this repository, not from apps.json, after every other app.
+if [[ ${#names[@]} -ne $((${#pinned[@]} + 2)) || "${names[0]}" != frappe || "${names[-1]}" != erp_germany ]]; then
+	fail "the image has the apps ${names[*]}, apps.json lists ${#pinned[@]} apps besides frappe and erp_germany"
 fi
 # Every pinned tag must have been built once; two apps may share a tag, so each match is used up.
 mapfile -t built < <(jq -r 'to_entries | sort_by(.value.idx) | .[1:] | .[] | "\(.key) \(.value.resolution.branch // "unknown")"' <<<"$manifest")
@@ -124,6 +127,11 @@ for pin in "${pinned[@]}"; do
 	fi
 	printf '  %-16s %-10s %s\n' "$found" "$tag" "$url"
 done
+app_version=$(sed -n 's/^__version__ = "\(.*\)"$/\1/p' "$app_init")
+built_version=$(jq -r '.erp_germany.version' <<<"$manifest")
+[[ -n "$app_version" && "$built_version" == "$app_version" ]] ||
+	fail "the image has erp_germany $built_version, erp_germany/erp_germany/__init__.py has ${app_version:-no version}"
+printf '  %-16s %-10s %s\n' erp_germany "$app_version" "the folder erp_germany of this repository"
 
 step "Ghostscript for the PDF/A-3 invoices of eu_einvoice"
 docker run --rm --quiet --entrypoint gs "$image" --version
@@ -299,6 +307,26 @@ if [[ " ${names[*]} " == *" automatisierungsbote "* ]]; then
 	printf '%s\n' "$parts"
 fi
 
+# The app erp_germany shows the version of the image, the label that the Containerfile also hands to it, the apps of the
+# site and the way to the workspaces of the messengers; its checks run on the site, after the installation and again
+# after two migrations, which must leave its workspace, blocks, sidebar and entry on the rail as they are.
+image_version=$(docker image inspect --format '{{ index .Config.Labels "org.opencontainers.image.version" }}' "$image")
+image_version=${image_version#v}
+erp_germany_checks() {
+	local output
+	output=$(bench_output --site "$SITE" execute erp_germany.tests.site_checks.run \
+		--kwargs "{\"version\": \"$image_version\"}" 2>&1) ||
+		fail "the workspace ERP-Germany on $SITE is not as it should be $1: $output"
+	echo "$1: $(tail -n 1 <<<"$output")"
+}
+
+step "ERP-Germany: the workspace with the version $image_version, its blocks, sidebar, rail entry and icons"
+erp_germany_checks "after the installation"
+for run in 1 2; do
+	migrate=$(in_bench bench --site "$SITE" migrate 2>&1) || fail "bench migrate $run failed: $migrate"
+done
+erp_germany_checks "after two migrations"
+
 step "making $SITE the default site"
 in_bench bench use "$SITE"
 
@@ -322,7 +350,7 @@ login=$("${compose[@]}" exec -T backend curl -fsS -H "Host: $SITE" http://localh
 grep -qi '<html' <<<"$login" || fail "the login page of the backend is no HTML"
 echo "the login page is HTML"
 
-# The backend runs Frappe's Flow server next to gunicorn (image/germanized-entrypoint.sh): the script stays PID 1, keeps
+# The backend runs Frappe's Flow server next to gunicorn (image/erp-germany-entrypoint.sh): the script stays PID 1, keeps
 # bench flow-server serve running and leaves supervised mode recorded in common_site_config.json, so that no other
 # process starts a Flow server of its own (frappe/flow/daemon/lifecycle.py). Only the reachability and the life cycle
 # of the Flow server are checked; a chat needs a model provider.
@@ -398,8 +426,8 @@ processes() {
 
 step "Flow server: started next to gunicorn, supervised, for $SITE"
 pid1=$("${compose[@]}" exec -T backend sh -c 'tr "\0" " " </proc/1/cmdline')
-[[ "$pid1" == "bash /usr/local/bin/germanized-entrypoint.sh start.sh"* ]] ||
-	fail "PID 1 of the backend is $pid1, not germanized-entrypoint.sh"
+[[ "$pid1" == "bash /usr/local/bin/erp-germany-entrypoint.sh start.sh"* ]] ||
+	fail "PID 1 of the backend is $pid1, not erp-germany-entrypoint.sh"
 echo "PID 1 of the backend is $pid1"
 status=$(wait_for_flow_server backend)
 echo "$status"
@@ -476,7 +504,7 @@ echo "the backend ended with status 0 after $stopped s"
 wait_for backend http://localhost:8000/api/method/ping -H "Host: $SITE" >/dev/null
 wait_for_flow_server backend
 
-step "Flow server: GERMANIZED_FLOW_SERVER=off starts gunicorn alone"
+step "Flow server: ERP_GERMANY_FLOW_SERVER=off starts gunicorn alone"
 "${compose[@]}" up --detach --no-deps backend-flow-off
 wait_for backend-flow-off http://localhost:8000/api/method/ping -H "Host: $SITE" >/dev/null
 pid1=$("${compose[@]}" exec -T backend-flow-off sh -c 'tr "\0" " " </proc/1/cmdline')
@@ -584,6 +612,15 @@ for image in "${images[@]}"; do
 	"${compose[@]}" exec -T frontend curl -fsS -o /dev/null -H "Host: $SITE" "http://localhost:8080$image" ||
 		fail "nginx does not serve $image"
 	echo "nginx serves $image"
+done
+
+step "frontend: the pictures of the workspace ERP-Germany"
+for picture in erp-germany-logo.svg boten-team.svg; do
+	served=$("${compose[@]}" exec -T frontend curl -fsS -H "Host: $SITE" "http://localhost:8080/assets/erp_germany/images/$picture") ||
+		fail "nginx does not serve /assets/erp_germany/images/$picture"
+	[[ "$served" == "$(cat "$here/../../docs/bilder/$picture")" ]] ||
+		fail "nginx serves another /assets/erp_germany/images/$picture than docs/bilder/$picture"
+	echo "nginx serves /assets/erp_germany/images/$picture"
 done
 
 # Saving a Website Theme compiles its SCSS with node generate_bootstrap_theme.js, which needs sass and the

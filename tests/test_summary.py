@@ -1,5 +1,5 @@
-from germanized.apps import App
-from germanized.summary import markdown
+from erp_germany_tools.apps import App
+from erp_germany_tools.summary import markdown
 
 PINS = {
 	"FRAPPE_BRANCH": "v16.60.2",
@@ -16,8 +16,8 @@ APPS = (
 	App("https://github.com/encircle360-oss/steuerbote", "v0.1.1"),
 )
 TAGS = (
-	"ghcr.io/encircle360-oss/erpnext_germanized:main",
-	"ghcr.io/encircle360-oss/erpnext_germanized:main-0123456",
+	"ghcr.io/encircle360-oss/erp-germany:main",
+	"ghcr.io/encircle360-oss/erp-germany:main-0123456",
 )
 
 
@@ -46,8 +46,8 @@ def test_the_summary_lists_the_apps_the_build_arguments_and_the_tags():
 		"\n"
 		"### Image tags\n"
 		"\n"
-		"- `ghcr.io/encircle360-oss/erpnext_germanized:main`\n"
-		"- `ghcr.io/encircle360-oss/erpnext_germanized:main-0123456`\n"
+		"- `ghcr.io/encircle360-oss/erp-germany:main`\n"
+		"- `ghcr.io/encircle360-oss/erp-germany:main-0123456`\n"
 	)
 
 

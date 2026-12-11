@@ -3,7 +3,7 @@
 # The backend runs Frappe's Flow server next to gunicorn; it and the worker share the volume flow-server with its
 # socket, as in examples/compose.yaml.
 # The passwords exist only for this throwaway site.
-name: erpnext-germanized-site-test
+name: erp-germany-site-test
 
 x-db-root-password: &db-root-password site-test-root
 
@@ -66,7 +66,7 @@ services:
   backend-flow-off:
     <<: *image-under-test
     environment:
-      GERMANIZED_FLOW_SERVER: "off"
+      ERP_GERMANY_FLOW_SERVER: "off"
 
   # The Socket.IO server runs on the Node.js packages that are left after the build stage removed the rest.
   socketio:

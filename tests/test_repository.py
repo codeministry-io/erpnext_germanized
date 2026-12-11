@@ -5,8 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from germanized.apps import load_apps, validate
-from germanized.containerfile import (
+from erp_germany_tools.apps import load_apps, validate
+from erp_germany_tools.containerfile import (
 	base_image,
 	copied_files,
 	downloads,
@@ -17,7 +17,7 @@ from germanized.containerfile import (
 	pins,
 	split_digest,
 )
-from germanized.versions import write_apps
+from erp_germany_tools.versions import write_apps
 
 ROOT = Path(__file__).resolve().parents[1]
 APPS_JSON = ROOT / "apps.json"
@@ -89,12 +89,12 @@ def image_labels() -> dict[str, str]:
 
 
 def test_the_labels_name_the_image_its_maker_and_where_to_read_about_it():
-	repository = "https://github.com/encircle360-oss/erpnext_germanized"
+	repository = "https://github.com/encircle360-oss/erp-germany"
 	labels = image_labels()
 	assert {
 		key: labels.get(key) for key in ("title", "vendor", "authors", "url", "source", "documentation")
 	} == {
-		"title": "erpnext_germanized",
+		"title": "ERP-Germany",
 		"vendor": "encircle360 GmbH",
 		"authors": "encircle360 GmbH and contributors <oss@encircle360.com>",
 		"url": repository,
@@ -136,9 +136,11 @@ def test_the_entrypoint_runs_the_one_of_frappe_docker_and_then_the_one_of_this_r
 	text = CONTAINERFILE.read_text(encoding="utf-8")
 	assert entrypoint(text) == [
 		frappe_docker_downloads()["resources/core/main-entrypoint.sh"],
-		"/usr/local/bin/germanized-entrypoint.sh",
+		"/usr/local/bin/erp-germany-entrypoint.sh",
 	]
-	assert ("image/germanized-entrypoint.sh", "/usr/local/bin/germanized-entrypoint.sh") in copied_files(text)
+	assert ("image/erp-germany-entrypoint.sh", "/usr/local/bin/erp-germany-entrypoint.sh") in copied_files(
+		text
+	)
 
 
 def test_the_header_names_every_file_the_image_takes_from_this_repository():
@@ -170,9 +172,28 @@ def test_the_image_is_built_and_tested_when_a_file_it_takes_from_this_repository
 			), f"{source} is not in the paths of {IMAGE_WORKFLOW.name}"
 
 
+def test_the_image_is_built_and_tested_when_a_folder_it_mounts_from_the_build_context_changes():
+	text = CONTAINERFILE.read_text(encoding="utf-8")
+	sources = {
+		source
+		for keyword, arguments in instructions(text)
+		if keyword == "RUN"
+		for mount in re.findall(r"--mount=(\S+)", arguments)
+		if "from=" not in mount
+		for source in re.findall(r"(?:^|,)source=([^,]+)", mount)
+	}
+	assert {"apps.json", "erp_germany_tools", "erp_germany"} <= sources
+	for source in sources:
+		for paths in workflow_paths():
+			assert any(
+				source == path or (path.endswith("/**") and f"{source}/".startswith(path.removesuffix("**")))
+				for path in paths
+			), f"{source} is not in the paths of {IMAGE_WORKFLOW.name}"
+
+
 def test_the_image_builds_no_app_from_a_fork(monkeypatch: pytest.MonkeyPatch):
 	"""FORKS lists the forks the image may build from; erpnext_germany is back on its own releases."""
-	from germanized.apps import FORKS
+	from erp_germany_tools.apps import FORKS
 
 	monkeypatch.delitem(FORKS, "https://github.com/encircle360-oss/erpnext_germany")
 	assert FORKS == {}
@@ -225,6 +246,21 @@ def test_the_image_is_the_core_bench_and_only_the_difference_of_the_own_apps():
 		backend[core_copy],
 		backend[own_copy],
 	]
+
+
+def test_every_app_is_installed_under_the_requirements_of_frappe():
+	# bench installs each app with a uv pip install of its own, which sees only that app's requirements: ERPNext
+	# allows holidays 0.110, which requires python-dateutil>=4 against Frappe's ~=2.9.0.post0. builder sets the
+	# constraints before bench init, from Frappe at FRAPPE_BRANCH, and own inherits them by starting from builder.
+	builder = stages()["builder"][1]
+	(generate,) = [i for i, line in enumerate(builder) if "erp_germany_tools.constraints" in line]
+	(env,) = [i for i, line in enumerate(builder) if line.startswith("ENV UV_CONSTRAINT=")]
+	(init,) = [i for i, line in enumerate(builder) if "bench init" in line]
+	assert generate < env < init
+	assert '--branch="${FRAPPE_BRANCH}" "${FRAPPE_PATH}"' in builder[generate]
+	constraints_file = builder[env].removeprefix("ENV UV_CONSTRAINT=")
+	assert f"> {constraints_file}" in builder[generate]
+	assert stages()["own"][0] == "builder"
 
 
 def test_builder_installs_no_app_of_own_apps():

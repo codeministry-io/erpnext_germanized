@@ -54,7 +54,7 @@ runs:
 
     - name: Validate apps.json
       shell: bash
-      run: python -m germanized validate
+      run: python -m erp_germany_tools validate
 
     - name: Plan the build
       id: plan

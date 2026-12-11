@@ -41,7 +41,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
-          python -m germanized check-versions > "$RUNNER_TEMP/versions.md"
+          python -m erp_germany_tools check-versions > "$RUNNER_TEMP/versions.md"
           tee -a "$GITHUB_STEP_SUMMARY" < "$RUNNER_TEMP/versions.md"
 
       - name: Move the pins to the latest releases
@@ -49,11 +49,11 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
-          python -m germanized bump --write
+          python -m erp_germany_tools bump --write
           if git diff --quiet; then
             echo "changed=false" >> "$GITHUB_OUTPUT"
           else
-            python -m germanized readme --write
+            python -m erp_germany_tools readme --write
             git diff --stat
             echo "changed=true" >> "$GITHUB_OUTPUT"
           fi

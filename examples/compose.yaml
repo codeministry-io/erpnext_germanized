@@ -1,4 +1,4 @@
-# erpnext_germanized with docker compose: one site with the apps of the image.
+# ERP-Germany with docker compose: one site with the apps of the image.
 #
 # Based on pwd.yml of frappe_docker v4.2.0 (https://github.com/frappe/frappe_docker), with the image of
 # this repository, one place for the image and one for the site settings, and the apps on the new site.
@@ -13,10 +13,10 @@
 # Docker pulls the image for the platform of this machine, linux/amd64 or linux/arm64. ERiC for Steuerbote
 # runs on linux/amd64 only, see docs/apps.md.
 
-name: erpnext_germanized
+name: erp-germany
 
 x-erpnext: &erpnext
-  image: ghcr.io/encircle360-oss/erpnext_germanized:16
+  image: ghcr.io/encircle360-oss/erp-germany:16
   networks:
     - frappe_network
 
@@ -27,7 +27,7 @@ x-site:
 
 services:
   # gunicorn, and next to it Frappe's Flow server, which the image starts and restarts on its own; the workers and the
-  # scheduler reach it through its socket in the volume flow-server. GERMANIZED_FLOW_SERVER: "off" under environment
+  # scheduler reach it through its socket in the volume flow-server. ERP_GERMANY_FLOW_SERVER: "off" under environment
   # switches it off, see docs/betrieb.md.
   backend:
     <<: *erpnext
@@ -83,9 +83,10 @@ services:
     entrypoint:
       - bash
       - -c
-    # The apps follow the order of apps.json, which is the order they install in. bench knows
-    # erpnext_pdf-on-submit by its module name pdf_on_submit. Language and country are chosen in the
-    # setup wizard after the first login, because bench new-site has no option for them.
+    # The apps follow the order of apps.json, which is the order they install in. erp_germany, the app
+    # of this repository that shows the distribution and its version in the desk, comes last. bench
+    # knows erpnext_pdf-on-submit by its module name pdf_on_submit. Language and country are chosen in
+    # the setup wizard after the first login, because bench new-site has no option for them.
     # banking (EBICS connections and SEPA payment orders) is in the image but optional: for it, add
     # "--install-app banking \" after the line of pdf_on_submit, or install it later with
     # bench --site <site> install-app banking, see docs/apps.md.
@@ -129,6 +130,7 @@ services:
             --install-app bankbote \
             --install-app briefbote \
             --install-app steuerbote \
+            --install-app erp_germany \
             --set-default "$$SITE_NAME";
         fi;
     environment:

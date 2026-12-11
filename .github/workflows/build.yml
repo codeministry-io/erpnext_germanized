@@ -7,7 +7,8 @@ on:
       - Containerfile
       - apps.json
       - build.sh
-      - germanized/**
+      - erp_germany/**
+      - erp_germany_tools/**
       - image/**
       - tests/site/**
       - LICENSES/**
@@ -18,7 +19,8 @@ on:
       - Containerfile
       - apps.json
       - build.sh
-      - germanized/**
+      - erp_germany/**
+      - erp_germany_tools/**
       - image/**
       - tests/site/**
       - LICENSES/**
@@ -40,8 +42,8 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
-  IMAGE: ghcr.io/encircle360-oss/erpnext_germanized
-  LOCAL_TAG: erpnext_germanized:ci
+  IMAGE: ghcr.io/encircle360-oss/erp-germany
+  LOCAL_TAG: erp-germany:ci
   # The most megabytes of compressed layers a release of one app of OWN_APPS may add to the image before it.
   LAYER_LIMIT_MB: 60
 
@@ -50,7 +52,7 @@ jobs:
     name: Build and test (${{ matrix.arch }})
     # Pull requests, runs by hand and forks build and test without publishing, with a token that can write
     # nothing but the scan.
-    if: github.event_name != 'push' || github.repository != 'encircle360-oss/erpnext_germanized'
+    if: github.event_name != 'push' || github.repository != 'encircle360-oss/erp-germany'
     # Each platform builds natively on its own runner: under emulation the bench build of one platform takes
     # hours, and the site test would not show whether the apps run on that platform. ubuntu-26.04-arm has the
     # Docker of ubuntu-latest: the check of the pushed image reads the image ID, which depends on the image
@@ -62,14 +64,14 @@ jobs:
           - arch: amd64
             platform: linux/amd64
             runner: ubuntu-latest
-            build-cache: ghcr.io/encircle360-oss/erpnext_germanized:buildcache
+            build-cache: ghcr.io/encircle360-oss/erp-germany:buildcache
             scan-category: trivy-image
             # The layer design does not depend on the platform; one check is enough.
             check-layers: true
           - arch: arm64
             platform: linux/arm64
             runner: ubuntu-26.04-arm
-            build-cache: ghcr.io/encircle360-oss/erpnext_germanized:buildcache-arm64
+            build-cache: ghcr.io/encircle360-oss/erp-germany:buildcache-arm64
             scan-category: trivy-image-arm64
             check-layers: false
     runs-on: ${{ matrix.runner }}
@@ -97,7 +99,7 @@ jobs:
           scan-category: ${{ matrix.scan-category }}
 
       - name: Write the summary
-        run: python -m germanized summary >> "$GITHUB_STEP_SUMMARY"
+        run: python -m erp_germany_tools summary >> "$GITHUB_STEP_SUMMARY"
 
       # A release that changes only an app of OWN_APPS must change only small layers. The image is built a
       # second time with Bankbote on its previous release, from the cache of the build above, and both are
@@ -115,7 +117,7 @@ jobs:
         if: matrix.check-layers
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: python -m germanized pin-previous bankbote
+        run: python -m erp_germany_tools pin-previous bankbote
 
       - name: Build the image with the previous release of Bankbote
         if: matrix.check-layers
@@ -134,7 +136,7 @@ jobs:
           {
             echo "### Layers for a release of Bankbote alone"
             echo
-            python -m germanized layer-diff "$RUNNER_TEMP/layers/pinned" "$RUNNER_TEMP/layers/previous" \
+            python -m erp_germany_tools layer-diff "$RUNNER_TEMP/layers/pinned" "$RUNNER_TEMP/layers/previous" \
               --limit-mb "$LAYER_LIMIT_MB"
           } | tee -a "$GITHUB_STEP_SUMMARY"
 
@@ -143,7 +145,7 @@ jobs:
     # Only pushes publish: to main, and of a release tag after release.yml has checked it. A called workflow
     # sees the event of its caller. Each platform is pushed by digest only; the job publish names both under
     # the tags once both have passed the site test.
-    if: github.event_name == 'push' && github.repository == 'encircle360-oss/erpnext_germanized'
+    if: github.event_name == 'push' && github.repository == 'encircle360-oss/erp-germany'
     strategy:
       # A release is published for both platforms or for none.
       fail-fast: true
@@ -152,12 +154,12 @@ jobs:
           - arch: amd64
             platform: linux/amd64
             runner: ubuntu-latest
-            build-cache: ghcr.io/encircle360-oss/erpnext_germanized:buildcache
+            build-cache: ghcr.io/encircle360-oss/erp-germany:buildcache
             scan-category: trivy-image
           - arch: arm64
             platform: linux/arm64
             runner: ubuntu-26.04-arm
-            build-cache: ghcr.io/encircle360-oss/erpnext_germanized:buildcache-arm64
+            build-cache: ghcr.io/encircle360-oss/erp-germany:buildcache-arm64
             scan-category: trivy-image-arm64
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 120
@@ -236,7 +238,7 @@ jobs:
         with:
           image: ${{ env.LOCAL_TAG }}
           format: spdx-json
-          artifact-name: erpnext_germanized-${{ matrix.arch }}.spdx.json
+          artifact-name: erp-germany-${{ matrix.arch }}.spdx.json
           upload-release-assets: false
 
   publish:
@@ -265,7 +267,7 @@ jobs:
       - name: Plan the image tags
         id: tags
         run: |
-          tags=$(python -m germanized tags --ref "$GITHUB_REF" --sha "$GITHUB_SHA" --existing "$(git tag -l 'v*')")
+          tags=$(python -m erp_germany_tools tags --ref "$GITHUB_REF" --sha "$GITHUB_SHA" --existing "$(git tag -l 'v*')")
           if [[ -z $tags ]]; then
             echo "::error::$GITHUB_REF has no image tags to publish."
             exit 1
@@ -339,4 +341,4 @@ jobs:
       - name: Write the summary
         env:
           TAGS: ${{ steps.tags.outputs.tags }}
-        run: python -m germanized summary --tags "$TAGS" >> "$GITHUB_STEP_SUMMARY"
+        run: python -m erp_germany_tools summary --tags "$TAGS" >> "$GITHUB_STEP_SUMMARY"

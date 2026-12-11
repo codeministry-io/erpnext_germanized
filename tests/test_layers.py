@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from germanized.layers import Delta, Layer, delta, image_layers, new_layers, table
+from erp_germany_tools.layers import Delta, Layer, delta, image_layers, new_layers, table
 
 MANIFEST = "application/vnd.oci.image.manifest.v1+json"
 INDEX = "application/vnd.oci.image.index.v1+json"

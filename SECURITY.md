@@ -6,7 +6,7 @@ Sicherheitskorrekturen gibt es für den Branch `main` und das jeweils neueste Re
 
 ## Sicherheitslücke melden
 
-Bitte **nicht** als öffentliches Issue. Sende eine Beschreibung an **oss@encircle360.com** oder nutze die private Meldefunktion von GitHub ([„Report a vulnerability“](https://github.com/encircle360-oss/erpnext_germanized/security/advisories/new) unter *Security*).
+Bitte **nicht** als öffentliches Issue. Sende eine Beschreibung an **oss@encircle360.com** oder nutze die private Meldefunktion von GitHub ([„Report a vulnerability“](https://github.com/encircle360-oss/erp-germany/security/advisories/new) unter *Security*).
 
 Hilfreich sind: betroffenes Image-Tag oder Digest, Schritte zum Nachstellen, mögliche Auswirkungen und, wenn vorhanden, ein Vorschlag zur Behebung. Keine echten Passwörter, Schlüssel, Tokens, Sicherungen oder Geschäftsdaten mitschicken.
 
@@ -30,7 +30,7 @@ Ist eine Korrektur veröffentlicht, wird das Image neu gebaut und als neue Revis
 ## Was das Repository zusichert
 
 - **Keine Zugangsdaten im Image.** Die Passwörter für Datenbank und Administrator setzt der Betreiber beim Anlegen der Site. Das Beispiel für docker compose enthält nur Platzhalter `CHANGE_ME`, der Site-Test nur erfundene Passwörter für eine Wegwerf-Site.
-- **Veröffentlichen nur aus diesem Repository.** Images entstehen nur aus `main` und aus Release-Tags von `encircle360-oss/erpnext_germanized`, mit dem `GITHUB_TOKEN` des Laufs. Pull Requests melden sich nicht an der Registry an.
+- **Veröffentlichen nur aus diesem Repository.** Images entstehen nur aus `main` und aus Release-Tags von `encircle360-oss/erp-germany`, mit dem `GITHUB_TOKEN` des Laufs. Pull Requests melden sich nicht an der Registry an.
 - **Kein Image ohne Test.** Vor jeder Veröffentlichung installiert der Site-Test alle Apps auf einer frischen Site, und ein Schritt prüft, dass das veröffentlichte Image das getestete ist.
 - **Gepinnt und geprüft.** GitHub Actions sind per Commit-SHA gepinnt, die Dateien aus frappe_docker und die Pakete von wkhtmltopdf per SHA-256, die Apps per Release-Tag. Dependabot, gitleaks, zizmor, hadolint und trivy laufen in der CI. Die Scans der Images auf Schwachstellen sind Berichte und halten kein Image an, siehe [Entwicklung](docs/entwicklung.md#ci).
 - **Nachvollziehbar.** Zu jedem veröffentlichten Image gibt es eine SBOM und eine Herkunftsangabe von GitHub, die `gh attestation verify` prüft.

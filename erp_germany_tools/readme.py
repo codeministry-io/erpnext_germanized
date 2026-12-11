@@ -1,9 +1,10 @@
 """The table of the included apps in README.md, kept in step with apps.json and the Containerfile.
 
 The table is the first one under the heading `## Enthaltene Apps` with the columns App, Version, Zweck and
-Lizenz. It has one row for Frappe and then one row per app in the order of apps.json. The App cell links the
-repository under its name, `[erpnext](https://github.com/frappe/erpnext)`, and the Version cell holds the
-pinned tag, `v16.60.0`. Zweck and Lizenz are written by hand and never touched by the tools; the row of a fork
+Lizenz. It has one row for Frappe, then one row per app in the order of apps.json and last the row of the app
+erp_germany of this repository. The App cell links the repository under its name,
+`[erpnext](https://github.com/frappe/erpnext)`, and the Version cell holds the pinned tag, `v16.60.0`; the row of
+erp_germany links its folder and holds the version of its package, `16.61.0.29`. Zweck and Lizenz are written by hand and never touched by the tools; the row of a fork
 links its upstream repository there, so that the table names where the app comes from.
 """
 
@@ -13,7 +14,8 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from germanized.apps import ERPNEXT_URL, FRAPPE_URL, App, frappe_app
+from erp_germany_tools import distribution
+from erp_germany_tools.apps import ERPNEXT_URL, FRAPPE_URL, App, frappe_app
 
 README = Path("README.md")
 HEADING = "## Enthaltene Apps"
@@ -96,17 +98,29 @@ def _rows(lines: Sequence[str]) -> list[_Row]:
 	return rows
 
 
-def _pinned(apps: Sequence[App], frappe_tag: str) -> list[App]:
-	return [frappe_app(frappe_tag), *apps]
+def _pinned(apps: Sequence[App], frappe_tag: str, app_version: str | None) -> list[App]:
+	own = [distribution.app(app_version)] if app_version is not None else []
+	return [frappe_app(frappe_tag), *apps, *own]
 
 
-def check(readme_text: str, apps: Sequence[App], frappe_tag: str) -> list[str]:
-	"""How the app table differs from the pins; an empty list means it is in step."""
+def _source(app: App) -> str:
+	if app.url == FRAPPE_URL:
+		return "the Containerfile pins"
+	if app.url == distribution.APP_URL:
+		return f"{distribution.APP_INIT} has"
+	return "apps.json pins"
+
+
+def check(
+	readme_text: str, apps: Sequence[App], frappe_tag: str, app_version: str | None = None
+) -> list[str]:
+	"""How the app table differs from the pins and, given its version, the app of this repository; an empty list
+	means it is in step."""
 	try:
 		rows = _rows(readme_text.splitlines())
 	except ValueError as error:
 		return [str(error)]
-	expected = _pinned(apps, frappe_tag)
+	expected = _pinned(apps, frappe_tag, app_version)
 	by_url = {app.url: app for app in expected}
 	problems = []
 	listed: list[str] = []
@@ -137,8 +151,7 @@ def check(readme_text: str, apps: Sequence[App], frappe_tag: str) -> list[str]:
 		if link["name"] != app.name:
 			problems.append(f"{row.where}: the link text must be {app.name}, not {link['name']}")
 		if cells[1] != app.tag:
-			source = "the Containerfile" if app.url == FRAPPE_URL else "apps.json"
-			problems.append(f"{row.where}: {app.name} has the version {cells[1]!r}, {source} pins {app.tag}")
+			problems.append(f"{row.where}: {app.name} has the version {cells[1]!r}, {_source(app)} {app.tag}")
 		if app.upstream and not _links(row.text, app.upstream):
 			problems.append(
 				f"{row.where}: {app.name} is pinned to the fork {app.url}, "
@@ -160,11 +173,12 @@ def _links(text: str, repository: str) -> bool:
 	)
 
 
-def update(readme_text: str, apps: Sequence[App], frappe_tag: str) -> str:
-	"""The README with the Version cell of every row of Frappe or an app set to its pin."""
+def update(readme_text: str, apps: Sequence[App], frappe_tag: str, app_version: str | None = None) -> str:
+	"""The README with the Version cell of every row of Frappe or an app set to its pin, and that of the app of this
+	repository to its version when it is given."""
 	lines = readme_text.splitlines(keepends=True)
 	texts = [line.rstrip("\r\n") for line in lines]
-	versions = {app.url: app.tag for app in _pinned(apps, frappe_tag)}
+	versions = {app.url: app.tag for app in _pinned(apps, frappe_tag, app_version)}
 	for row in _rows(texts):
 		cells = row.cells
 		link = _LINK.fullmatch(cells[0]) if len(cells) == len(COLUMNS) else None

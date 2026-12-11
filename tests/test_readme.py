@@ -2,8 +2,8 @@ import re
 
 import pytest
 
-from germanized.apps import App
-from germanized.readme import check, update
+from erp_germany_tools.apps import App
+from erp_germany_tools.readme import check, update
 
 FRAPPE_TAG = "v16.60.2"
 APPS = (
@@ -24,7 +24,7 @@ STEUERBOTE_ROW = (
 def readme(*rows: str, separator: str = "|---|---|---|---|") -> str:
 	return "\n".join(
 		[
-			"# erpnext_germanized",
+			"# ERP-Germany",
 			"",
 			"## Enthaltene Apps",
 			"",
@@ -73,9 +73,7 @@ def test_an_escaped_pipe_stays_inside_its_cell():
 
 
 def test_the_readme_needs_the_section():
-	assert check("# erpnext_germanized\n", APPS, FRAPPE_TAG) == [
-		"README.md has no section '## Enthaltene Apps'"
-	]
+	assert check("# ERP-Germany\n", APPS, FRAPPE_TAG) == ["README.md has no section '## Enthaltene Apps'"]
 
 
 def test_the_section_appears_once():
@@ -260,7 +258,7 @@ def test_update_keeps_the_line_endings():
 
 def test_update_needs_the_table():
 	with pytest.raises(ValueError, match=re.escape("README.md has no section '## Enthaltene Apps'")):
-		update("# erpnext_germanized\n", APPS, FRAPPE_TAG)
+		update("# ERP-Germany\n", APPS, FRAPPE_TAG)
 
 
 FORK_APPS = (
@@ -297,3 +295,48 @@ def test_the_row_of_a_fork_must_link_its_upstream_repository():
 def test_update_sets_the_tag_of_a_fork():
 	text = readme(FRAPPE_ROW, ERPNEXT_ROW, FORK_ROW.replace("v16.2.2-encircle360.4", "v16.2.2"))
 	assert update(text, FORK_APPS, FRAPPE_TAG) == readme(FRAPPE_ROW, ERPNEXT_ROW, FORK_ROW)
+
+
+APP_VERSION = "16.61.0.29"
+APP_ROW = (
+	"| [erp_germany](https://github.com/encircle360-oss/erp-germany/tree/main/erp_germany) | 16.61.0.29 | "
+	"Zeigt ERP-Germany in ERPNext | Apache-2.0 |"
+)
+WITH_APP = readme(FRAPPE_ROW, ERPNEXT_ROW, PDF_ROW, STEUERBOTE_ROW, APP_ROW)
+
+
+def test_the_app_of_this_repository_has_the_last_row_with_its_version():
+	assert check(WITH_APP, APPS, FRAPPE_TAG, APP_VERSION) == []
+
+
+def test_the_app_of_this_repository_needs_its_row():
+	assert check(VALID, APPS, FRAPPE_TAG, APP_VERSION) == [
+		"README.md has no row for erp_germany (https://github.com/encircle360-oss/erp-germany/tree/main/erp_germany)"
+	]
+
+
+def test_the_row_of_the_app_of_this_repository_has_the_version_of_its_package():
+	assert check(WITH_APP, APPS, FRAPPE_TAG, "16.61.0.30") == [
+		"README.md line 13: erp_germany has the version '16.61.0.29', "
+		"erp_germany/erp_germany/__init__.py has 16.61.0.30"
+	]
+
+
+def test_the_app_of_this_repository_comes_after_the_apps_of_apps_json():
+	text = readme(FRAPPE_ROW, ERPNEXT_ROW, PDF_ROW, APP_ROW, STEUERBOTE_ROW)
+	assert check(text, APPS, FRAPPE_TAG, APP_VERSION) == [
+		"the rows of the app table must list frappe first and then the apps in the order of apps.json"
+	]
+
+
+def test_without_the_version_of_the_app_its_row_is_none_of_the_table():
+	assert check(WITH_APP, APPS, FRAPPE_TAG) == [
+		"README.md line 13: https://github.com/encircle360-oss/erp-germany/tree/main/erp_germany is neither Frappe "
+		"nor an app of apps.json"
+	]
+
+
+def test_update_sets_the_version_of_the_app_of_this_repository():
+	text = WITH_APP.replace("| 16.61.0.29 |", "| 16.61.0.28 |")
+	assert update(text, APPS, FRAPPE_TAG, APP_VERSION) == WITH_APP
+	assert update(text, APPS, FRAPPE_TAG) == text
