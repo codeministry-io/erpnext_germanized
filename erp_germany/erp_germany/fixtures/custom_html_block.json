@@ -1,0 +1,22 @@
+[
+ {
+  "doctype": "Custom HTML Block",
+  "name": "Übersicht ERP-Germany",
+  "private": 0,
+  "roles": [],
+  "html": "<div class=\"erp-germany-overview-block\"></div>",
+  "script": "frappe.call({ method: \"erp_germany.overview_block.render\", type: \"GET\" }).then((response) => {\n\troot_element.querySelector(\".erp-germany-overview-block\").innerHTML = response.message;\n});",
+  "style": "",
+  "modified": "2026-12-11 12:00:00.000000"
+ },
+ {
+  "doctype": "Custom HTML Block",
+  "name": "Über ERP-Germany",
+  "private": 0,
+  "roles": [],
+  "html": "<div class=\"erp-germany-about-block\"></div>",
+  "script": "frappe.call({ method: \"erp_germany.about_block.render\", type: \"GET\" }).then((response) => {\n\troot_element.querySelector(\".erp-germany-about-block\").innerHTML = response.message;\n});",
+  "style": "",
+  "modified": "2026-12-11 12:00:00.000000"
+ }
+]
