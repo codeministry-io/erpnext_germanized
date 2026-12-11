@@ -229,6 +229,21 @@ def test_the_image_is_the_core_bench_and_only_the_difference_of_the_own_apps():
 	]
 
 
+def test_every_app_is_installed_under_the_requirements_of_frappe():
+	# bench installs each app with a uv pip install of its own, which sees only that app's requirements: ERPNext
+	# allows holidays 0.110, which requires python-dateutil>=4 against Frappe's ~=2.9.0.post0. builder sets the
+	# constraints before bench init, from Frappe at FRAPPE_BRANCH, and own inherits them by starting from builder.
+	builder = stages()["builder"][1]
+	(generate,) = [i for i, line in enumerate(builder) if "erp_germany_tools.constraints" in line]
+	(env,) = [i for i, line in enumerate(builder) if line.startswith("ENV UV_CONSTRAINT=")]
+	(init,) = [i for i, line in enumerate(builder) if "bench init" in line]
+	assert generate < env < init
+	assert '--branch="${FRAPPE_BRANCH}" "${FRAPPE_PATH}"' in builder[generate]
+	constraints_file = builder[env].removeprefix("ENV UV_CONSTRAINT=")
+	assert f"> {constraints_file}" in builder[generate]
+	assert stages()["own"][0] == "builder"
+
+
 def test_builder_installs_no_app_of_own_apps():
 	(init,) = [line for line in stages()["builder"][1] if "bench init" in line]
 	assert (
