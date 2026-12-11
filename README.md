@@ -1,8 +1,47 @@
+<div align="center">
+
+<img src="docs/bilder/erpnext_germanized-logo.svg" alt="" width="88" height="88">
+
 # erpnext_germanized
 
-ERPNext für deutsche Unternehmen als fertiges Container-Image: Frappe, ERPNext und HRMS mit den deutschen Apps von ALYF, Steuerbote, Briefbote und Bankbote, dazu Frappe Insights, Frappe CRM und Automatisierungsbote, in einem versionierten Image für die GitHub Container Registry.
+**ERPNext für deutsche Unternehmen als fertiges Container-Image, versioniert in der GitHub Container Registry.**
+
+[![Tests](https://github.com/encircle360-oss/erpnext_germanized/actions/workflows/tests.yml/badge.svg)](https://github.com/encircle360-oss/erpnext_germanized/actions/workflows/tests.yml)
+[![Build](https://github.com/encircle360-oss/erpnext_germanized/actions/workflows/build.yml/badge.svg)](https://github.com/encircle360-oss/erpnext_germanized/actions/workflows/build.yml)
+[![Security](https://github.com/encircle360-oss/erpnext_germanized/actions/workflows/security.yml/badge.svg)](https://github.com/encircle360-oss/erpnext_germanized/actions/workflows/security.yml)
+[![Release](https://img.shields.io/github/v/release/encircle360-oss/erpnext_germanized?label=Release&color=blue)](https://github.com/encircle360-oss/erpnext_germanized/releases/latest)
+[![Letzter Commit](https://img.shields.io/github/last-commit/encircle360-oss/erpnext_germanized?label=Letzter%20Commit)](https://github.com/encircle360-oss/erpnext_germanized/commits/main)
+[![Lizenz](https://img.shields.io/github/license/encircle360-oss/erpnext_germanized?label=Lizenz)](LICENSE)
+[![Image](https://img.shields.io/badge/ghcr.io-erpnext__germanized-blue?logo=docker&logoColor=white)](https://github.com/encircle360-oss/erpnext_germanized/pkgs/container/erpnext_germanized)
+[![ERPNext 16](https://img.shields.io/badge/ERPNext-16-0089FF)](https://github.com/frappe/erpnext)
+[![Matrix](https://img.shields.io/badge/Matrix-Chat%20beitreten-0dbd8b?logo=matrix&logoColor=white)](https://matrix.to/#/#oss:encircle360.com)
+
+[Enthaltene Apps](#enthaltene-apps) · [Schnellstart](#schnellstart) · [Dokumentation](#dokumentation) · [Community](#mitwirken-und-community)
+
+<table width="820">
+  <tr>
+    <td align="center" valign="bottom" width="336">
+      <a href="https://raw.githubusercontent.com/encircle360-oss/steuerbote/v0.16.0/docs/bilder/voranmeldung.png"><img src="https://raw.githubusercontent.com/encircle360-oss/steuerbote/v0.16.0/docs/bilder/voranmeldung.png" width="336" alt="Umsatzsteuer-Voranmeldung Oktober 2026 nach Berechnen: die Kennzahlen 81, 46, 47, 21, 67 und 83 mit Betrag laut Vordruck, Korrektur und gemeldetem Betrag, darunter die Summen mit Umsatzsteuer, Vorsteuer und Kz 83, bereit zur Abgabe"></a><br>
+      <sub><a href="https://github.com/encircle360-oss/steuerbote">Steuerbote</a>: ELSTER</sub>
+    </td>
+    <td align="center" valign="bottom" width="200">
+      <a href="https://raw.githubusercontent.com/encircle360-oss/briefbote/v0.3.3/docs/bilder/beispiele/rechnung.png"><img src="https://raw.githubusercontent.com/encircle360-oss/briefbote/v0.3.3/docs/bilder/beispiele/rechnung.png" width="148" alt="Rechnung RE-2026-0117 an die Kunde Muster AG mit Logo, Rücksendeangabe, Anschriftfeld und Informationsblock mit Bestellung, Leistungszeitraum und USt-IdNr., vier Positionen zu 19 % und 7 %, Nettobetrag, Umsatzsteuer je Satz und Gesamtbetrag, Zahlungsaufforderung mit Fälligkeit und 2 % Skonto, im Fuß Anschrift, Kontakt, Register und Geschäftsführung, USt-IdNr. und Bankverbindung"></a><br>
+      <sub><a href="https://github.com/encircle360-oss/briefbote">Briefbote</a>: Druckformate</sub>
+    </td>
+    <td align="center" valign="bottom" width="279">
+      <a href="https://raw.githubusercontent.com/encircle360-oss/bankbote/v0.14.0/docs/bilder/abgleich-ein-kandidat.png"><img src="https://raw.githubusercontent.com/encircle360-oss/bankbote/v0.14.0/docs/bilder/abgleich-ein-kandidat.png" width="279" alt="Der Bankabgleich mit der Liste der Banktransaktionen nach Fundlage gruppiert, ein Zahlungseingang über 1.190,00 € mit markierter Rechnungsnummer im Text und markierter IBAN, ein Kandidat, die Ausgangsrechnung RE-2027-0003 mit bestätigter Nummer, Betrag, IBAN, Frist und Name, daneben der Druck dieser Rechnung"></a><br>
+      <sub><a href="https://github.com/encircle360-oss/bankbote">Bankbote</a>: Bankabgleich</sub>
+    </td>
+  </tr>
+</table>
+
+<sub>Die Bilder stammen aus den enthaltenen Apps und zeigen erfundene Beispieldaten.</sub>
+
+</div>
 
 > **Status: erstes Release, frühes Stadium.** Das Image `ghcr.io/encircle360-oss/erpnext_germanized:16.61.0-28` enthält alle Apps aus der Tabelle unten und besteht den Site-Test der CI. Es ist für Tests und erste Installationen gedacht; Rückmeldungen über Issues, Discussions oder Matrix sind willkommen, siehe [Roadmap](docs/roadmap.md).
+
+ERPNext für deutsche Unternehmen als fertiges Container-Image: Frappe, ERPNext und HRMS mit den deutschen Apps von ALYF, Steuerbote, Briefbote und Bankbote, dazu Frappe Insights, Frappe CRM und Automatisierungsbote, in einem versionierten Image für die GitHub Container Registry.
 
 Steuermeldungen an ELSTER übernimmt die enthaltene App [Steuerbote](https://github.com/encircle360-oss/steuerbote): Umsatzsteuer-Voranmeldung, Dauerfristverlängerung und Zusammenfassende Meldung, Umsatzsteuer-, Körperschaftsteuer- und Gewerbesteuererklärung und E-Bilanz, dazu den Jahresabschluss mit der Offenlegung für das Unternehmensregister. Die Übermittlung über ERiC geht nur mit `linux/amd64`. Steuerbote verweist in seinem README umgekehrt auf dieses Image.
 

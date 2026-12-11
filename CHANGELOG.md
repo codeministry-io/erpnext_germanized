@@ -4,6 +4,10 @@ Alle nennenswerten Änderungen an erpnext_germanized stehen in dieser Datei. Das
 
 ## Unveröffentlicht
 
+### Geändert
+
+- README: Oben stehen jetzt ein Logo, Badges zu CI, Release, Lizenz und Image, Sprunglinks, darunter zur Tabelle der enthaltenen Apps, und eine Reihe mit Bildern aus Steuerbote, Briefbote und Bankbote, gepinnt auf die Tags im Image und mit erfundenen Beispieldaten. Status-Hinweis, Einleitung und Tabelle sind unverändert.
+
 ## [16.61.0-28] - 2026-12-03
 
 ### Geändert
