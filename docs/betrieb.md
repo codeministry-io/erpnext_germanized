@@ -1,6 +1,6 @@
 # Betrieb
 
-Diese Seite beschreibt, wie das Image läuft: mit docker compose nach [examples/compose.yaml](../examples/compose.yaml) oder auf Kubernetes mit dem Helm-Chart von Frappe. Dazu kommen Volumes, Sicherungen, Updates, Scheduler und Worker, der Flow-Server und der Reverse Proxy davor. Was im Image steckt, beschreibt [Architektur](architektur.md), welche Tags es gibt, [Versionierung](versionierung.md).
+Diese Seite beschreibt, wie das Image läuft: mit docker compose nach [examples/compose.yaml](../examples/compose.yaml) oder auf Kubernetes mit dem Helm-Chart von Frappe. Dazu kommen Volumes, Sicherungen, Updates, die App erp_germany auf einer bestehenden Site, Scheduler und Worker, der Flow-Server und der Reverse Proxy davor. Was im Image steckt, beschreibt [Architektur](architektur.md), welche Tags es gibt, [Versionierung](versionierung.md).
 
 Die Befehle unten laufen im Verzeichnis mit `compose.yaml`. `<site>` steht für den Namen der Site, im Beispiel `erp.localhost`.
 
@@ -87,6 +87,7 @@ jobs:
       # - automatisierungsbote # optional, see docs/apps.md
       - briefbote
       - steuerbote
+      - erp_germany
 ```
 
 ```bash
@@ -108,7 +109,7 @@ Geprüft ist das Beispiel gegen das Chart 8.0.93: `helm template` rendert es ohn
   dbExistingSecretPasswordKey: password
   ```
 
-- **Apps** stehen unter `jobs.createSite.installApps` in der Reihenfolge von `apps.json` und mit den Namen, die bench kennt, also `pdf_on_submit` statt `erpnext_pdf-on-submit`. banking ist im Image, wird aber nur installiert, wo man EBICS-Anbindungen und SEPA-Zahlungsaufträge will: Dafür kommt `banking` an seiner Stelle nach `pdf_on_submit` in die Liste, oder man installiert es später, siehe [Apps](apps.md#banking). Frappe CRM ist ebenso im Image, wird aber nur installiert, wo man es will: Dafür kommt `crm` an seiner Stelle nach `insights` in die Liste, oder man installiert es später, siehe [Apps](apps.md#crm). Ebenso Automatisierungsbote, das im Aufbau und nicht für eine Site mit echten Daten gedacht ist: `automatisierungsbote` nach `bankbote`, siehe [Apps](apps.md#automatisierungsbote). Statt `adminPassword` kann `adminExistingSecret` auf ein vorhandenes Secret zeigen.
+- **Apps** stehen unter `jobs.createSite.installApps` in der Reihenfolge von `apps.json` und mit den Namen, die bench kennt, also `pdf_on_submit` statt `erpnext_pdf-on-submit`; zuletzt kommt `erp_germany`, die App dieses Repositories, die in ERPNext zeigt, dass die Site mit ERP-Germany läuft, siehe [Apps](apps.md#erp-germany). banking ist im Image, wird aber nur installiert, wo man EBICS-Anbindungen und SEPA-Zahlungsaufträge will: Dafür kommt `banking` an seiner Stelle nach `pdf_on_submit` in die Liste, oder man installiert es später, siehe [Apps](apps.md#banking). Frappe CRM ist ebenso im Image, wird aber nur installiert, wo man es will: Dafür kommt `crm` an seiner Stelle nach `insights` in die Liste, oder man installiert es später, siehe [Apps](apps.md#crm). Ebenso Automatisierungsbote, das im Aufbau und nicht für eine Site mit echten Daten gedacht ist: `automatisierungsbote` nach `bankbote`, siehe [Apps](apps.md#automatisierungsbote). Statt `adminPassword` kann `adminExistingSecret` auf ein vorhandenes Secret zeigen.
 - **Chromium:** Anders als das Beispiel für docker compose setzt das Chart `chromium_path` nicht. Ohne den Eintrag lädt Frappe beim ersten PDF mit dem Generator „chrome“, der Vorgabe der Druckeinstellungen, in jedem Pod, der ein PDF erzeugt, ein eigenes Chromium aus dem Internet, siehe [Architektur](architektur.md#chromium). Weil `common_site_config.json` im Volume `sites` liegt, reicht es, den Eintrag einmal zu setzen: `kubectl --namespace erpnext exec deploy/frappe-bench-erpnext-gunicorn -- bench set-config -g chromium_path /usr/lib/chromium/chromium-headless-shell`.
 - **Flow:** Der Flow-Server startet im Pod von gunicorn, aber die Worker erreichen ihn nicht; was das heißt, steht unter [Flow-Server auf Kubernetes](#flow-server-auf-kubernetes).
 - **Migration und Sicherung** laufen als Jobs des Charts. `jobs.migrate` mit `siteName` schaltet den Wartungsmodus ein, führt `bench migrate` aus und schaltet ihn wieder aus, auch wenn die Migration fehlschlägt: Die drei Befehle stehen mit `;` hintereinander, und der Job endet mit dem Ergebnis des letzten. Ob die Migration gelungen ist, zeigt deshalb nur das Log des Jobs. `jobs.backup` mit `siteName` und `withFiles` legt eine Sicherung im Volume `sites` an.
@@ -182,6 +183,19 @@ Schlägt die Migration fehl, bleibt der Wartungsmodus an. Das Log von `bench mig
 **Zurück zur vorigen Version** geht es nur mit der Sicherung aus Schritt 2. `bench migrate` ändert die Datenbank, und die Patches von Frappe und den Apps laufen nur vorwärts: Das vorige Tag allein läuft nicht sicher auf einer migrierten Datenbank. Also das vorige Tag eintragen, `docker compose up -d` und die Site aus der Sicherung wiederherstellen.
 
 Auf Kubernetes gilt dieselbe Reihenfolge: Sicherung über `jobs.backup`, neues `image.tag`, dann `jobs.migrate`. Während der Rollout Pods beider Images gleichzeitig laufen lässt, zeigen die Namen der Asset-Bündel im gemeinsamen Cache auf die Dateien des einen oder des anderen Images; in dieser Zeit keine Belege anlegen oder drucken. Laufen alle Pods aus dem neuen Image, einmal `bench --site <site> clear-cache` in einem davon ausführen, etwa `kubectl --namespace erpnext exec deploy/frappe-bench-erpnext-gunicorn -- bench --site <site> clear-cache`. Anders als oben bleibt der Wartungsmodus nach einer fehlgeschlagenen Migration nicht an: `jobs.migrate` schaltet ihn in jedem Fall aus, und nur das Log des Jobs zeigt, ob `bench migrate` durchgelaufen ist, siehe [Auf Kubernetes](#auf-kubernetes).
+
+## Die App erp_germany auf einer bestehenden Site
+
+Ab 16.61.0-29 enthält das Image die App `erp_germany`, die in ERPNext den Arbeitsbereich „ERP-Germany“ mit der Version des Images und den Apps der Site zeigt, siehe [Apps](apps.md#erp-germany). Neue Sites aus den Beispielen bekommen sie mit. Eine Site, die vorher angelegt wurde, bekommt sie nicht durch das Update allein, denn `bench migrate` installiert keine neue App. Nach dem Update wie oben:
+
+```bash
+docker compose exec backend bench --site <site> install-app erp_germany
+docker compose exec backend bench --site <site> migrate
+```
+
+Danach lädt man den Desk im Browser neu; der Eintrag „ERP-Germany“ steht in der Leiste. Meldet bench `App erp_germany not in apps.txt`, ist `sites/apps.txt` noch die alte, siehe **Neue App aus dem Image installieren** unter [Updates](#updates). Auf Kubernetes laufen dieselben Befehle in einem Pod des Backends, etwa `kubectl --namespace erpnext exec deploy/frappe-bench-erpnext-gunicorn -- bench --site <site> install-app erp_germany`, danach `jobs.migrate`.
+
+Die App legt keine Daten an und ändert keine Belege. `bench --site <site> uninstall-app erp_germany` entfernt sie wieder mit Arbeitsbereich, Seitenleiste, Eintrag in der Leiste und ihren beiden Blöcken.
 
 ## Scheduler und Worker
 

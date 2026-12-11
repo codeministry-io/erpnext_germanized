@@ -47,7 +47,7 @@ Die Boten für digitale Souveränität in deutschen Unternehmen: [Bankbote](http
 
 > **Status: erstes Release, frühes Stadium.** Das Image `ghcr.io/encircle360-oss/erp-germany:16.61.0-29` enthält alle Apps aus der Tabelle unten und besteht den Site-Test der CI. Es ist für Tests und erste Installationen gedacht; Rückmeldungen über Issues, Discussions oder Matrix sind willkommen, siehe [Roadmap](docs/roadmap.md).
 
-ERP-Germany ist ERPNext für deutsche Unternehmen als fertiges Container-Image: Frappe, ERPNext und HRMS mit Steuerbote, Briefbote, Bankbote und Automatisierungsbote, dazu Frappe Insights und Frappe CRM sowie die deutschen Apps von ALYF, in einem versionierten Image für die GitHub Container Registry.
+ERP-Germany ist ERPNext für deutsche Unternehmen als fertiges Container-Image: Frappe, ERPNext und HRMS mit Steuerbote, Briefbote, Bankbote und Automatisierungsbote, dazu Frappe Insights und Frappe CRM sowie die deutschen Apps von ALYF, in einem versionierten Image für die GitHub Container Registry. In ERPNext zeigt sich die Distribution selbst: Der Arbeitsbereich „ERP-Germany“ nennt die Version des Images und die Apps der Site, siehe [Apps](docs/apps.md#erp-germany).
 
 Steuermeldungen an ELSTER übernimmt die enthaltene App [Steuerbote](https://github.com/encircle360-oss/steuerbote): Umsatzsteuer-Voranmeldung, Dauerfristverlängerung und Zusammenfassende Meldung, Umsatzsteuer-, Körperschaftsteuer- und Gewerbesteuererklärung und E-Bilanz, dazu den Jahresabschluss mit der Offenlegung für das Unternehmensregister. Die Übermittlung über ERiC geht nur mit `linux/amd64`. Steuerbote verweist in seinem README umgekehrt auf dieses Image.
 
@@ -70,7 +70,7 @@ Geschäftsvorfälle in ERPNext nach Regeln automatisieren soll die optionale App
 
 ## Enthaltene Apps
 
-Frappe ist das Framework unter allen Apps. Die Apps stehen in der Reihenfolge von `apps.json`, in der sie auch installiert werden.
+Frappe ist das Framework unter allen Apps. Die Apps stehen in der Reihenfolge von `apps.json`, in der sie auch installiert werden. Zuletzt steht erp_germany, die App dieses Repositories: Das Image baut sie aus dem Ordner `erp_germany/` statt aus `apps.json`, und ihre Version folgt dem Release des Images, siehe [Versionierung](docs/versionierung.md#die-app-erp_germany).
 
 | App | Version | Zweck | Lizenz |
 |---|---|---|---|
@@ -88,6 +88,7 @@ Frappe ist das Framework unter allen Apps. Die Apps stehen in der Reihenfolge vo
 | [automatisierungsbote](https://github.com/encircle360-oss/automatisierungsbote) | v0.11.2 | Automatisiert Geschäftsvorfälle in ERPNext nach Regeln: Jede Entscheidung durchläuft feste Prüfungen, landet in einer Prüfliste, wenn sie nicht sicher ist, und wird in einem Entscheidungsprotokoll festgehalten; das erste Paket bucht aus Bank- und PayPal-Daten, mit Auswertungen und einem Regelblatt für die Verfahrensdokumentation. Vor 1.0, der erste produktive Einsatz steht noch bevor; optional, die Beispiele installieren sie nicht. | AGPL-3.0-or-later |
 | [briefbote](https://github.com/encircle360-oss/briefbote) | v0.3.3 | Druckformate für Geschäftsdokumente deutscher Unternehmen nach DIN 5008 mit den Pflichtangaben: siebzehn Formate vom Angebot über Anzahlungs-, Schluss- und Proforma-Rechnung, Lieferschein, Packliste und Mahnung bis zu Anfrage, Bestellung, Zahlungsavis und Geschäftsbrief; Alpha, noch in Entwicklung und nicht einsatzfähig. | AGPL-3.0-or-later |
 | [steuerbote](https://github.com/encircle360-oss/steuerbote) | v0.16.0 | Steuermeldungen aus ERPNext an ELSTER: Umsatzsteuer-Voranmeldung, Dauerfristverlängerung, Zusammenfassende Meldung, Umsatzsteuer-, Körperschaftsteuer- und Gewerbesteuererklärung, E-Bilanz und Jahresabschluss mit Offenlegung für das Unternehmensregister; Übermittlung über ERiC nur mit `linux/amd64`, noch in Entwicklung und nicht einsatzfähig. | AGPL-3.0-or-later |
+| [erp_germany](https://github.com/encircle360-oss/erp-germany/tree/main/erp_germany) | 16.61.0.29 | Zeigt in ERPNext, dass die Site mit ERP-Germany läuft: der Arbeitsbereich ERP-Germany mit dem Gruppenbild der Boten, der Version des Images, den Apps der Site mit ihren Versionen, Verweisen auf die Arbeitsbereiche der installierten Boten und dem Kasten „Über ERP-Germany“. Kommt aus diesem Repository (Ordner `erp_germany/`), ohne DocTypes, Einstellungen oder geplante Aufgaben. | Apache-2.0 |
 
 Was jede App mitbringt und wo sie eingerichtet wird, steht in [Apps](docs/apps.md).
 
@@ -111,7 +112,7 @@ Du brauchst Docker mit dem Compose-Plugin auf einem Rechner mit `linux/amd64` od
    docker compose logs -f create-site
    ```
 
-   Der Dienst `create-site` legt beim ersten Start die Site `erp.localhost` an und installiert die Apps in der Reihenfolge von `apps.json`, alle außer den optionalen Apps banking, Frappe CRM und Automatisierungsbote, siehe [banking](docs/apps.md#banking), [CRM](docs/apps.md#crm) und [Automatisierungsbote](docs/apps.md#automatisierungsbote). Das dauert einige Minuten, danach beendet sich der Dienst.
+   Der Dienst `create-site` legt beim ersten Start die Site `erp.localhost` an und installiert die Apps in der Reihenfolge von `apps.json` und zuletzt `erp_germany`, alle außer den optionalen Apps banking, Frappe CRM und Automatisierungsbote, siehe [banking](docs/apps.md#banking), [CRM](docs/apps.md#crm) und [Automatisierungsbote](docs/apps.md#automatisierungsbote). Das dauert einige Minuten, danach beendet sich der Dienst.
 
 4. Öffne <http://localhost:8080> und melde dich als `Administrator` mit dem Passwort aus Schritt 2 an.
 
@@ -231,7 +232,7 @@ Für den Einsatz mit zugesichertem Support und Reaktionszeiten sprich uns an: **
 
 Dieses Repository steht unter der [Apache License 2.0](LICENSE) (Apache-2.0). Das `Containerfile` basiert auf `images/custom/Containerfile` aus [frappe_docker](https://github.com/frappe/frappe_docker) v4.2.0 und steht wie das Original unter der MIT-Lizenz (Copyright Frappe Technologies Pvt. Ltd.). Ihr Text liegt in [LICENSES/frappe_docker.MIT.txt](LICENSES/frappe_docker.MIT.txt).
 
-Das Image enthält Software unter eigenen Lizenzen. Frappe steht unter MIT, ERPNext und HRMS unter GPL-3.0, die Apps von ALYF unter GPL-3.0 oder GPL-3.0-or-later, Insights und CRM unter AGPL-3.0, Steuerbote, Briefbote, Bankbote und Automatisierungsbote unter AGPL-3.0-or-later, wie es die Tabelle unter [Enthaltene Apps](#enthaltene-apps) für jede App nennt. Dazu kommen die Python- und Node-Pakete der Apps und die Debian-Pakete des Basis-Images, jeweils unter ihrer eigenen Lizenz. Die SBOM eines Images listet diese Pakete auf. Den Quelltext von Frappe und jeder App gibt es öffentlich auf GitHub, jeweils zum gepinnten Tag.
+Das Image enthält die App `erp_germany` aus diesem Repository, ebenfalls unter Apache-2.0, und Software unter eigenen Lizenzen. Frappe steht unter MIT, ERPNext und HRMS unter GPL-3.0, die Apps von ALYF unter GPL-3.0 oder GPL-3.0-or-later, Insights und CRM unter AGPL-3.0, Steuerbote, Briefbote, Bankbote und Automatisierungsbote unter AGPL-3.0-or-later, wie es die Tabelle unter [Enthaltene Apps](#enthaltene-apps) für jede App nennt. Dazu kommen die Python- und Node-Pakete der Apps und die Debian-Pakete des Basis-Images, jeweils unter ihrer eigenen Lizenz. Die SBOM eines Images listet diese Pakete auf. Den Quelltext von Frappe und jeder App gibt es öffentlich auf GitHub, jeweils zum gepinnten Tag.
 
 Eine Ausnahme ist das Python-Paket [fintech](https://www.joonis.de/fintech/), das die App banking voraussetzt. Es steht unter keiner Open-Source-Lizenz, PyPI führt es als „Free To Use But Restricted“. Für EBICS erwirbt ALYF mit dem Abonnement eine Lizenz dafür, siehe die [EBICS-Dokumentation von banking](https://github.com/alyf-de/banking/blob/v16.8.0/banking/docs/en/banking/ebics-integration.md).
 

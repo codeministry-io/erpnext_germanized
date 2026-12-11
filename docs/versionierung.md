@@ -9,7 +9,7 @@ Ein Release ist ein Git-Tag der Form `v<ERPNext-Version>-<Revision>`, etwa `v16.
 - **ERPNext-Version** ist das Tag von ERPNext in `apps.json` ohne das führende `v`. Das Release `v16.60.0-1` enthält also ERPNext v16.60.0. Frappe und die anderen Apps haben eigene Versionen, die Release-Notes nennen sie alle.
 - **Revision** zählt die Releases zu einer ERPNext-Version, beginnend mit 1.
 
-`python -m erp_germany_tools release-check --ref refs/tags/<tag>` prüft beides, bevor die CI ein Release baut: Die ERPNext-Version des Tags muss das Tag von ERPNext in `apps.json` sein, und die Revision muss mindestens 1 sein.
+`python -m erp_germany_tools release-check --ref refs/tags/<tag>` prüft beides, bevor die CI ein Release baut: Die ERPNext-Version des Tags muss das Tag von ERPNext in `apps.json` sein, und die Revision muss mindestens 1 sein. Dazu muss die App erp_germany die Version des Releases tragen und `CHANGELOG.md` einen Abschnitt für das Release haben, siehe unten.
 
 ## Image-Tags
 
@@ -46,9 +46,17 @@ Eine neue Revision entsteht, wenn sich bei gleicher ERPNext-Version etwas andere
 
 - eine neue Version von Frappe, HRMS, einer App von ALYF, Insights, CRM, Steuerbote, Briefbote, Bankbote oder Automatisierungsbote,
 - ein neues Basis-Image, etwa mit Sicherheitskorrekturen aus Debian, oder eine neue Version von Python, Node.js oder wkhtmltopdf,
-- eine Änderung am Rezept, etwa ein zusätzliches Systempaket.
+- eine Änderung am Rezept, etwa ein zusätzliches Systempaket, oder an der App erp_germany.
 
 Mit einer neuen ERPNext-Version beginnt die Revision wieder bei 1: Auf `v16.60.0-2` folgt etwa `v16.61.0-1`.
+
+## Die App erp_germany
+
+Die App `erp_germany` aus dem Ordner `erp_germany/` dieses Repositories hat keine eigene Versionsreihe: Sie trägt das Release des Images, in dem sie steckt, in einer Form, die pip annimmt. Aus `v<ERPNext-Version>-<Revision>` wird `<ERPNext-Version>.<Revision>`, aus `v16.61.0-29` also `16.61.0.29`. Diese Versionen ordnen sich wie die Releases: `16.61.0.30` kommt nach `16.61.0.29`, `16.62.0.1` nach beiden.
+
+Die Version steht als `__version__` in `erp_germany/erp_germany/__init__.py` und ist immer die des Releases, das der Changelog vorbereitet, also die des neuesten Abschnitts `## [<Version>]`. Ein Test prüft das bei jedem Pull Request, `readme --check` prüft die Zeile der App in der Tabelle des README, und `release-check` lehnt ein Tag ab, dessen Release die App nicht trägt oder für das der Changelog keinen Abschnitt hat. Builds zwischen zwei Releases, etwa von `main`, tragen schon die Version des nächsten Releases.
+
+Davon getrennt ist die Version der Distribution, die die App im Arbeitsbereich „ERP-Germany“ zeigt: das Tag des Images, das die CI beim Build als `VERSION` übergibt, siehe [Architektur](architektur.md#die-app-erp_germany).
 
 ## Wie Nutzer pinnen
 
@@ -93,7 +101,7 @@ Es gibt Images nur für die aktuelle Hauptversion von Frappe und ERPNext, derzei
 
 2. **Prüfen.** Vor dem Merge die Release-Notes von ERPNext und jeder geänderten App lesen, besonders auf Patches der Datenbank und geänderte Abhängigkeiten. Die CI baut das Image und installiert alle Apps auf einer frischen Site. Die Checks eines Pull Requests, den der Workflow geöffnet hat, starten erst, wenn ein Maintainer sie mit „Approve workflows to run“ freigibt oder den Pull Request schließt und wieder öffnet.
 
-3. **Changelog.** Die Einträge unter `## Unveröffentlicht` in [CHANGELOG.md](../CHANGELOG.md) kommen in einen neuen Abschnitt mit der Überschrift `## [16.60.0-1] - JJJJ-MM-TT`, also der Version ohne `v` und dem Datum des Releases. Der Workflow Release übernimmt den Abschnitt, dessen Überschrift mit der Version beginnt, in die Release-Notes.
+3. **Changelog und App.** Die Einträge unter `## Unveröffentlicht` in [CHANGELOG.md](../CHANGELOG.md) kommen in einen neuen Abschnitt mit der Überschrift `## [16.60.0-1] - JJJJ-MM-TT`, also der Version ohne `v` und dem Datum des Releases. Der Workflow Release übernimmt den Abschnitt, dessen Überschrift mit der Version beginnt, in die Release-Notes. Im selben Pull Request bekommt die App erp_germany die Version des Releases, etwa `__version__ = "16.60.0.1"` in `erp_germany/erp_germany/__init__.py`, und `python -m erp_germany_tools readme --write` setzt sie in die Tabelle des README, siehe [Die App erp_germany](#die-app-erp_germany).
 
 4. **Taggen.** Nach dem Merge auf `main`:
 

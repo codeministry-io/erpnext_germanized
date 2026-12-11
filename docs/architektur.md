@@ -1,6 +1,6 @@
 # Architektur
 
-ERP-Germany ist ein Rezept für ein Image, keine eigene App. Das Rezept besteht aus `apps.json` mit den Apps und ihren Tags, dem `Containerfile` aus frappe_docker und `build.sh` für den lokalen Build. Ins Image kommt aus diesem Repository nur ein Startskript, `image/erp-germany-entrypoint.sh`, das den Flow-Server von Frappe neben dem Webserver betreibt; alles andere sind Frappe, die Apps aus `apps.json` und ihre Laufzeit. Diese Seite beschreibt, wie das Image entsteht und was darin steckt. Den Betrieb beschreibt [Betrieb](betrieb.md), Werkzeuge und CI [Entwicklung](entwicklung.md).
+ERP-Germany ist ein Rezept für ein Image. Das Rezept besteht aus `apps.json` mit den Apps und ihren Tags, dem `Containerfile` aus frappe_docker und `build.sh` für den lokalen Build. Ins Image kommen aus diesem Repository zwei Dinge: ein Startskript, `image/erp-germany-entrypoint.sh`, das den Flow-Server von Frappe neben dem Webserver betreibt, und die kleine App `erp_germany` aus dem Ordner `erp_germany/`, die in ERPNext zeigt, dass die Site mit ERP-Germany läuft, siehe [Die App erp_germany](#die-app-erp_germany); alles andere sind Frappe, die Apps aus `apps.json` und ihre Laufzeit. Diese Seite beschreibt, wie das Image entsteht und was darin steckt. Den Betrieb beschreibt [Betrieb](betrieb.md), Werkzeuge und CI [Entwicklung](entwicklung.md).
 
 ## Das Rezept und sein Ursprung
 
@@ -15,6 +15,7 @@ Das `Containerfile` ist `images/custom/Containerfile` aus [frappe_docker](https:
 - **Die Bench kommt in Schichten nach der Häufigkeit ihrer Änderungen ins Image:** die Bench ohne die eigenen Apps aus der Stufe `core` in einer Schicht, was die eigenen Apps hinzufügen, aus der Stufe `own` in einer kleinen Schicht danach. Die Anweisungen der Stufe `backend`, die mit den Apps nichts zu tun haben, stehen deshalb vor der Bench, siehe [Schichten des Images](#schichten-des-images).
 - **Die Updates von Debian kommen als eigene Schicht:** Die Stufe `debian-updates` listet sie, `backend` installiert sie. Statt `base` läuft bei jeder Veröffentlichung nur diese Stufe ohne Cache.
 - **Eigene `RUN` in den Stufen `core` und `own` entfernen die Node.js-Pakete, die nach dem Build niemand lädt**, siehe [Node.js-Pakete nach dem Build](#nodejs-pakete-nach-dem-build). Dieselben `RUN` verschieben die Assets nach `/home/frappe/frappe-bench/assets` und legen das Verzeichnis `flow-server` an; im Original geschieht das Verschieben in `backend`.
+- **Die App `erp_germany` aus dem Build-Kontext:** Ein eigenes `RUN` der Stufe `own` installiert sie aus dem Ordner `erp_germany/` nach den eigenen Apps, und `backend` setzt `ERP_GERMANY_VERSION` auf die Version des Labels, siehe [Die App erp_germany](#die-app-erp_germany).
 - **Ein eigenes Startskript nach dem Entrypoint von frappe_docker:** `ENTRYPOINT` ruft `entrypoint.sh` von frappe_docker mit `/usr/local/bin/erp-germany-entrypoint.sh` aus `image/` auf. `entrypoint.sh` verlinkt die Assets und führt das Skript mit dem Befehl des Containers aus. Für den Webserver betreibt es daneben den Flow-Server, jeden anderen Befehl führt es unverändert mit `exec` aus, siehe [Flow-Server](betrieb.md#flow-server). Die Stufen `core` und `own` legen dafür das Verzeichnis `flow-server` der Bench an, in dem der Socket des Flow-Servers liegt.
 
 Die Startskripte und die nginx-Vorlage, die das Original aus seinem Verzeichnis `resources/core` kopiert, kommen unverändert aus derselben Version von frappe_docker. Das `Containerfile` lädt sie beim Build und prüft dabei ihre SHA-256-Summe. Der Kopf des `Containerfile` nennt jede Abweichung vom Original, damit sich die nächste Version von frappe_docker Zeile für Zeile vergleichen lässt. Tests in `tests/` prüfen, dass alle Dateien von frappe_docker aus einem Release mit Prüfsumme kommen, dass `ENTRYPOINT` zuerst `entrypoint.sh` von frappe_docker und dann das Skript dieses Repositories nennt und dass der Kopf und die Pfade des Workflows Image jede Datei nennen, die das Image aus diesem Repository übernimmt.
@@ -28,8 +29,8 @@ Die Startskripte und die nginx-Vorlage, die das Original aus seinem Verzeichnis 
 | `app-lists` | Teilt `apps.json` mit `python -m erp_germany_tools split-apps` in `core.json` und `own.json`. |
 | `builder` | Installiert Compiler und Entwicklungsbibliotheken, die Python-Pakete der Apps zum Bauen brauchen. Führt `bench init` mit Frappe aus `FRAPPE_PATH` zum Tag `FRAPPE_BRANCH` und den Apps aus `core.json` aus und entfernt danach die `.git`-Verzeichnisse der Apps. |
 | `core` | Die Bench aus `builder`, wie das Image sie übernimmt: ohne die Node.js-Pakete, die nur zum Bauen da waren, mit den gebauten Assets unter `/home/frappe/frappe-bench/assets` statt unter `sites/assets`, damit sie zum Image gehören und nicht zum Volume `sites`, und mit dem Verzeichnis `flow-server`. |
-| `own` | Fügt der Bench aus `builder` die Apps aus `own.json` hinzu, baut ihre Assets, kürzt und verschiebt wie `core` und legt mit `python -m erp_germany_tools bench-delta` unter `/home/frappe/own` ab, was diese Bench gegenüber der aus `core` hinzufügt, ändert oder entfernt. |
-| `backend` | Das Image, das veröffentlicht wird. Installiert die Updates aus `debian-updates`, legt die Startskripte ab, kopiert die Bench aus `core` nach `/home/frappe/frappe-bench`, ohne Compiler und Entwicklungsbibliotheken, und darüber den Unterschied aus `own`. Setzt Volumes, Entrypoint, Befehl und Labels. |
+| `own` | Fügt der Bench aus `builder` die Apps aus `own.json` und danach die App `erp_germany` aus dem Build-Kontext hinzu, baut ihre Assets, kürzt und verschiebt wie `core` und legt mit `python -m erp_germany_tools bench-delta` unter `/home/frappe/own` ab, was diese Bench gegenüber der aus `core` hinzufügt, ändert oder entfernt. |
+| `backend` | Das Image, das veröffentlicht wird. Installiert die Updates aus `debian-updates`, legt die Startskripte ab, kopiert die Bench aus `core` nach `/home/frappe/frappe-bench`, ohne Compiler und Entwicklungsbibliotheken, und darüber den Unterschied aus `own`. Setzt Volumes, Entrypoint, Befehl, Labels und `ERP_GERMANY_VERSION`. |
 
 ## apps.json im Build
 
@@ -39,7 +40,7 @@ frappe_docker übergibt `apps.json` als BuildKit-Secret, und weil BuildKit den I
 - bench installiert die Apps in der Reihenfolge von `apps.json`. `erpnext` steht deshalb vor allen Apps, die darauf aufbauen, und die Apps aus `OWN_APPS` stehen nach allen anderen; beides prüft `validate`.
 - Die Stufe `own` holt die Apps aus `own.json` in ihrer Reihenfolge mit `bench get-app --skip-assets --branch <tag> <url>` und baut danach ihre Assets mit einem `bench build --apps <app>,<app>`, so wie `bench init` alle Apps holt und dann einmal baut.
 - bench legt jede App unter dem Namen aus ihrer `pyproject.toml` ab. Für `erpnext_pdf-on-submit` ist das `pdf_on_submit`. Unter diesem Namen erwarten sie auch `bench --site <site> install-app` und `bench new-site --install-app`.
-- Der Site-Test vergleicht die Apps im Image mit `apps.json` und fällt auf, wenn eine fehlt.
+- Der Site-Test vergleicht die Apps im Image mit `apps.json` und der App `erp_germany` und fällt auf, wenn eine fehlt.
 
 ## Schichten des Images
 
@@ -57,7 +58,7 @@ Die Schichten sind deshalb nach der Häufigkeit ihrer Änderungen geordnet, und 
 | Updates von Debian | neuen Updates in Debian, siehe unten |
 | Startskripte | den Startskripten |
 | Bench aus `core`: Frappe, ERPNext und alle Apps außer denen aus `OWN_APPS`, mit Python-Umgebung, gebauten Assets, Übersetzungen und den verbliebenen Node.js-Paketen | `FRAPPE_BRANCH`, den Pins dieser Apps, `base`, `erp_germany_tools/node_modules.py` |
-| was die Apps aus `OWN_APPS` der Bench hinzufügen oder ändern | jedem Pin einer App aus `OWN_APPS`, allem oben |
+| was die Apps aus `OWN_APPS` und die App `erp_germany` der Bench hinzufügen oder ändern | jedem Pin einer App aus `OWN_APPS`, dem Ordner `erp_germany/`, allem oben |
 
 **Die eigenen Apps.** Die Stufe `own` baut auf der Bench von `builder` auf, nicht auf der gekürzten von `core`, denn `bench build` braucht die Node.js-Pakete, die `core` entfernt. Sie holt die eigenen Apps, baut ihre Assets, kürzt die Node.js-Pakete und verschiebt die Assets wie `core`. `python -m erp_germany_tools bench-delta` vergleicht diese Bench Datei für Datei mit der aus `core` und kopiert nach `/home/frappe/own/bench`, was hinzukommt oder sich ändert, mit Rechten und Links. Als Änderung zählen Art, Rechte, Ziel eines Links und Inhalt einer Datei, ein anderer Zeitstempel allein nicht. Was die Bench aus `core` hat und diese nicht mehr, steht in `/home/frappe/own/removed`; `backend` entfernt es vor dem Kopieren, eine leere Liste ergibt eine leere Schicht. So bleiben die geteilten Dateien klein: `sites/apps.txt` und `sites/apps.json` kommen als Ganzes neu, `assets/assets.json` und `assets/assets-rtl.json` ebenso, denn der Build von Frappe ergänzt diese Manifeste um die Bundles der gebauten Apps. In die Python-Umgebung kommen nur die Dateien, die `pip install -e` für die eigenen Apps und ihre Abhängigkeiten schreibt. Die Assets einer App liegen in der App selbst (`apps/<app>/<app>/public`), `assets/<app>` ist ein Link dorthin. Der Build mit `--apps` baut zusätzlich die Inseln von Frappe neu (`build_framework_islands` und `build_page_islands`); was dabei gleich herauskommt, fällt durch den Vergleich des Inhalts heraus.
 
@@ -83,6 +84,23 @@ Für ein Release nur von Bankbote sind damit 8,1 MB zu laden statt rund 1,38 GB.
 
 Was bleibt, wie es war: dieselben Apps in denselben Versionen, dieselben Pfade (`/home/frappe/frappe-bench`, Assets unter `assets`, `sites/assets` als Link, den `entrypoint.sh` beim Start anlegt), dieselben Volumes, derselbe Entrypoint und Befehl.
 
+## Die App erp_germany
+
+Die App `erp_germany` ist die einzige App aus diesem Repository. Sie zeigt in ERPNext den Arbeitsbereich „ERP-Germany“ mit der Version des Images, den Apps der Site und dem Kasten „Über ERP-Germany“, siehe [Apps](apps.md#erp-germany). Ihr Ordner `erp_germany/` ist eine gewöhnliche Frappe-App mit `pyproject.toml` und dem Paket `erp_germany/erp_germany`.
+
+**Wie sie ins Image kommt.** Das Image holt sie nicht aus einem Repository wie die Apps aus `apps.json`, sondern aus dem Build-Kontext. Ein eigenes `RUN` der Stufe `own` bindet den Ordner `erp_germany/` ein, nach den Apps aus `OWN_APPS` und vor dem Kürzen der Node.js-Pakete, und installiert die App so, wie `bench get-app` es tut:
+
+1. Der Ordner kommt nach `apps/erp_germany`, ohne `__pycache__`.
+2. `env/bin/python -m pip install --editable apps/erp_germany` installiert das Paket in die Python-Umgebung der Bench, wie bench es für jede App tut; Abhängigkeiten hat es keine.
+3. `sites/apps.txt` bekommt die Zeile `erp_germany`, und `sites/apps.json`, das Verzeichnis der Apps, das bench schreibt, einen Eintrag mit der Version der App. Einen Branch und einen Commit hat dieser Eintrag nicht, denn der Ordner ist kein Git-Repository.
+4. `bench build --apps erp_germany` legt die Assets an; die App hat keine Bundles, nur ihre Bilder und Symbole unter `public/`, die unter `/assets/erp_germany/` erreichbar werden.
+
+Danach kürzt und verschiebt das nächste `RUN` die Bench wie bisher, und `bench-delta` nimmt die App mit den Dateien der eigenen Apps in die kleine Schicht aus `own`. Ändert sich nur der Ordner `erp_germany/`, laufen nur dieses `RUN` und die Schritte danach neu; die eigenen Apps kommen aus dem Cache. Der Pfad `erp_germany/**` steht deshalb unter den Pfaden des Workflows Image, und ein Test prüft, dass jeder Ordner, den das `Containerfile` aus dem Build-Kontext einbindet, dort steht.
+
+**Woher die Version kommt.** Die App fragt nicht das Netz. Das Build-Argument `VERSION`, aus dem auch das Label `org.opencontainers.image.version` entsteht, setzt `backend` am Ende als Umgebungsvariable `ERP_GERMANY_VERSION`: bei einem Release das Git-Tag, etwa `v16.61.0-29`, sonst die Ausgabe von `git describe`, etwa `v16.61.0-28-3-g0123abc`, und `dev` bei einem Build ohne das Argument. Die Anweisung `ENV` steht nach dem letzten `RUN` und ändert keine Schicht, nur die Konfiguration des Images, wie die Labels. Die App liest die Variable bei jedem Aufruf des Arbeitsbereichs und zeigt sie ohne das führende `v`, also wie das Image-Tag. Fehlt sie, etwa in einer Entwicklungs-Bench, zeigt sie „unbekannt (läuft nicht aus einem Image von ERP-Germany)“. Eine andere Version setzt, wer `ERP_GERMANY_VERSION` in der Umgebung eines Dienstes überschreibt; das ist nicht vorgesehen.
+
+Die eigene Version der App, die pip und bench sehen, ist davon getrennt: Sie folgt dem Release, `16.61.0.29` für `v16.61.0-29`, siehe [Versionierung](versionierung.md#die-app-erp_germany).
+
 ## Labels
 
 | Label | Inhalt |
@@ -95,7 +113,7 @@ Was bleibt, wie es war: dieselben Apps in denselben Versionen, dieselben Pfade (
 | `org.opencontainers.image.title` | `ERP-Germany` |
 | `org.opencontainers.image.description` | eine Zeile auf Englisch |
 | `org.opencontainers.image.licenses` | `Apache-2.0 AND MIT AND GPL-3.0-only AND GPL-3.0-or-later AND AGPL-3.0-only AND AGPL-3.0-or-later`: das Rezept (Apache-2.0, das `Containerfile` MIT) und die Apps im Image; Einzelheiten nennt das [README](../README.md#lizenz) |
-| `org.opencontainers.image.version` | aus dem Build-Argument `VERSION`, Vorgabe `dev`; `build.sh` setzt es auf die Ausgabe von `git describe --tags --always --dirty`, die CI bei einem Release auf das Tag und sonst ebenfalls auf `git describe` |
+| `org.opencontainers.image.version` | aus dem Build-Argument `VERSION`, Vorgabe `dev`; `build.sh` setzt es auf die Ausgabe von `git describe --tags --always --dirty`, die CI bei einem Release auf das Tag und sonst ebenfalls auf `git describe`. Derselbe Wert steht in der Umgebungsvariablen `ERP_GERMANY_VERSION`, siehe [Die App erp_germany](#die-app-erp_germany) |
 | `org.opencontainers.image.base.name` | das Basis-Image, `docker.io/library/python:3.14-slim-trixie` |
 
 Das Label `org.opencontainers.image.source` verbindet das Paket in der GitHub Container Registry mit diesem Repository. Die Labels eines Images zeigt `docker image inspect --format '{{json .Config.Labels}}' <image>`.
@@ -115,6 +133,7 @@ Neue Tags zeigen auf einen Index mit einem Image je Plattform. Für ein solches 
 | Frontend | `nginx-entrypoint.sh` startet nginx auf Port 8080 (`NGINX_LISTEN_PORT`). nginx liefert Assets und Dateien aus und leitet alles andere an `BACKEND` und `SOCKETIO` weiter, siehe [Betrieb](betrieb.md#reverse-proxy). |
 | Websocket | `node /home/frappe/frappe-bench/apps/frappe/socketio.js` auf Port 9000, sofern `socketio_port` in `common_site_config.json` keinen anderen nennt |
 | Worker und Scheduler | `bench worker --queue <queues>` und `bench schedule` |
+| `ERP_GERMANY_VERSION` | die Version des Images wie im Label `org.opencontainers.image.version`, etwa `v16.61.0-29`; die App `erp_germany` zeigt sie ohne das `v` |
 | Python, Node.js | Python 3.14 aus dem Basis-Image, Node.js 24 über nvm unter `/home/frappe/.nvm` |
 | PDF | wkhtmltopdf 0.12.6.1-3, Chromium unter `/usr/lib/chromium/chromium-headless-shell` und die Bibliotheken für WeasyPrint. Welcher Generator ein PDF erzeugt, wählt Frappe 16 nach dem Feld „PDF-Generator“ des Druckformats, sonst nach der Vorgabe in den Druckeinstellungen: wkhtmltopdf, chrome oder PlutoPrint, auf einer neuen Site chrome. Typst und WeasyPrint gibt es nur für Druckformate aus dem Print Format Editor, dem visuellen Editor für Druckformate (`resolve_pdf_generator` in `frappe/utils/print_utils.py`). |
 | Ghostscript | für die Umwandlung in PDF/A-3 durch eu_einvoice |
