@@ -20,6 +20,10 @@ Freies ERP auf Basis von ERPNext: Buchhaltung, Steuermeldungen an ELSTER, E-Rech
 
 [Enthaltene Apps](#enthaltene-apps) · [Schnellstart](#schnellstart) · [Dokumentation](#dokumentation) · [Community](#mitwirken-und-community)
 
+<a href="docs/bilder/boten-team.svg"><img src="docs/bilder/boten-team.svg" width="820" alt="Bankbote, Automatisierungsbote, Steuerbote und Briefbote reichen ihre Arbeit von Hand zu Hand weiter: Kontoauszug, Regel, Steuermeldung und Briefe"></a>
+
+Die Boten für digitale Souveränität in deutschen Unternehmen: [Bankbote](https://github.com/encircle360-oss/bankbote), [Automatisierungsbote](https://github.com/encircle360-oss/automatisierungsbote), [Steuerbote](https://github.com/encircle360-oss/steuerbote) und [Briefbote](https://github.com/encircle360-oss/briefbote) arbeiten Hand in Hand.
+
 <table width="820">
   <tr>
     <td align="center" valign="bottom" width="336">
