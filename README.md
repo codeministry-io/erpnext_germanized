@@ -96,7 +96,7 @@ Was jede App mitbringt und wo sie eingerichtet wird, steht in [Apps](docs/apps.m
 <p align="center">
   <a href="https://encircle360.com/?ref=github-erp-germany"><img src="docs/bilder/adopters/encircle360.png" alt="encircle360 GmbH" width="240"></a>
   <a href="https://www.perform-me.de/"><img src="docs/bilder/adopters/performme.png" alt="PerformMe Digital GmbH" width="240"></a>
-  <a href="https://codeministry.de/"><img src="docs/bilder/adopters/codeministry.png" alt="Codeministry, Marcello Muscara" width="240"></a>
+  <a href="https://codeministry.de/"><img src="docs/bilder/adopters/codeministry.png" alt="codeministry, Marcello Muscara" width="240"></a>
 </p>
 
 Wer ERP-Germany einsetzt, steht in [ADOPTERS.md](ADOPTERS.md); dort steht auch, wie man sich einträgt.
