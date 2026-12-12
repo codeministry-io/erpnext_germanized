@@ -1,10 +1,10 @@
 diff --git a/tests/site/run.sh b/tests/site/run.sh
-index 8ef5e4a..94e0fe3 100755
+index cbf78a3..11c5d90 100755
 --- a/tests/site/run.sh
 +++ b/tests/site/run.sh
-@@ -30,4 +30,29 @@ image=$1
- here=$(cd "$(dirname "$0")" && pwd)
+@@ -32,4 +32,29 @@ here=$(cd "$(dirname "$0")" && pwd)
  apps_json="$here/../../apps.json"
+ app_init="$here/../../erp_germany/erp_germany/__init__.py"
 +# Fork codeministry-io/erpnext_germanized only (fork/site-test.patch, applied in the runner by fork-image.yml):
 +# fork/app-overrides.json replaces apps of upstream by tags of their forks. Such an app is listed under the url of
 +# its fork, and its tag is no release, so the version its API reports is the version of its entry there.
@@ -32,7 +32,7 @@ index 8ef5e4a..94e0fe3 100755
 +}
  export SITE_TEST_IMAGE="$image"
  compose=(docker compose --file "$here/compose.yaml" --ansi never --progress plain)
-@@ -224,7 +249,7 @@ if [[ " ${names[*]} " == *" bankbote "* ]]; then
+@@ -232,7 +257,7 @@ if [[ " ${names[*]} " == *" bankbote "* ]]; then
  	[[ "$page" == reconciliation-workbench ]] || fail "$SITE has no page reconciliation-workbench: $page"
  	echo "$SITE has the page reconciliation-workbench"
 -	release=$(jq -r '.[] | select(.url == "https://github.com/encircle360-oss/bankbote") | .branch' "$apps_json")
@@ -42,7 +42,7 @@ index 8ef5e4a..94e0fe3 100755
 +	jq -e --arg version "$(pinned_version https://github.com/encircle360-oss/bankbote)" '.app == "bankbote" and .version == $version' <<<"$ping" >/dev/null ||
  		fail "bankbote.api.ping answered $ping, not the version of the pinned tag $release"
  	jq -e '(.bank_transaction_fields | index("bankbote_end_to_end_id")) != null and (.bank_transaction_fields | index("bankbote_paypal_bank_reference_id")) != null' <<<"$ping" >/dev/null ||
-@@ -659,7 +684,7 @@ if [[ " ${names[*]} " == *" banking "* ]]; then
+@@ -696,7 +721,7 @@ if [[ " ${names[*]} " == *" banking "* ]]; then
  	echo "the backend answers the ping and serves the login page"
  	if [[ " ${names[*]} " == *" bankbote "* ]]; then
 -		release=$(jq -r '.[] | select(.url == "https://github.com/encircle360-oss/bankbote") | .branch' "$apps_json")
