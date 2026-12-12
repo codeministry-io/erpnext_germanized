@@ -427,6 +427,33 @@ def test_pin_previous_needs_a_previous_release(repo, github, capsys):
 	assert capsys.readouterr().err == "error: encircle360-oss/steuerbote has no release before v0.1.1\n"
 
 
+def test_superseded_proposals_prints_the_older_proposals_one_per_line(repo, monkeypatch, capsys):
+	pulls = [
+		{
+			"number": number,
+			"headRefName": f"update/apps-{date}",
+			"baseRefName": "main",
+			"isCrossRepository": False,
+		}
+		for number, date in ((84, "20261207"), (96, "20261214"), (65, "20261130"))
+	]
+	monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps(pulls)))
+	assert main(["superseded-proposals", "--current", "96"]) == 0
+	assert capsys.readouterr().out == "65\n84\n"
+
+
+def test_superseded_proposals_prints_nothing_when_nothing_is_superseded(repo, monkeypatch, capsys):
+	monkeypatch.setattr(sys, "stdin", io.StringIO("[]"))
+	assert main(["superseded-proposals", "--current", "96"]) == 0
+	assert capsys.readouterr().out == ""
+
+
+def test_superseded_proposals_refuses_a_list_it_cannot_read(repo, monkeypatch, capsys):
+	monkeypatch.setattr(sys, "stdin", io.StringIO("{}"))
+	assert main(["superseded-proposals", "--current", "96"]) == 1
+	assert capsys.readouterr().err == "error: the pull requests are no JSON list\n"
+
+
 def test_a_command_is_required(repo, capsys):
 	assert main([]) == 1
 	err = capsys.readouterr().err

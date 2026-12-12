@@ -17,12 +17,14 @@ from erp_germany_tools.containerfile import (
 	pins,
 	split_digest,
 )
+from erp_germany_tools.proposals import PROPOSAL_BASE, PROPOSAL_BRANCH
 from erp_germany_tools.versions import write_apps
 
 ROOT = Path(__file__).resolve().parents[1]
 APPS_JSON = ROOT / "apps.json"
 CONTAINERFILE = ROOT / "Containerfile"
 IMAGE_WORKFLOW = ROOT / ".github" / "workflows" / "build.yml"
+VERSIONS_WORKFLOW = ROOT / ".github" / "workflows" / "versions.yml"
 PRE_COMMIT_CONFIG = ROOT / ".pre-commit-config.yaml"
 REQUIREMENTS_DEV = ROOT / "requirements-dev.txt"
 FRAPPE_DOCKER_FILES = "https://raw.githubusercontent.com/frappe/frappe_docker/"
@@ -269,3 +271,29 @@ def test_builder_installs_no_app_of_own_apps():
 		"--mount=type=bind,from=app-lists,source=/opt/app-lists/core.json,target=/opt/frappe/apps.json"
 		in init
 	)
+
+
+def workflow_steps(path: Path) -> dict[str, str]:
+	"""The steps of a workflow with a name, each with its text up to the next step."""
+	text = path.read_text(encoding="utf-8")
+	return dict(re.findall(r"^      - name: (.+)\n((?:(?!      - ).*\n)*)", text, re.MULTILINE))
+
+
+def test_a_new_app_proposal_closes_only_the_older_proposals_once_it_exists():
+	steps = workflow_steps(VERSIONS_WORKFLOW)
+	opening, closing = "Open the pull request", "Close the proposals the new one supersedes"
+	assert list(steps).index(opening) < list(steps).index(closing)
+	open_step, close_step = steps[opening], steps[closing]
+	(branch,) = re.findall(r'branch="(\S+)-\$\(date -u \+%Y%m%d\)"', open_step)
+	assert PROPOSAL_BRANCH.fullmatch(f"{branch}-20261214")
+	assert f"gh pr create --base {PROPOSAL_BASE} " in open_step
+	assert "id: open" in open_step
+	assert 'echo "number=$number" >> "$GITHUB_OUTPUT"' in open_step
+	assert "if: steps.open.outputs.number != ''" in close_step
+	assert "NEW_PR: ${{ steps.open.outputs.number }}" in close_step
+	assert f"gh pr list --base {PROPOSAL_BASE} --state open" in close_step
+	assert "--json number,headRefName,baseRefName,isCrossRepository" in close_step
+	assert 'superseded-proposals --current "$NEW_PR"' in close_step
+	(close,) = re.findall(r"^\s*if gh pr close .*$", close_step, re.MULTILINE)
+	assert '"$number" --delete-branch' in close
+	assert "Überholt durch #$NEW_PR, den aktuellen Vorschlag." in close
