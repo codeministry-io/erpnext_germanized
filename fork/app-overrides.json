@@ -8,7 +8,7 @@
   {
     "replaces": "https://github.com/encircle360-oss/steuerbote",
     "url": "https://github.com/codeministry-io/steuerbote",
-    "branch": "v0.16.1-ist.2",
+    "branch": "v0.16.1-ist.3",
     "version": "0.16.1"
   }
 ]
