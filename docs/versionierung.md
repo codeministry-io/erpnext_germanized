@@ -89,7 +89,7 @@ Es gibt Images nur für die aktuelle Hauptversion von Frappe und ERPNext, derzei
 
 ## Release-Prozess für Maintainer
 
-1. **Versionen anheben.** Der Workflow App versions (`versions.yml`) läuft jeden Montag um 06:00 UTC und lässt sich von Hand starten. Gibt es für Frappe oder eine App ein neueres Release auf ihrer Hauptversion, öffnet er einen Pull Request aus dem Branch `update/apps-<JJJJMMTT>`. Er setzt die Tags in `apps.json`, `FRAPPE_BRANCH` im `Containerfile` und die Spalte Version im README und nennt im Text die Tabelle von `check-versions`. Von Hand geht dasselbe so:
+1. **Versionen anheben.** Der Workflow App versions (`versions.yml`) läuft jeden Montag um 06:00 UTC und lässt sich von Hand starten. Gibt es für Frappe oder eine App ein neueres Release auf ihrer Hauptversion, öffnet er einen Pull Request aus dem Branch `update/apps-<JJJJMMTT>`. Er setzt die Tags in `apps.json`, `FRAPPE_BRANCH` im `Containerfile` und die Spalte Version im README und nennt im Text die Tabelle von `check-versions`. Steht der neue Pull Request, schließt der Workflow die älteren Vorschläge aus Branches `update/apps-<JJJJMMTT>` dieses Repositories mit dem Kommentar „Überholt durch #…, den aktuellen Vorschlag.“ und löscht ihre Branches; ohne neuen Pull Request bleiben sie offen. Von Hand geht dasselbe so:
 
    ```bash
    python -m erp_germany_tools check-versions    # pinned and newest release side by side

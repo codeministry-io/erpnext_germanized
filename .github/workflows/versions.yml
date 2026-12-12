@@ -26,8 +26,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
-      contents: write # push the update branch
-      pull-requests: write # open the pull request
+      contents: write # push the update branch and delete the branches of superseded proposals
+      pull-requests: write # open the pull request and close the ones it supersedes
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -59,6 +59,7 @@ jobs:
           fi
 
       - name: Open the pull request
+        id: open
         if: steps.bump.outputs.changed == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -86,3 +87,29 @@ jobs:
           } > "$RUNNER_TEMP/body.md"
           gh pr create --base main --head "$branch" --title 'Gepinnte App-Versionen aktualisieren' \
             --body-file "$RUNNER_TEMP/body.md"
+          number="$(gh pr view "$branch" --json number --jq .number)"
+          echo "number=$number" >> "$GITHUB_OUTPUT"
+
+      # Runs only once the new proposal exists, so the repository never stays without one; a proposal that
+      # cannot be closed fails this step and leaves the new one open.
+      - name: Close the proposals the new one supersedes
+        if: steps.open.outputs.number != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NEW_PR: ${{ steps.open.outputs.number }}
+        run: |
+          gh pr list --base main --state open --limit 200 \
+            --json number,headRefName,baseRefName,isCrossRepository > "$RUNNER_TEMP/open.json"
+          python -m erp_germany_tools superseded-proposals --current "$NEW_PR" \
+            < "$RUNNER_TEMP/open.json" > "$RUNNER_TEMP/superseded.txt"
+          mapfile -t superseded < "$RUNNER_TEMP/superseded.txt"
+          failed=0
+          for number in "${superseded[@]}"; do
+            if gh pr close "$number" --delete-branch --comment "Überholt durch #$NEW_PR, den aktuellen Vorschlag."; then
+              echo "Closed #$number, superseded by #$NEW_PR"
+            else
+              echo "::error::#$number stays open; close it and delete its branch by hand."
+              failed=1
+            fi
+          done
+          exit "$failed"

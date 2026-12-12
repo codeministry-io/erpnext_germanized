@@ -4,6 +4,10 @@ Alle nennenswerten Änderungen an ERP-Germany stehen in dieser Datei. Das Format
 
 ## Unveröffentlicht
 
+### Geändert
+
+- Der Workflow App versions schließt nach einem neuen Vorschlag die älteren, die noch offen sind, mit dem Kommentar „Überholt durch #…, den aktuellen Vorschlag.“ und löscht ihre Branches. Er schließt nur Pull Requests gegen `main` aus Branches `update/apps-<JJJJMMTT>` dieses Repositories; ohne neuen Vorschlag bleiben die älteren offen. Neu dafür ist der Befehl `superseded-proposals` von `python -m erp_germany_tools`, siehe [Entwicklung](docs/entwicklung.md#werkzeuge).
+
 ## [16.61.0-29] - 2026-12-11
 
 ### Hinzugefügt

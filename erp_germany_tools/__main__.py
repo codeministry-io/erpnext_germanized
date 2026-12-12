@@ -9,7 +9,7 @@ import sys
 from collections.abc import Callable, Sequence
 from pathlib import Path
 
-from erp_germany_tools import distribution, layers, readme, versions
+from erp_germany_tools import distribution, layers, proposals, readme, versions
 from erp_germany_tools.apps import (
 	APPS_JSON,
 	GITHUB,
@@ -199,6 +199,12 @@ def _pin_previous(args: argparse.Namespace) -> int:
 	return 0
 
 
+def _superseded_proposals(args: argparse.Namespace) -> int:
+	for number in proposals.superseded(proposals.parse_pulls(sys.stdin.read()), args.current):
+		print(number)
+	return 0
+
+
 def _parser() -> argparse.ArgumentParser:
 	parser = argparse.ArgumentParser(
 		prog="python -m erp_germany_tools",
@@ -283,6 +289,15 @@ def _parser() -> argparse.ArgumentParser:
 		"move the pin of one app of OWN_APPS in apps.json back to its previous release",
 	)
 	previous.add_argument("app", help="the repository name of the app, such as bankbote")
+	superseded = command(
+		"superseded-proposals",
+		_superseded_proposals,
+		"read the open pull requests as gh pr list --json number,headRefName,baseRefName,isCrossRepository "
+		"prints them on stdin and print the proposals of the workflow App versions that the current one replaces",
+	)
+	superseded.add_argument(
+		"--current", type=int, required=True, help="the number of the pull request the workflow just opened"
+	)
 	return parser
 
 
