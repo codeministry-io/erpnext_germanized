@@ -1,11 +1,14 @@
 name: Upstream sync
 
 # Only in the fork codeministry-io/erpnext_germanized, never meant for upstream. Every day (or on demand) it merges
-# the newest release tag of encircle360-oss/erpnext_germanized straight into the branch fork, without a pull
-# request, and starts fork-image.yml, which builds and tests <version>-cm1, but only while that workflow is enabled
-# (it is off while the fork is a workshop, see FORK.md). It also fast-forwards main, the plain mirror of upstream's
-# main. CHANGELOG.md and README.md always take upstream's version: the fork keeps its own notes in FORK.md. Any other
-# conflict fails the run, pushes nothing and opens an issue naming the tag and the files. See FORK.md.
+# the newest release tag of encircle360-oss/erp-germany (called erpnext_germanized until 16.61.0-28) straight into
+# the branch fork, without a pull request; fork-image.yml then builds and tests <version>-<suffix>1 (suffix from
+# fork/image-suffix, ist while the fork replaces apps, otherwise cm), but only while that workflow is enabled (it is
+# off while the fork is a workshop, see FORK.md). A push with UPSTREAM_SYNC_TOKEN starts it through its push trigger;
+# only a push with the workflow token, which starts no other workflow, needs the dispatch. It also fast-forwards main,
+# the plain mirror of upstream's main. CHANGELOG.md and README.md always take upstream's version: the fork keeps its
+# own notes in FORK.md. Any other conflict fails the run, pushes nothing and opens an issue naming the tag and the
+# files. See FORK.md.
 #
 # Token: a GITHUB_TOKEN may not push commits that change .github/workflows/. The secret UPSTREAM_SYNC_TOKEN
 # (fine-grained PAT of codeministry for the forks: Contents and Workflows read/write) can; without it the run fails
@@ -25,7 +28,8 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  UPSTREAM_REPO: https://github.com/encircle360-oss/erpnext_germanized.git
+  # Renamed from encircle360-oss/erpnext_germanized with 16.61.0-29; GitHub redirects the old url, but not forever.
+  UPSTREAM_REPO: https://github.com/encircle360-oss/erp-germany.git
   BASE: fork
   LABEL: upstream-sync
   ASSIGNEE: codeministry
@@ -136,15 +140,31 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PUSH_TOKEN: ${{ secrets.UPSTREAM_SYNC_TOKEN || github.token }}
+          PUSH_WITH_PAT: ${{ secrets.UPSTREAM_SYNC_TOKEN != '' }}
           NEWEST: ${{ steps.tag.outputs.newest }}
         run: |
           # A plain push, never forced: if fork moved since the checkout, the push fails and tomorrow's run retries.
           git push --quiet "https://x-access-token:${PUSH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/heads/$BASE"
-          if [[ $(gh workflow view fork-image.yml --repo "$GITHUB_REPOSITORY" --json state --jq .state) == active ]]; then
-            gh workflow run fork-image.yml --repo "$GITHUB_REPOSITORY" --ref "$BASE"
-            echo "merged $NEWEST onto $BASE, fork-image.yml builds ${NEWEST#v}-cm1" | tee -a "$GITHUB_STEP_SUMMARY"
+          # The state comes from the REST API: gh workflow view has no --json, and the check that used it failed
+          # silently and reported every run as "disabled". active, disabled_manually and so on.
+          if ! state=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/fork-image.yml" --jq .state); then
+            echo "::warning::could not read the state of fork-image.yml"
+            state=unknown
+          fi
+          suffix=cm
+          if [[ -s fork/image-suffix ]]; then
+            suffix=$(tr -d '[:space:]' < fork/image-suffix)
+          fi
+          image="${NEWEST#v}-${suffix}1"
+          if [[ $state != active ]]; then
+            echo "merged $NEWEST onto $BASE; fork-image.yml is $state, no image" | tee -a "$GITHUB_STEP_SUMMARY"
+          elif [[ $PUSH_WITH_PAT == true ]]; then
+            # A push with a personal access token triggers the push event of fork-image.yml; a dispatch on top
+            # would build the same commit a second time, as the next revision.
+            echo "merged $NEWEST onto $BASE; the push starts fork-image.yml, which builds $image" | tee -a "$GITHUB_STEP_SUMMARY"
           else
-            echo "merged $NEWEST onto $BASE; fork-image.yml is disabled, no image" | tee -a "$GITHUB_STEP_SUMMARY"
+            gh workflow run fork-image.yml --repo "$GITHUB_REPOSITORY" --ref "$BASE"
+            echo "merged $NEWEST onto $BASE; dispatched fork-image.yml, which builds $image" | tee -a "$GITHUB_STEP_SUMMARY"
           fi
 
       - name: Fast-forward main, the mirror of upstream

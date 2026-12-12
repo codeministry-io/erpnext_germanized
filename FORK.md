@@ -1,17 +1,18 @@
 # Fork codeministry-io/erpnext_germanized
 
-Dieser Fork baut das Image von [encircle360-oss/erpnext_germanized](https://github.com/encircle360-oss/erpnext_germanized)
-mit zusätzlichen Apps, die upstream (noch) nicht enthält. Die Datei kennt upstream nicht; sie kollidiert deshalb bei
-keinem Abgleich.
+Dieser Fork baut das Image von [encircle360-oss/erp-germany](https://github.com/encircle360-oss/erp-germany) (bis
+16.61.0-28 `encircle360-oss/erpnext_germanized`) mit zusätzlichen Apps, die upstream (noch) nicht enthält. Die Datei
+kennt upstream nicht; sie kollidiert deshalb bei keinem Abgleich.
 
 > **Geschichte.** Vom 2026-11-23 bis zum 2026-11-24 brachte der Fork arm64 und die Kürzung von `node_modules`; beides hat
 > upstream übernommen (#33, #39), und der Fork war ab dem 2026-11-24 archiviert. Seit dem 2026-11-25 läuft er wieder,
 > diesmal für **Frappe Insights** (codeministry-io/cm-k8s-cluster, Spec 018), bis ein upstream-Release Insights enthält.
 >
 > **Stand 2026-11-29.** Upstream enthält Insights seit 16.61.0-7; der Betrieb läuft seither wieder auf
-> `ghcr.io/encircle360-oss/erpnext_germanized` (Schritt 1 unter „Rückweg auf das upstream-Image“). `fork-image.yml` und
-> `upstream-sync.yml` sind abgeschaltet (Schritt 2), `fork/extra-apps.json` ist leer. Archiviert wird der Fork nicht:
-> er bleibt als Werkstatt-Repo für Beiträge an upstream stehen.
+> `ghcr.io/encircle360-oss/erpnext_germanized` (upstream heißt seit 16.61.0-29 `erp-germany`, siehe Schritt 1 unter
+> „Rückweg auf das upstream-Image“). `fork-image.yml` und `upstream-sync.yml` sind abgeschaltet (Schritt 2),
+> `fork/extra-apps.json` ist leer. Archiviert wird der Fork nicht: er bleibt als Werkstatt-Repo für Beiträge an
+> upstream stehen.
 >
 > **Seit dem 2026-11-30** gleicht `upstream-sync.yml` wieder täglich ab: neuestes upstream-Tag nach `fork`, `main` als
 > Spiegel vorgespult. Ein Image entsteht dabei nicht, solange `fork-image.yml` abgeschaltet ist; der Lauf startet es
@@ -128,6 +129,9 @@ Zusammenfassung.
 
 ## Rückweg auf das upstream-Image
 
-1. Das Image im Betrieb auf `ghcr.io/encircle360-oss/erpnext_germanized:<version>` umstellen (arm64-Plattform-Digest).
+1. Das Image im Betrieb auf `ghcr.io/encircle360-oss/erp-germany:<version>` umstellen (arm64-Plattform-Digest). Upstream
+   hat sich mit 16.61.0-29 umbenannt: ab 16.61.0-29 gibt es das Image nur unter `erp-germany`, bis einschließlich
+   16.61.0-28 (die Basis von `16.61.0-28-ist1`) nur unter `ghcr.io/encircle360-oss/erpnext_germanized`. Dieses Paket
+   bleibt bestehen, bekommt aber keine Tags mehr; sein `latest` steht auf 16.61.0-28.
 2. `upstream-sync.yml` und `fork-image.yml` abschalten (`gh workflow disable`).
 3. Den Fork archivieren. Die veröffentlichten Images bleiben in der Registry stehen.

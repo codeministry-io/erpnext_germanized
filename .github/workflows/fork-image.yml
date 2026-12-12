@@ -31,8 +31,9 @@ on:
       reference-image:
         description: >-
           The upstream image at the pin, with its arm64 digest, such as
-          ghcr.io/encircle360-oss/erpnext_germanized:16.61.0-28@sha256:<digest>; its pip freeze constrains the Python
+          ghcr.io/encircle360-oss/erp-germany:16.61.0-29@sha256:<digest>; its pip freeze constrains the Python
           packages of the build. Empty takes the image of fork/upstream-tag by the digest of its arm64 image.
+          Upstream renamed itself to erp-germany with 16.61.0-29; the old package erpnext_germanized ends at 16.61.0-28.
         required: false
         default: ''
         type: string
@@ -46,7 +47,9 @@ concurrency:
 
 env:
   IMAGE: ghcr.io/codeministry-io/erpnext_germanized
-  UPSTREAM_IMAGE: ghcr.io/encircle360-oss/erpnext_germanized
+  # Upstream's package since its rename to erp-germany (16.61.0-29); ghcr.io/encircle360-oss/erpnext_germanized ends
+  # at 16.61.0-28 and has no later tag.
+  UPSTREAM_IMAGE: ghcr.io/encircle360-oss/erp-germany
   LOCAL_TAG: erpnext_germanized:ci
 
 jobs:
@@ -83,7 +86,7 @@ jobs:
           EXPECT_UPSTREAM: ${{ inputs.expect-upstream }}
           REFERENCE_IMAGE: ${{ inputs.reference-image }}
         run: |
-          python -m germanized validate
+          python -m erp_germany_tools validate
           # The checks for images that replace apps (fork/image-checks.sh) prove their own logic first, on fixtures:
           # each difference the compare before the push must catch ends red there (cm-k8s-cluster spec 033, ISC-421).
           bash fork/image-checks.sh selftest
@@ -270,8 +273,9 @@ jobs:
             fi
             git apply fork/site-test.patch
           fi
-          # fork/containerfile.patch mounts fork-constraints.txt into the stages builder and own and sets
-          # UV_CONSTRAINT and PIP_CONSTRAINT for bench init and bench get-app, again only in the runner's copy.
+          # fork/containerfile.patch mounts fork-constraints.txt into the stages builder and own and, for bench init
+          # and bench get-app, adds it to UV_CONSTRAINT next to upstream's constraints from Frappe's pyproject.toml
+          # and sets PIP_CONSTRAINT, again only in the runner's copy.
           if [[ -s fork/containerfile.patch ]]; then
             if ! git apply --check fork/containerfile.patch; then
               echo "::error::fork/containerfile.patch no longer applies to the Containerfile of $upstream; renew it."
