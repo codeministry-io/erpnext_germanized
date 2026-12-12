@@ -78,8 +78,8 @@ ersetzt deshalb diese zwei Apps von upstreams `apps.json` und lässt alles ander
 
 - **Pins:** `fork/app-overrides.json` nennt je App, was sie ersetzt (`replaces`, die URL bei encircle360-oss), die URL
   des Forks, einen annotierten Tag dort (`branch`, Form `v<release>-ist.<n>` auf dem Release, auf dem der Zweig
-  aufsetzt) und `version` (`__version__` der App an diesem Tag). Heute `codeministry-io/bankbote` `v0.14.0-ist.1` und
-  `codeministry-io/steuerbote` `v0.16.0-ist.1`. Ein Tag wird nie verschoben; ein neuer Stand ist ein neuer Tag
+  aufsetzt) und `version` (`__version__` der App an diesem Tag). Heute `codeministry-io/bankbote` `v0.14.1-ist.1` und
+  `codeministry-io/steuerbote` `v0.16.1-ist.1`. Ein Tag wird nie verschoben; ein neuer Stand ist ein neuer Tag
   `-ist.<n+1>` und ein PR auf diese Datei. Ein Zweigname oder ein Commit ist kein Pin, und ein Zweig mit dem Namen des
   Tags hält den Lauf an (`bench get-app --branch` nähme ihn statt des Tags). Die Datei ist ein JSON-Array.
 - **Suffix:** `fork/image-suffix` sagt `ist`. Ersetzt die Datei Apps, muss das Suffix `ist` sein und umgekehrt, sonst
