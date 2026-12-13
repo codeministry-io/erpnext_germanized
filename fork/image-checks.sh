@@ -314,16 +314,17 @@ selftest() {
       bankbote erpnext frappe steuerbote --- '# Editable install with no version control (bankbote==0.14.1.dev0)' \
       '-e /home/frappe/frappe-bench/apps/bankbote' 'holidays==0.109' 'six==1.17.0' --- 'vat_transfer_accounts 1' 'taxation_years 1'
   }
-  # The image with the extra app stempelwerk 0.2.1 (fork/extra-apps.json) besides the replaced apps.
+  # The image with the extra app stempelwerk 0.2.1 (fork/extra-apps.json) besides the replaced apps. bench version
+  # prints an app without .git as "<app> <version>  ()" (run 49127601348 of fork-image.yml), so the fixture does too.
   good_extra() {
-    printf '%s\n' 16.61.0-28-ist9 --- 'bankbote 0.14.1.dev0' 'erpnext 16.61.0' 'frappe 16.61.0' 'stempelwerk 0.2.1' 'steuerbote 0.16.0' --- \
+    printf '%s\n' 16.61.0-28-ist9 --- 'bankbote 0.14.1.dev0' 'erpnext 16.61.0' 'frappe 16.61.0' 'stempelwerk 0.2.1  ()' 'steuerbote 0.16.0' --- \
       bankbote erpnext frappe stempelwerk steuerbote --- '# Editable install with no version control (bankbote==0.14.1.dev0)' \
       '-e /home/frappe/frappe-bench/apps/bankbote' '# Editable install with no version control (stempelwerk==0.2.1)' \
       '-e /home/frappe/frappe-bench/apps/stempelwerk' 'holidays==0.109' 'six==1.17.0' --- 'vat_transfer_accounts 1' 'taxation_years 1'
   }
   # The image with the extra app only, no app replaced: upstream's apps as upstream builds them, suffix cm.
   good_cm() {
-    printf '%s\n' 16.61.0-28-cm9 --- 'bankbote 0.14.0' 'erpnext 16.61.0' 'frappe 16.61.0' 'stempelwerk 0.2.1' 'steuerbote 0.16.0' --- \
+    printf '%s\n' 16.61.0-28-cm9 --- 'bankbote 0.14.0' 'erpnext 16.61.0' 'frappe 16.61.0' 'stempelwerk 0.2.1  ()' 'steuerbote 0.16.0' --- \
       bankbote erpnext frappe stempelwerk steuerbote --- '# Editable install with no version control (bankbote==0.14.0)' \
       '-e /home/frappe/frappe-bench/apps/bankbote' '# Editable install with no version control (stempelwerk==0.2.1)' \
       '-e /home/frappe/frappe-bench/apps/stempelwerk' 'holidays==0.109' 'six==1.17.0' --- 'vat_transfer_accounts 0' 'taxation_years 0'
@@ -377,13 +378,14 @@ selftest() {
 0|equal outside bankbote and steuerbote, extra stempelwerk 0.2.1, fields 2 of 2|[extra] equal apart from the replaced and the extra apps||
 0|equal outside no replaced app, extra stempelwerk 0.2.1|[cm] equal apart from the extra app, no app replaced||
 1|bench version differs: < bankbote 0.14.0;> bankbote 0.14.1.dev0|[cm] another version of an app that is not replaced|bankbote 0.14.0|bankbote 0.14.1.dev0
-1|extra app stempelwerk is missing in bench version|[extra] the extra app missing in bench version|stempelwerk 0.2.1|
+1|extra app stempelwerk is missing in bench version|[extra] the extra app missing in bench version|stempelwerk 0.2.1  ()|
 1|extra app stempelwerk is not once in sites/apps.txt|[extra] the extra app missing in sites/apps.txt|stempelwerk|
-1|bench version names stempelwerk 0.2.0, the extra apps want stempelwerk 0.2.1|[extra] another version of the extra app|stempelwerk 0.2.1|stempelwerk 0.2.0
+1|bench version names stempelwerk 0.2.0, the extra apps want stempelwerk 0.2.1|[extra] another version of the extra app|stempelwerk 0.2.1  ()|stempelwerk 0.2.0  ()
+1|bench version names stempelwerk 2 times|[extra] bench version names the extra app two times|stempelwerk 0.2.1  ()|stempelwerk 0.2.1  ()\nstempelwerk 0.2.1  ()
 1|pip freeze differs: > # Editable install with no version control (stempelwerk==0.2.0)|[extra] another version of the extra app in pip freeze|# Editable install with no version control (stempelwerk==0.2.1)|# Editable install with no version control (stempelwerk==0.2.0)
 1|extra app stempelwerk has no editable line in pip freeze|[extra] no editable line of the extra app|-e /home/frappe/frappe-bench/apps/stempelwerk|
 1|sites/apps.txt differs: > hrms|[extra] an app more beside the extra app|stempelwerk|stempelwerk\nhrms
-1|bench version differs: > hrms 16.0.0|[extra] an app more in bench version beside the extra app|stempelwerk 0.2.1|stempelwerk 0.2.1\nhrms 16.0.0
+1|bench version differs: > hrms 16.0.0|[extra] an app more in bench version beside the extra app|stempelwerk 0.2.1  ()|stempelwerk 0.2.1  ()\nhrms 16.0.0
 1|pip freeze differs: > tomli-w==1.2.0|[extra] a package more beside the extra app|six==1.17.0|six==1.17.0\ntomli-w==1.2.0
 1|extra app erpnext is in the reference already|[extra] extra app of upstream||
 1|extra app bankbote is a replaced app|[extra] extra app replaced||
