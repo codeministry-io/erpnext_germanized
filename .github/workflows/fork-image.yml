@@ -8,8 +8,9 @@ name: Fork test image
 # writes; the suffix from fork/image-suffix (cm when the file is missing or empty, ist while fork/app-overrides.json
 # replaces apps, cm-k8s-cluster spec 033); n counts the builds of that version with that suffix. Every pushed image
 # gets an annotated git tag cm/<tag> whose message names the run, created only after the push, so the git tags list
-# exactly the published images. An image that replaces apps is compared with the upstream image at the pin before the
-# push (cm-k8s-cluster spec 033, ISC-421); any difference outside the replaced apps publishes nothing.
+# exactly the published images. An image that replaces apps or adds apps (fork/extra-apps.json) is compared with the
+# upstream image at the pin before the push (cm-k8s-cluster spec 033, ISC-421, and spec 035, ISC-428); any difference
+# outside the replaced and the added apps publishes nothing.
 # A push to the branch fork builds, and so does a dispatch from upstream-sync.yml after it merged a new tag (a push
 # made with the workflow token starts no other workflow); so does the weekly schedule, which rebuilds the same state as the next revision
 # to pick up the packages the recipe installs.
@@ -190,6 +191,58 @@ jobs:
             echo "pin: $app $tag of $url at $commit, version $have"
           done < <(jq -c '.[]' <<< "$overrides")
 
+          # The apps the fork adds on top of upstream (fork/extra-apps.json, today Stempelwerk for cm-k8s-cluster spec
+          # 035), pinned like the replaced apps: an annotated release tag, no branch of the same name, the __version__
+          # of the app at the tag. They go into their own label io.codeministry.erpnext.extra-apps (url, tag, commit,
+          # version); io.codeministry.erpnext.app-pins keeps naming the replaced apps only. The compare before the push
+          # allows exactly these apps with exactly these versions on top of upstream's. Their checkout goes next to the
+          # replaced apps, so the pre-check against the constraints below covers them as well.
+          extras='[]'
+          extra_entries='[]'
+          if [[ -s fork/extra-apps.json ]]; then
+            if ! extra_entries=$(jq -c . fork/extra-apps.json 2> /dev/null) || ! jq -e 'type == "array"' <<< "$extra_entries" > /dev/null; then
+              echo "::error::fork/extra-apps.json is no JSON array."
+              exit 1
+            fi
+          fi
+          while IFS= read -r entry; do
+            url=$(jq -r '.url // empty' <<< "$entry")
+            tag=$(jq -r '.branch // empty' <<< "$entry")
+            app=${url##*/}
+            if [[ ! $app =~ ^[a-z][a-z0-9_]*$ ]]; then
+              echo "::error::extra $url: the app name '$app' is no module name; fork-image.yml reads its version from <app>/__init__.py."
+              exit 1
+            fi
+            if jq -e --arg url "$url" 'any(.[]; (.url | ascii_downcase) == ($url | ascii_downcase))' apps.json > /dev/null; then
+              echo "::error::extra $app: upstream's apps.json lists $url already; take it out of fork/extra-apps.json (FORK.md)."
+              exit 1
+            fi
+            if [[ ! $tag =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              echo "::error::extra $app $tag is no release tag like v0.2.1; a branch or a commit is no pin."
+              exit 1
+            fi
+            commit=$(git ls-remote "$url" "refs/tags/$tag^{}" | cut -f 1)
+            if [[ -z $commit ]]; then
+              echo "::error::extra $app $tag is no annotated tag of $url."
+              exit 1
+            fi
+            bash fork/image-checks.sh no-branch "$url" "$tag"
+            checkout="$RUNNER_TEMP/pins/$app"
+            mkdir -p "$checkout"
+            git -C "$checkout" init --quiet
+            git -C "$checkout" fetch --quiet --depth 1 "$url" "refs/tags/$tag"
+            have=$(git -C "$checkout" show "FETCH_HEAD:$app/__init__.py" \
+              | sed -n "s/^__version__ *= *[\"']\([^\"']*\)[\"'].*/\1/p" | head -n 1)
+            git -C "$checkout" checkout --quiet FETCH_HEAD
+            if [[ -z $have ]]; then
+              echo "::error::extra $app $tag: $app/__init__.py at the tag has no __version__."
+              exit 1
+            fi
+            extras=$(jq -c --arg app "$app" --arg url "$url" --arg tag "$tag" --arg commit "$commit" --arg version "$have" \
+              '. + [{app: $app, url: $url, tag: $tag, commit: $commit, version: $version}]' <<< "$extras")
+            echo "extra: $app $tag of $url at $commit, version $have"
+          done < <(jq -c '.[]' <<< "$extra_entries")
+
           # The Python packages follow the upstream image at the pin. A build without upstream's layer cache resolves
           # newer packages than that image carries (since 2026-12-01 holidays 0.110 with python-dateutil 4, which
           # frappe refuses; cm-k8s-cluster spec 033), so bench init and bench get-app install under the constraints
@@ -284,10 +337,10 @@ jobs:
             git apply fork/containerfile.patch
           fi
 
-          # The apps the fork adds on top of upstream (fork/extra-apps.json, empty since upstream ships Frappe
-          # Insights). They are appended only here, in the runner's copy, after upstream's apps.json passed its own
-          # validation, so the committed apps.json stays upstream's and the daily sync never conflicts on it. Build
-          # and site test both read this copy.
+          # The apps the fork adds on top of upstream (fork/extra-apps.json, checked above). They are appended only
+          # here, in the runner's copy, after upstream's apps.json passed its own validation, so the committed
+          # apps.json stays upstream's and the daily sync never conflicts on it. Build and site test both read this
+          # copy; the site test finds each added app built from its tag and installs it on a fresh site.
           jq -s '.[0] + .[1]' apps.json fork/extra-apps.json > apps.json.new
           mv apps.json.new apps.json
           jq -r '.[] | "app: \(.url) \(.branch)"' apps.json
@@ -305,6 +358,7 @@ jobs:
             echo "version=$tag"
             echo "tag=$tag"
             echo "pins=$pins"
+            echo "extras=$extras"
             echo "reference=$reference"
           } >> "$GITHUB_OUTPUT"
           echo "building $tag from $upstream"
@@ -355,6 +409,7 @@ jobs:
         env:
           VERSION: ${{ steps.plan.outputs.version }}
           PINS: ${{ steps.plan.outputs.pins }}
+          EXTRAS: ${{ steps.plan.outputs.extras }}
         run: |
           # The package is linked to this fork, not to upstream. The replaced apps name url, tag, the commit of
           # the tag and their version in a label, because the image has no .git of the apps and bench version shows
@@ -363,6 +418,10 @@ jobs:
           if [[ $PINS != '[]' ]]; then
             labels+=(--label "io.codeministry.erpnext.app-pins=$PINS")
           fi
+          # The added apps the same way, in a label of their own (cm-k8s-cluster spec 035).
+          if [[ $EXTRAS != '[]' ]]; then
+            labels+=(--label "io.codeministry.erpnext.extra-apps=$EXTRAS")
+          fi
           docker buildx build --platform linux/arm64 --file Containerfile --provenance=false \
             --build-arg "VERSION=$VERSION" "${labels[@]}" --load --tag "$LOCAL_TAG" .
 
@@ -370,20 +429,24 @@ jobs:
         run: ./tests/site/run.sh "$LOCAL_TAG"
 
       - name: Compare with the reference image
-        # Only for images that replace apps (cm-k8s-cluster spec 033, ISC-421). Renovate takes a new -ist image like
-        # any patch under apps/ of cm-k8s-cluster, so nobody compares it by hand before it goes live: the run does,
+        # For images that replace apps (cm-k8s-cluster spec 033, ISC-421) or add apps (spec 035, ISC-428; an image
+        # with added apps only is compared as well, and fork/image-checks.sh selftest reads this condition). Renovate
+        # takes a new image like any patch under apps/ of cm-k8s-cluster, so nobody compares it by hand before it goes live: the run does,
         # before the push. Against the reference image (the upstream image at the pin, whose pip freeze constrained
         # the build), with fork/image-checks.sh compare: the same upstream version (label org.opencontainers.image.version of
         # the reference), bench version and sites/apps.txt equal apart from the replaced apps (only bankbote and
         # steuerbote may be replaced), pip freeze equal outside their entries, and both fields of the replaced apps
-        # present. Any difference ends the run here, so neither the image nor the git tag cm/<tag> is published.
-        if: steps.plan.outputs.pins != '[]'
+        # present; the added apps of the label extra-apps in sites/apps.txt, bench version and pip freeze with exactly
+        # their version and nothing else. Any difference ends the run here, so neither the image nor the git tag
+        # cm/<tag> is published.
+        if: steps.plan.outputs.pins != '[]' || steps.plan.outputs.extras != '[]'
         env:
           REFERENCE: ${{ steps.plan.outputs.reference }}
           TAG: ${{ steps.plan.outputs.tag }}
           PINS: ${{ steps.plan.outputs.pins }}
+          EXTRAS: ${{ steps.plan.outputs.extras }}
         run: |
-          if ! line=$(bash fork/image-checks.sh compare "$LOCAL_TAG" "$REFERENCE" "$IMAGE:$TAG" "$PINS"); then
+          if ! line=$(bash fork/image-checks.sh compare "$LOCAL_TAG" "$REFERENCE" "$IMAGE:$TAG" "$PINS" "$EXTRAS"); then
             echo "$line"
             exit 1
           fi
@@ -405,6 +468,7 @@ jobs:
         env:
           TAG: ${{ steps.plan.outputs.tag }}
           PINS: ${{ steps.plan.outputs.pins }}
+          EXTRAS: ${{ steps.plan.outputs.extras }}
         run: |
           docker tag "$LOCAL_TAG" "$IMAGE:$TAG"
           docker push "$IMAGE:$TAG"
@@ -417,6 +481,12 @@ jobs:
               echo "Replaced apps (label \`io.codeministry.erpnext.app-pins\`):"
               echo
               jq -r '.[] | "- \(.app) \(.tag) of \(.url) at \(.commit), version \(.version)"' <<< "$PINS"
+            fi
+            if [[ $EXTRAS != '[]' ]]; then
+              echo
+              echo "Added apps (label \`io.codeministry.erpnext.extra-apps\`):"
+              echo
+              jq -r '.[] | "- \(.app) \(.tag) of \(.url) at \(.commit), version \(.version)"' <<< "$EXTRAS"
             fi
           } >> "$GITHUB_STEP_SUMMARY"
 

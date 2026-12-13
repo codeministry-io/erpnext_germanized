@@ -195,8 +195,9 @@ jobs:
 
       - name: Check the newest upstream release
         run: |
-          # The fork exists for the apps in fork/extra-apps.json (Frappe Insights). Once upstream's newest release
-          # lists all of them in its apps.json, the operator can go back to the upstream image (FORK.md).
+          # The fork adds the apps in fork/extra-apps.json. Once upstream's newest release lists all of them in its
+          # apps.json, the operator could go back to the upstream image (FORK.md). Stempelwerk, an app of codeministry
+          # itself, keeps the fork for good since 2026-12-13, so its line stays "offen" on purpose.
           newest=$(git ls-remote --tags --refs "$UPSTREAM_REPO" 'v*' | sed 's|.*refs/tags/||' | sort -V | tail -n 1)
           git init --quiet upstream
           git -C upstream fetch --quiet --depth 1 --no-tags "$UPSTREAM_REPO" "refs/tags/$newest:refs/tags/$newest"
