@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 # Only in the fork codeministry-io/erpnext_germanized: the checks fork-image.yml runs for images that replace apps
-# (cm-k8s-cluster spec 033). cm-k8s-cluster takes a new -ist image through Renovate like any patch under apps/, so
+# (cm-k8s-cluster spec 033) or add apps (fork/extra-apps.json, cm-k8s-cluster spec 035). cm-k8s-cluster takes a new -ist image through Renovate like any patch under apps/, so
 # nobody compares it by hand before it goes live; the run does, before the push (ISC-421).
 #
-#   bash fork/image-checks.sh compare <image> <reference> <name> <pins>   exit 1 with one ::error:: line per difference
+#   bash fork/image-checks.sh compare <image> <reference> <name> <pins> <extras>   exit 1 with one ::error:: line per
+#                                                          difference
+#   bash fork/image-checks.sh compare-condition <workflow> the step Compare runs for replaced or added apps
 #   bash fork/image-checks.sh overrides <suffix> <file>    the file is a JSON array; suffix ist exactly when it replaces
 #   bash fork/image-checks.sh tag-free <image> <tag>       the planned tag is not on GHCR yet (no overwrite)
 #   bash fork/image-checks.sh no-branch <url> <tag>        no branch named like the pinned tag (bench get-app --branch)
@@ -14,10 +16,14 @@
 #   bash fork/image-checks.sh selftest                     all of them against fixtures, no docker, no network
 #
 # <image> is the built image (local tag), <reference> the upstream image at the pin with digest, <name> the tag it is
-# pushed as, <pins> the JSON of the label io.codeministry.erpnext.app-pins. Equal means: the upstream version (label
-# org.opencontainers.image.version of the reference against that of the image without -ist<n>), bench version and
-# sites/apps.txt apart from the replaced apps, pip freeze outside their entries, and both fields of the replaced apps
-# present. Only bankbote and steuerbote may be replaced; any other app in <pins> is a difference too.
+# pushed as, <pins> the JSON of the label io.codeministry.erpnext.app-pins, <extras> that of the label
+# io.codeministry.erpnext.extra-apps (each entry with app and version; either may be [], not both). Equal means: the
+# upstream version (label org.opencontainers.image.version of the reference against that of the image without
+# -ist<n> or -cm<n>), bench version and sites/apps.txt apart from the replaced and the added apps, pip freeze outside
+# their entries, and, when apps are replaced, both fields of the replaced apps present. Only bankbote and steuerbote
+# may be replaced; any other app in <pins> is a difference too. Each added app stands once in sites/apps.txt, in bench
+# version with exactly its version and with its editable line in pip freeze; it may be neither a replaced app nor one
+# of the reference.
 # Seams of the self-test: FACTS_DIR=<dir> reads the facts of an image from <dir>/<image with / : @ as _>.facts instead of
 # docker; PUBLISHED=<file> lists published image refs instead of asking GHCR; INSPECT=<command> stands in for
 # docker buildx imagetools inspect; HEADS=<file> lists "<url> <branch>" instead of git ls-remote; DOCTYPES=<dir> holds <app>@<tag>.json instead of the DocType files on GitHub.
@@ -58,9 +64,17 @@ facts() {
 part() { awk -v n="$2" 'BEGIN{p=0} /^---$/{p++; next} p==n' <<< "$1"; }
 
 compare() {
-  local image="$1" reference="$2" name="$3" pins="$4" ist ref problems=() app apps=()
-  if ! jq -e 'type == "array" and length > 0' <<< "$pins" > /dev/null 2>&1; then
-    echo "::error::compare $name against $reference: the pins are no non-empty JSON array: $pins"
+  local image="$1" reference="$2" name="$3" pins="$4" extras="$5" ist ref problems=() app apps=() extra_apps=()
+  if ! jq -e 'type == "array"' <<< "$pins" > /dev/null 2>&1; then
+    echo "::error::compare $name against $reference: the pins are no JSON array: $pins"
+    return 1
+  fi
+  if ! jq -e 'type == "array" and all(.[]; (.app | type == "string") and (.app | test("^[a-z][a-z0-9_]*$")) and (.version | type == "string") and (.version | length > 0))' <<< "$extras" > /dev/null 2>&1; then
+    echo "::error::compare $name against $reference: the extra apps are no JSON array of apps with a version: $extras"
+    return 1
+  fi
+  if jq -e 'length == 0' <<< "$pins" > /dev/null && jq -e 'length == 0' <<< "$extras" > /dev/null; then
+    echo "::error::compare $name against $reference: neither replaced nor extra apps; an image like upstream's needs no compare"
     return 1
   fi
   while IFS= read -r app; do
@@ -70,49 +84,93 @@ compare() {
       problems+=("pin names $app; only ${ALLOWED[*]} may be replaced")
     fi
   done < <(jq -r '.[].app' <<< "$pins")
+  # The extra apps (fork/extra-apps.json, label io.codeministry.erpnext.extra-apps): each may stand in the image in
+  # addition to upstream's apps, with exactly the version of its entry; none may be a replaced app or one of upstream.
+  local -A want=()
+  while IFS=$'\t' read -r app version; do
+    [[ -z $app ]] && continue
+    if [[ " ${ALLOWED[*]} " == *" $app "* || " ${apps[*]:-} " == *" $app "* ]]; then
+      problems+=("extra app $app is a replaced app")
+    elif [[ -n ${want[$app]:-} ]]; then
+      problems+=("extra app $app is named twice")
+    else
+      want[$app]=$version
+      extra_apps+=("$app")
+    fi
+  done < <(jq -r '.[] | [.app, .version] | @tsv' <<< "$extras")
   ist=$(facts "$image") || problems+=("facts of $image not readable")
   ref=$(facts "$reference") || problems+=("facts of $reference not readable")
-  local replaced
+  local replaced added
   replaced=$(IFS='|'; echo "${apps[*]:-none}")
+  added=$(IFS='|'; echo "${extra_apps[*]:-none}")
 
   local v_ist v_ref
-  v_ist=$(part "$ist" 0 | sed -E 's/-ist[0-9]+$//')
+  v_ist=$(part "$ist" 0 | sed -E 's/-(ist|cm)[0-9]+$//')
   v_ref=$(part "$ref" 0 | sed -E 's/^v//')
   [[ -n $v_ref && $v_ist == "$v_ref" ]] || problems+=("upstream version ${v_ist:-none} of the image, ${v_ref:-none} of the reference (label org.opencontainers.image.version)")
   [[ $name == *":$v_ref-"* ]] || problems+=("the name $name does not carry the upstream version $v_ref")
 
-  local bench_ist bench_ref d
+  local bench_ist bench_ref d line
   bench_ist=$(part "$ist" 1); bench_ref=$(part "$ref" 1)
   [[ -n $bench_ist && -n $bench_ref ]] || problems+=("bench version gave nothing")
-  d=$(diff <(grep -vE "^($replaced) " <<< "$bench_ref") <(grep -vE "^($replaced) " <<< "$bench_ist") | grep '^[<>]' || true)
+  d=$(diff <(grep -vE "^($replaced) " <<< "$bench_ref") <(grep -vE "^($replaced|$added) " <<< "$bench_ist") | grep '^[<>]' || true)
   [[ -z $d ]] || problems+=("bench version differs: $(paste -sd ';' - <<< "$d")")
 
-  d=$(diff <(part "$ref" 2) <(part "$ist" 2) | grep '^[<>]' || true)
+  d=$(diff <(part "$ref" 2) <(part "$ist" 2 | grep -vxE "$added") | grep '^[<>]' || true)
   [[ -z $d ]] || problems+=("sites/apps.txt differs: $(paste -sd ';' - <<< "$d")")
 
+  for app in "${extra_apps[@]}"; do
+    if grep -qxF "$app" <<< "$(part "$ref" 2)" || grep -qE "^$app " <<< "$bench_ref"; then
+      problems+=("extra app $app is in the reference already")
+    fi
+    [[ $(grep -cxF "$app" <<< "$(part "$ist" 2)") -eq 1 ]] || problems+=("extra app $app is not once in sites/apps.txt")
+    line=$(grep -E "^$app " <<< "$bench_ist" || true)
+    if [[ -z $line ]]; then
+      problems+=("extra app $app is missing in bench version")
+    elif [[ $line != "$app ${want[$app]}" ]]; then
+      problems+=("bench version names $(paste -sd ';' - <<< "$line"), the extra apps want $app ${want[$app]}")
+    fi
+    grep -qE "/apps/$app$" <<< "$(part "$ist" 3)" || problems+=("extra app $app has no editable line in pip freeze")
+  done
+
   # pip freeze without the entries of the replaced apps: the editable line names their path, the comment pip writes
-  # above it their version.
-  local skip pip_ist pip_ref
+  # above it their version. Of the extra apps only the editable line and a comment with exactly their version.
+  local skip pip_ist pip_ref extra_skip=""
   skip="(/apps/($replaced)$)|(^($replaced)( @|==))|(\\(($replaced)==[^)]*\\)$)"
-  pip_ist=$(part "$ist" 3 | grep -vE "$skip" || true)
+  for app in "${extra_apps[@]}"; do
+    extra_skip+="|(/apps/$app$)|(\\($app==${want[$app]//./\\.}\\)$)"
+  done
+  pip_ist=$(part "$ist" 3 | grep -vE "$skip$extra_skip" || true)
   pip_ref=$(part "$ref" 3 | grep -vE "$skip" || true)
   [[ -n $pip_ist && -n $pip_ref ]] || problems+=("pip freeze gave nothing")
   d=$(diff <(echo "$pip_ref") <(echo "$pip_ist") | grep '^[<>]' || true)
   [[ -z $d ]] || problems+=("pip freeze differs: $(paste -sd ';' - <<< "$d")")
 
-  local fields=0 field n
-  while read -r field n; do
-    [[ -z $field ]] && continue
-    if [[ ${n:-0} -ge 1 ]]; then fields=$((fields + 1)); else problems+=("field $field missing"); fi
-  done < <(part "$ist" 4)
-  [[ $fields -eq ${#FIELDS[@]} ]] || [[ ${#problems[@]} -gt 0 ]] || problems+=("fields $fields of ${#FIELDS[@]}")
+  # The fields of the Ist contribution belong to the replaced apps; an image with extra apps only has none to carry.
+  local fields=0 field n result
+  if ((${#apps[@]} > 0)) || jq -e 'length > 0' <<< "$pins" > /dev/null; then
+    while read -r field n; do
+      [[ -z $field ]] && continue
+      if [[ ${n:-0} -ge 1 ]]; then fields=$((fields + 1)); else problems+=("field $field missing"); fi
+    done < <(part "$ist" 4)
+    [[ $fields -eq ${#FIELDS[@]} ]] || [[ ${#problems[@]} -gt 0 ]] || problems+=("fields $fields of ${#FIELDS[@]}")
+    result="equal outside ${replaced//|/ and }"
+  else
+    result="equal outside no replaced app"
+  fi
+  if ((${#extra_apps[@]} > 0)); then
+    result+=", extra $(for app in "${extra_apps[@]}"; do printf '%s %s\n' "$app" "${want[$app]}"; done | paste -sd ',' - | sed 's/,/, /g')"
+  fi
+  if ((${#apps[@]} > 0)) || jq -e 'length > 0' <<< "$pins" > /dev/null; then
+    result+=", fields $fields of ${#FIELDS[@]}"
+  fi
 
   if ((${#problems[@]} > 0)); then
     local p
     for p in "${problems[@]}"; do echo "::error::compare $name against $reference: $p"; done
     return 1
   fi
-  echo "compare $name against $reference: equal outside ${replaced//|/ and }, fields $fields of ${#FIELDS[@]}"
+  echo "compare $name against $reference: $result"
 }
 
 # overrides <suffix> <file>: the file of replaced apps is a JSON array (an empty or missing file is []), and the
@@ -226,6 +284,19 @@ exit-status() {
   echo "Ausstieg Ist: $all (upstream $release)"
 }
 
+# compare-condition <workflow>: the step Compare with the reference image runs when the image replaces apps or adds
+# extra apps (cm-k8s-cluster spec 035, ISC-428); an image with extra apps only is compared as well.
+compare-condition() {
+  local cond
+  cond=$(awk '/- name: Compare with the reference image/ {found = 1; next} found && /^ *- name:/ {exit} found && /^ *if:/ {print; exit}' "$1")
+  if [[ $cond == *"steps.plan.outputs.pins != '[]'"* && $cond == *"||"* && $cond == *"steps.plan.outputs.extras != '[]'"* ]]; then
+    echo "compare-condition: the step Compare runs for replaced or extra apps: ${cond#*if: }"
+    return 0
+  fi
+  echo "::error::the step Compare of $1 runs on '${cond#*if: }', not for replaced or extra apps"
+  return 1
+}
+
 # Self-test: a good pair of facts, then one difference per case; each case names the difference it expects. Then the
 # plan checks, each once green and once red.
 selftest() {
@@ -243,15 +314,40 @@ selftest() {
       bankbote erpnext frappe steuerbote --- '# Editable install with no version control (bankbote==0.14.1.dev0)' \
       '-e /home/frappe/frappe-bench/apps/bankbote' 'holidays==0.109' 'six==1.17.0' --- 'vat_transfer_accounts 1' 'taxation_years 1'
   }
-  local want expect label old new out got
-  # Each case replaces the line <old> of the good facts of the image by <new> (awk turns \n into a line break).
+  # The image with the extra app stempelwerk 0.2.1 (fork/extra-apps.json) besides the replaced apps.
+  good_extra() {
+    printf '%s\n' 16.61.0-28-ist9 --- 'bankbote 0.14.1.dev0' 'erpnext 16.61.0' 'frappe 16.61.0' 'stempelwerk 0.2.1' 'steuerbote 0.16.0' --- \
+      bankbote erpnext frappe stempelwerk steuerbote --- '# Editable install with no version control (bankbote==0.14.1.dev0)' \
+      '-e /home/frappe/frappe-bench/apps/bankbote' '# Editable install with no version control (stempelwerk==0.2.1)' \
+      '-e /home/frappe/frappe-bench/apps/stempelwerk' 'holidays==0.109' 'six==1.17.0' --- 'vat_transfer_accounts 1' 'taxation_years 1'
+  }
+  # The image with the extra app only, no app replaced: upstream's apps as upstream builds them, suffix cm.
+  good_cm() {
+    printf '%s\n' 16.61.0-28-cm9 --- 'bankbote 0.14.0' 'erpnext 16.61.0' 'frappe 16.61.0' 'stempelwerk 0.2.1' 'steuerbote 0.16.0' --- \
+      bankbote erpnext frappe stempelwerk steuerbote --- '# Editable install with no version control (bankbote==0.14.0)' \
+      '-e /home/frappe/frappe-bench/apps/bankbote' '# Editable install with no version control (stempelwerk==0.2.1)' \
+      '-e /home/frappe/frappe-bench/apps/stempelwerk' 'holidays==0.109' 'six==1.17.0' --- 'vat_transfer_accounts 0' 'taxation_years 0'
+  }
+  local extra='[{"app":"stempelwerk","version":"0.2.1"}]'
+  local want expect label old new out got gen
+  # Each case replaces the line <old> of the good facts of the image by <new> (awk turns \n into a line break; an empty
+  # <new> drops the line). A label with [extra] starts from the image with the extra app, one with [cm] from the image
+  # with the extra app only.
   while IFS='|' read -r want expect label old new; do
     good_ref > "$dir/$(tr '/:@' '___' <<< "$ref").facts"
-    good_ist | awk -v o="$old" -v n="$new" 'o != "" && $0 == o {print n; next} {print}' \
+    gen=good_ist
+    local p="$pins" e='[]' n="$name"
+    [[ $label == *"[extra]"* ]] && gen=good_extra && e=$extra
+    [[ $label == *"[cm]"* ]] && gen=good_cm && e=$extra && p='[]' && n=ghcr.io/x/erp:16.61.0-28-cm9
+    "$gen" | awk -v o="$old" -v n="$new" 'o != "" && $0 == o {if (n != "") print n; next} {print}' \
       > "$dir/$(tr '/:@' '___' <<< "$img").facts"
-    local p="$pins"
     [[ $label == *"other app"* ]] && p='[{"app":"bankbote"},{"app":"hrms"}]'
     [[ $label == *"empty pins"* ]] && p='[]'
+    [[ $label == *"extra app of upstream"* ]] && e='[{"app":"erpnext","version":"16.61.0"}]'
+    [[ $label == *"extra app replaced"* ]] && e='[{"app":"bankbote","version":"0.14.1.dev0"}]'
+    [[ $label == *"extra app twice"* ]] && e='[{"app":"stempelwerk","version":"0.2.1"},{"app":"stempelwerk","version":"0.2.1"}]'
+    [[ $label == *"extra app without version"* ]] && e='[{"app":"stempelwerk"}]'
+    [[ $label == *"extras no array"* ]] && e='{"app":"stempelwerk","version":"0.2.1"}'
     if [[ $label == *"both pip freezes empty"* ]]; then
       local fx
       for fx in "$ref" "$img"; do
@@ -259,7 +355,7 @@ selftest() {
         mv "$dir/tmp" "$dir/$(tr '/:@' '___' <<< "$fx").facts"
       done
     fi
-    out=$(FACTS_DIR="$dir" compare "$img" "$ref" "$name" "$p" 2>&1)
+    out=$(FACTS_DIR="$dir" compare "$img" "$ref" "$n" "$p" "$e" 2>&1)
     got=$?
     if [[ $got -ne $want ]] || ! grep -qF -- "$expect" <<< "$out"; then
       echo "FAIL image-checks selftest: $label: exit $got, want $want with '$expect': $out"
@@ -276,9 +372,29 @@ selftest() {
 1|pip freeze differs: > tomli-w==1.2.0|a package more|six==1.17.0|six==1.17.0\ntomli-w==1.2.0
 1|field taxation_years missing|a field missing|taxation_years 1|taxation_years 0
 1|pin names hrms|other app in the pins||
-1|no non-empty JSON array|empty pins||
+1|neither replaced nor extra apps|empty pins and no extra apps||
 1|pip freeze gave nothing|both pip freezes empty||
+0|equal outside bankbote and steuerbote, extra stempelwerk 0.2.1, fields 2 of 2|[extra] equal apart from the replaced and the extra apps||
+0|equal outside no replaced app, extra stempelwerk 0.2.1|[cm] equal apart from the extra app, no app replaced||
+1|bench version differs: < bankbote 0.14.0;> bankbote 0.14.1.dev0|[cm] another version of an app that is not replaced|bankbote 0.14.0|bankbote 0.14.1.dev0
+1|extra app stempelwerk is missing in bench version|[extra] the extra app missing in bench version|stempelwerk 0.2.1|
+1|extra app stempelwerk is not once in sites/apps.txt|[extra] the extra app missing in sites/apps.txt|stempelwerk|
+1|bench version names stempelwerk 0.2.0, the extra apps want stempelwerk 0.2.1|[extra] another version of the extra app|stempelwerk 0.2.1|stempelwerk 0.2.0
+1|pip freeze differs: > # Editable install with no version control (stempelwerk==0.2.0)|[extra] another version of the extra app in pip freeze|# Editable install with no version control (stempelwerk==0.2.1)|# Editable install with no version control (stempelwerk==0.2.0)
+1|extra app stempelwerk has no editable line in pip freeze|[extra] no editable line of the extra app|-e /home/frappe/frappe-bench/apps/stempelwerk|
+1|sites/apps.txt differs: > hrms|[extra] an app more beside the extra app|stempelwerk|stempelwerk\nhrms
+1|bench version differs: > hrms 16.0.0|[extra] an app more in bench version beside the extra app|stempelwerk 0.2.1|stempelwerk 0.2.1\nhrms 16.0.0
+1|pip freeze differs: > tomli-w==1.2.0|[extra] a package more beside the extra app|six==1.17.0|six==1.17.0\ntomli-w==1.2.0
+1|extra app erpnext is in the reference already|[extra] extra app of upstream||
+1|extra app bankbote is a replaced app|[extra] extra app replaced||
+1|extra app stempelwerk is named twice|[extra] extra app twice||
+1|no JSON array of apps with a version|[extra] extra app without version||
+1|no JSON array of apps with a version|[extra] extras no array||
 EOT
+  # The step Compare of fork-image.yml runs for replaced or extra apps, not only for replaced ones.
+  local workflow
+  workflow="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/.github/workflows/fork-image.yml"
+  printf '      - name: Compare with the reference image\n        if: steps.plan.outputs.pins != %s\n' "'[]'" > "$dir/pins-only.yml"
   # The plan checks.
   printf '[{"app":"x"}]\n' > "$dir/pins.json"; printf '{"app":"x"}\n' > "$dir/object.json"; : > "$dir/empty.json"
   printf 'ghcr.io/x/erp:16.61.0-28-ist1\n' > "$dir/published"; printf 'https://github.com/x/app v0.1.0-ist.2\n' > "$dir/heads"
@@ -325,6 +441,8 @@ EOT
 0|keine zusaetzliche App|extra-status: an empty list names no app|extra-status v16.62.0-1 $dir/apps.json $dir/empty-extra.json
 0|Ausstieg: https://github.com/encircle360-oss/bankbote in apps.json von upstream v16.62.0-1: erfuellt|extra-status: an added app upstream lists|extra-status v16.62.0-1 $dir/apps.json $dir/extra.json
 0|Ausstieg: offen (upstream v16.62.0-1, 2 zusaetzliche Apps)|extra-status: one added app upstream lacks|extra-status v16.62.0-1 $dir/apps.json $dir/extra.json
+0|runs for replaced or extra apps|compare-condition: the step Compare of fork-image.yml|compare-condition $workflow
+1|not for replaced or extra apps|compare-condition: a step Compare only for replaced apps|compare-condition $dir/pins-only.yml
 EOT
   rm -rf "$dir"
   return "$rc"
@@ -333,12 +451,13 @@ EOT
 cmd="${1:-}"
 [[ $# -gt 0 ]] && shift
 case "$cmd" in
-  compare) [[ $# -eq 4 ]] && compare "$@" ;;
+  compare) [[ $# -eq 5 ]] && compare "$@" ;;
+  compare-condition) [[ $# -eq 1 ]] && compare-condition "$@" ;;
   overrides) [[ $# -eq 2 ]] && overrides "$@" ;;
   tag-free) [[ $# -eq 2 ]] && tag-free "$@" ;;
   no-branch) [[ $# -eq 2 ]] && no-branch "$@" ;;
   exit-status) [[ $# -eq 3 ]] && exit-status "$@" ;;
   extra-status) [[ $# -eq 3 ]] && extra-status "$@" ;;
   selftest) selftest ;;
-  *) echo "usage: $0 compare <image> <reference> <name> <pins> | overrides <suffix> <file> | tag-free <image> <tag> | no-branch <url> <tag> | exit-status <release> <apps.json> <overrides> | extra-status <release> <apps.json> <extra-apps.json> | selftest" >&2; exit 2 ;;
+  *) echo "usage: $0 compare <image> <reference> <name> <pins> <extras> | compare-condition <workflow> | overrides <suffix> <file> | tag-free <image> <tag> | no-branch <url> <tag> | exit-status <release> <apps.json> <overrides> | extra-status <release> <apps.json> <extra-apps.json> | selftest" >&2; exit 2 ;;
 esac
