@@ -24,13 +24,18 @@ kennt upstream nicht; sie kollidiert deshalb bei keinem Abgleich.
 > seit dem 2026-12-08 an erp.codeministry.io. `fork-image.yml` ist dafür wieder an. `upstream-sync.yml` war vom ersten
 > Bau bis zum Rollout aus, damit der Fork auf dem Pin des Betriebs blieb, und ist seit dem 2026-12-08 wieder an (Spec
 > 033, T48): jedes neue upstream-Release kommt nach `fork` und wird als `-ist1` gebaut.
+>
+> **Seit dem 2026-12-13** hängt der Fork wieder eine App an: **Stempelwerk** (codeministry-io/stempelwerk, eigene App
+> von codeministry) am annotierten Tag `v0.2.1` (cm-k8s-cluster Spec 035, Abschnitt „Angehängte Apps“). Damit ist der
+> Fork **dauerhaft**: der Inhaber hat am 2026-12-13 entschieden, dass er für die eigene App bleibt („Fork bleibt“).
 
 ## Warum es den Fork gibt
 
 - **Zusätzliche Apps:** `fork/extra-apps.json` listet, was der Fork zu upstreams `apps.json` hinzufügt, heute
-  `frappe/insights`. `fork-image.yml` hängt die Liste erst im Runner an, nachdem upstreams `apps.json` die eigene
+  `codeministry-io/stempelwerk` (Abschnitt „Angehängte Apps“). `fork-image.yml` hängt die Liste erst im Runner an, nachdem upstreams `apps.json` die eigene
   Prüfung bestanden hat. Die eingecheckte `apps.json` bleibt damit die von upstream, und der Abgleich kollidiert dort
-  nie. Die Insights-Version zieht niemand automatisch nach; gehoben wird sie in `fork/extra-apps.json` von Hand.
+  nie. Eine neue Version einer angehängten App kommt nur von Hand: neuer annotierter Tag, dann das Pin in
+  `fork/extra-apps.json`.
 - **Scanbar:** Das Image erscheint als einzelnes arm64-Manifest ohne Index und ohne Provenance-Attestation. Ein
   Schwachstellen-Scanner prüft so genau das Artefakt, das läuft.
 
@@ -41,13 +46,14 @@ Der Default-Branch ist `fork`. `main` bleibt ein unveränderter Spiegel von upst
 | Workflow | Wann | Was |
 |---|---|---|
 | `upstream-sync.yml` | täglich 05:23 UTC und auf Knopfdruck | merged das neueste upstream-Tag **direkt** nach `fork`, ohne Pull Request, spult `main` vor und startet `fork-image.yml`, sofern aktiv |
-| `fork-image.yml` | nach jedem Abgleich, bei jedem Push auf `fork` und montags | baut mit den zusätzlichen und den ersetzten Apps, führt den Site-Test aus, vergleicht ein Image mit ersetzten Apps mit dem upstream-Image und veröffentlicht nur danach `ghcr.io/codeministry-io/erpnext_germanized:<version>-cm<n>`, mit ersetzten Apps `<version>-ist<n>`; nur ein Lauf auf `fork` veröffentlicht |
+| `fork-image.yml` | nach jedem Abgleich, bei jedem Push auf `fork` und montags | baut mit den zusätzlichen und den ersetzten Apps, führt den Site-Test aus, vergleicht ein Image mit ersetzten oder angehängten Apps mit dem upstream-Image und veröffentlicht nur danach `ghcr.io/codeministry-io/erpnext_germanized:<version>-cm<n>`, mit ersetzten Apps `<version>-ist<n>`; nur ein Lauf auf `fork` veröffentlicht |
 
 - **Version und Revision:** `<version>` ist das upstream-Tag aus `fork/upstream-tag` ohne `v`, etwa `16.61.0-6`.
   `n` zählt die Builds dieser Version: 1 nach dem Abgleich, jede Woche eins mehr für den Neubau desselben Stands.
   Der Betrieb (cm-k8s-cluster) folgt diesen Tags per Renovate.
 - **Spur im Repository:** Zu jedem veröffentlichten Image gehört ein annotierter Git-Tag `cm/<version>-cm<n>`, dessen
-  Nachricht den Lauf nennt. Ein Build, dessen Site-Test scheitert, veröffentlicht weder Image noch Git-Tag.
+  Nachricht den Lauf nennt. Ein Build, dessen Site-Test oder Vergleich scheitert, veröffentlicht weder Image noch
+  Git-Tag.
 - **Konflikte:** `CHANGELOG.md`, `README.md`, `apps.json` und `docs/apps.md` übernimmt der Abgleich immer in der Fassung von upstream. Jede andere
   Datei mit Konflikt lässt den Lauf scheitern und öffnet ein Issue mit Tag und Dateiliste; gepusht wird dann nichts.
   Gelöst wird von Hand, mit dem Tag aus dem Issue:
@@ -120,10 +126,57 @@ ersetzt deshalb diese zwei Apps von upstreams `apps.json` und lässt alles ander
   Sicherung davor (`apps/services/erpnext/README.md` § Ist-Image dort). Die Tabellen der Ist-Versteuerung bleiben dabei in
   der Datenbank, ihre DocTypes und Felder entfernt `bench migrate`; ein zweiter Hinweg stellt sie wieder her.
 
+## Angehängte Apps (Stempelwerk, cm-k8s-cluster Spec 035)
+
+Der Betrieb braucht **Stempelwerk** im Image: die eigene Frappe-App von codeministry, die beendete, abrechenbare
+Kimai-Einträge als Zeiterfassung nach ERPNext holt. Upstream führt sie nicht, und sie soll dort nicht hin: sie ist ein
+eigenes Werkzeug. Der Fork hängt sie deshalb an upstreams Apps an und lässt alles andere, wie upstream es baut.
+
+- **Pin:** `fork/extra-apps.json` nennt je App die URL und einen annotierten Release-Tag (`branch`, Form
+  `v<major>.<minor>.<patch>`), heute `https://github.com/codeministry-io/stempelwerk` an `v0.2.1`. Wie bei den ersetzten
+  Apps ist ein Zweigname, ein Commit oder ein leichter Tag kein Pin: der Planungsschritt liest den Tag mit `git
+  ls-remote <url> refs/tags/<tag>^{}` und endet ohne zweite Zeile (`extra <app> <tag> is no annotated tag`), ein Zweig
+  mit dem Namen des Tags hält den Lauf an (`fork/image-checks.sh no-branch`). Der leichte Tag `v0.2.0` von Stempelwerk
+  wird nie verschoben und nie gepinnt. Ein neuer Stand der App ist ein neuer annotierter Tag und ein PR auf diese
+  Datei. Eine App, die upstreams `apps.json` schon führt, darf hier nicht stehen (der Lauf endet).
+- **Label:** Der Planungsschritt liest Commit und `__version__` (`<app>/__init__.py`) am Tag und gibt sie dem Image
+  im eigenen Label `io.codeministry.erpnext.extra-apps` mit (`app`, `url`, `tag`, `commit`, `version`), weil
+  `bench version` keinen Commit zeigt. `io.codeministry.erpnext.app-pins` nennt weiter nur die ersetzten Apps.
+- **Python-Pakete wie upstream:** Stempelwerk bringt keine eigene Abhängigkeit mit (`dependencies = []`). Der Checkout
+  am Tag geht neben die ersetzten Apps, die Vorprüfung gegen `fork-constraints.txt` deckt ihn mit ab; eine App, die
+  ein Paket verlangt, das das upstream-Image nicht oder anders trägt, endet dort vor dem Bau.
+- **Site-Test:** upstreams `tests/site/run.sh` liest die erweiterte `apps.json` des Runners, findet die App aus
+  ihrem Tag gebaut und installiert sie auf einer frischen Site. Ein eigener Patch dafür ist nicht nötig.
+- **Vergleich vor dem Push:** Der Schritt Compare läuft, wenn Apps ersetzt **oder** angehängt sind (ein Fall von
+  `fork/image-checks.sh selftest` liest diese Bedingung), und bekommt das JSON des Labels `extra-apps` als fünftes
+  Argument. Die angehängten Apps dürfen zusätzlich in `sites/apps.txt` (genau einmal), in `bench version` (genau mit
+  ihrem `__version__`) und mit ihrer Editable-Zeile in `pip freeze` stehen. Fehlt eine, trägt sie eine andere
+  Version, steht eine weitere nicht genannte App oder ein anderes Paket im Image, ist eine angehängte App zugleich
+  ersetzt oder schon im upstream-Image, endet der Lauf ohne Image und ohne Git-Tag. `selftest` belegt jeden Fall an
+  einer Fixture rot und das Image mit genau den genannten Apps grün, auch ein Image nur mit angehängten Apps.
+- **Endung:** Sie bleibt `ist`, solange `fork/app-overrides.json` Apps ersetzt. Ein Image nur mit angehängten Apps
+  hieße `cm<n>` und wird ebenso verglichen.
+- **Im Betrieb zwei Schritte:** Das Image trägt die App, die Site bekommt sie erst, wenn cm-k8s-cluster sie in
+  `installApps` und `APPS` setzt (Spec 035, PR B). Kimai erreicht die App über `time.codeministry.io` in
+  `egressProxy.allowedHosts` des Egress-Proxys von cm-k8s-cluster. Das Kimai-Token liegt nie im Image oder im Cluster,
+  nur im Passwortfeld der Site.
+- **Rückweg:** in dieser Reihenfolge: Sicherung der Site, PR in cm-k8s-cluster ohne `stempelwerk` in `installApps`
+  und `APPS`, auf das Wort des Inhabers `bash scripts/apps/erpnext-setup.sh uninstall-stempelwerk`, und nur danach,
+  optional, das Image: hier `fork/extra-apps.json` wieder `[]`, das nächste `-ist<n+1>` auf der dann geltenden Basis
+  kommt per Renovate-PR. Das Image geht nur vorwärts, nie zurück auf ein älteres Tag; ein Image, das die deinstallierte
+  App noch trägt, ist der getragene Zwischenstand. Der erweiterte Vergleich bleibt, ohne angehängte App wirkt er wie
+  vorher.
+
 ## Wann der Fork entfallen kann
 
 Wenn das neueste upstream-Release jede App aus `fork/extra-apps.json` in seiner `apps.json` führt und beide ersetzten
-Apps mit ihren Beiträgen trägt (Abschnitt „Ersetzte Apps“). Der Job „Check whether the fork can go“ in
+Apps mit ihren Beiträgen trägt (Abschnitt „Ersetzte Apps“).
+
+**Dieses Kriterium greift seit dem 2026-12-13 nicht mehr:** `fork/extra-apps.json` führt mit Stempelwerk eine eigene
+App von codeministry, die upstream nicht führt und nicht führen soll. Der Inhaber hat am 2026-12-13 entschieden, dass
+der Fork dafür auf Dauer bleibt (cm-k8s-cluster Spec 035, Antwort auf die offene Frage 2: „Fork bleibt“). Der Job
+meldet für Stempelwerk deshalb dauerhaft „offen“; das ist erwartet. Ein Angebot der App an upstream bleibt später
+möglich; erst wenn upstream sie führt, gilt das Kriterium wieder. Der Job „Check whether the fork can go“ in
 `upstream-sync.yml` prüft beides bei jedem Lauf und schreibt je App „erfüllt“ bzw. „erfuellt“ oder „offen“ in seine
 Zusammenfassung.
 
