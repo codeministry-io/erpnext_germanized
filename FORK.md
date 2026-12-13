@@ -34,7 +34,8 @@ kennt upstream nicht; sie kollidiert deshalb bei keinem Abgleich.
 - **Zusätzliche Apps:** `fork/extra-apps.json` listet, was der Fork zu upstreams `apps.json` hinzufügt, heute
   `codeministry-io/stempelwerk` (Abschnitt „Angehängte Apps“). `fork-image.yml` hängt die Liste erst im Runner an, nachdem upstreams `apps.json` die eigene
   Prüfung bestanden hat. Die eingecheckte `apps.json` bleibt damit die von upstream, und der Abgleich kollidiert dort
-  nie. Die Insights-Version zieht niemand automatisch nach; gehoben wird sie in `fork/extra-apps.json` von Hand.
+  nie. Eine neue Version einer angehängten App kommt nur von Hand: neuer annotierter Tag, dann das Pin in
+  `fork/extra-apps.json`.
 - **Scanbar:** Das Image erscheint als einzelnes arm64-Manifest ohne Index und ohne Provenance-Attestation. Ein
   Schwachstellen-Scanner prüft so genau das Artefakt, das läuft.
 

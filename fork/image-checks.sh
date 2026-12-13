@@ -6,6 +6,8 @@
 #   bash fork/image-checks.sh compare <image> <reference> <name> <pins> <extras>   exit 1 with one ::error:: line per
 #                                                          difference
 #   bash fork/image-checks.sh compare-condition <workflow> the step Compare runs for replaced or added apps
+#   bash fork/image-checks.sh extra-entries <extra-apps.json> <apps.json> <app-overrides.json>   the added apps before any
+#                                                          fetch: "<app> <url> <tag>" per line, or ::error:: and exit 1
 #   bash fork/image-checks.sh overrides <suffix> <file>    the file is a JSON array; suffix ist exactly when it replaces
 #   bash fork/image-checks.sh tag-free <image> <tag>       the planned tag is not on GHCR yet (no overwrite)
 #   bash fork/image-checks.sh no-branch <url> <tag>        no branch named like the pinned tag (bench get-app --branch)
@@ -62,6 +64,8 @@ facts() {
 }
 
 part() { awk -v n="$2" 'BEGIN{p=0} /^---$/{p++; next} p==n' <<< "$1"; }
+# ere <text>: the text as an extended regular expression that matches exactly it.
+ere() { sed 's/[][\.^$*+?(){}|/]/\\&/g' <<< "$1"; }
 
 compare() {
   local image="$1" reference="$2" name="$3" pins="$4" extras="$5" ist ref problems=() app apps=() extra_apps=()
@@ -84,8 +88,11 @@ compare() {
       problems+=("pin names $app; only ${ALLOWED[*]} may be replaced")
     fi
   done < <(jq -r '.[].app' <<< "$pins")
+  ist=$(facts "$image") || problems+=("facts of $image not readable")
+  ref=$(facts "$reference") || problems+=("facts of $reference not readable")
   # The extra apps (fork/extra-apps.json, label io.codeministry.erpnext.extra-apps): each may stand in the image in
-  # addition to upstream's apps, with exactly the version of its entry; none may be a replaced app or one of upstream.
+  # addition to upstream's apps, with exactly the version of its entry; none may be a replaced app or one of the
+  # reference. One that is refused does not count as extra, so the comparison below still sees it as an app of its own.
   local -A want=()
   while IFS=$'\t' read -r app version; do
     [[ -z $app ]] && continue
@@ -93,13 +100,13 @@ compare() {
       problems+=("extra app $app is a replaced app")
     elif [[ -n ${want[$app]:-} ]]; then
       problems+=("extra app $app is named twice")
+    elif grep -qxF "$app" <<< "$(part "$ref" 2)" || grep -qE "^$app( |$)" <<< "$(part "$ref" 1)"; then
+      problems+=("extra app $app is in the reference already")
     else
       want[$app]=$version
       extra_apps+=("$app")
     fi
   done < <(jq -r '.[] | [.app, .version] | @tsv' <<< "$extras")
-  ist=$(facts "$image") || problems+=("facts of $image not readable")
-  ref=$(facts "$reference") || problems+=("facts of $reference not readable")
   local replaced added
   replaced=$(IFS='|'; echo "${apps[*]:-none}")
   added=$(IFS='|'; echo "${extra_apps[*]:-none}")
@@ -120,9 +127,6 @@ compare() {
   [[ -z $d ]] || problems+=("sites/apps.txt differs: $(paste -sd ';' - <<< "$d")")
 
   for app in "${extra_apps[@]}"; do
-    if grep -qxF "$app" <<< "$(part "$ref" 2)" || grep -qE "^$app " <<< "$bench_ref"; then
-      problems+=("extra app $app is in the reference already")
-    fi
     [[ $(grep -cxF "$app" <<< "$(part "$ist" 2)") -eq 1 ]] || problems+=("extra app $app is not once in sites/apps.txt")
     # bench version prints "<app> <version> <branch or commit>", for an app without .git "<app> <version>  ()";
     # the second field is the version.
@@ -144,7 +148,7 @@ compare() {
   local skip pip_ist pip_ref extra_skip=""
   skip="(/apps/($replaced)$)|(^($replaced)( @|==))|(\\(($replaced)==[^)]*\\)$)"
   for app in "${extra_apps[@]}"; do
-    extra_skip+="|(/apps/$app$)|(\\($app==${want[$app]//./\\.}\\)$)"
+    extra_skip+="|(/apps/$app$)|(\\(${app//_/[-_]}==$(ere "${want[$app]}")\\)$)"
   done
   pip_ist=$(part "$ist" 3 | grep -vE "$skip$extra_skip" || true)
   pip_ref=$(part "$ref" 3 | grep -vE "$skip" || true)
@@ -295,12 +299,67 @@ exit-status() {
 compare-condition() {
   local cond
   cond=$(awk '/- name: Compare with the reference image/ {found = 1; next} found && /^ *- name:/ {exit} found && /^ *if:/ {print; exit}' "$1")
-  if [[ $cond == *"steps.plan.outputs.pins != '[]'"* && $cond == *"||"* && $cond == *"steps.plan.outputs.extras != '[]'"* ]]; then
+  local expr
+  expr=$(sed -E "s/^ *if: *//; s/^\\\$\\{\\{ *//; s/ *\\}\\}$//; s/ +/ /g; s/ +$//" <<< "$cond")
+  # Exactly one of the two orders of the one condition; anything added to it (&& false, a third term) is refused.
+  if [[ $expr == "steps.plan.outputs.pins != '[]' || steps.plan.outputs.extras != '[]'" \
+     || $expr == "steps.plan.outputs.extras != '[]' || steps.plan.outputs.pins != '[]'" ]]; then
     echo "compare-condition: the step Compare runs for replaced or extra apps: ${cond#*if: }"
     return 0
   fi
   echo "::error::the step Compare of $1 runs on '${cond#*if: }', not for replaced or extra apps"
   return 1
+}
+
+# extra-entries <fork/extra-apps.json> <apps.json of upstream> <fork/app-overrides.json>: the added apps, checked before
+# anything is fetched or built (review of PR #36): a JSON array of {url, branch}; the app name (last part of the url) a
+# module name; neither a url nor an app name of upstream's apps.json (frappe included), nor a replaced app (ALLOWED and
+# the overrides); no app twice; the tag a release tag vX.Y.Z. Prints "<app> <url> <tag>" per app, nothing for an
+# empty or missing list; a refused list prints one ::error:: line per problem and exits 1.
+extra-entries() {
+  local file="$1" apps_json="$2" overrides="$3" json='[]' entry url tag app problems=() lines=()
+  local -A seen=()
+  if [[ -s $file ]]; then
+    if ! json=$(jq -c . "$file" 2> /dev/null) || ! jq -e 'type == "array"' <<< "$json" > /dev/null; then
+      echo "::error::$file is no JSON array."
+      return 1
+    fi
+  fi
+  local upstream_names replaced_names
+  upstream_names=$( { echo frappe; jq -r '.[]?.url // empty' "$apps_json" 2> /dev/null; } | sed -E 's#/+$##; s#\.git$##; s#.*/##' | tr '[:upper:]' '[:lower:]')
+  replaced_names=$( { printf '%s\n' "${ALLOWED[@]}"; [[ -s $overrides ]] && jq -r '.[]?.replaces // empty' "$overrides" 2> /dev/null; } | sed -E 's#.*/##')
+  while IFS= read -r entry; do
+    [[ -z $entry ]] && continue
+    url=$(jq -r '.url // empty' <<< "$entry")
+    tag=$(jq -r '.branch // empty' <<< "$entry")
+    app=${url##*/}
+    if [[ ! $app =~ ^[a-z][a-z0-9_]*$ ]]; then
+      problems+=("extra $url: the app name '$app' is no module name; fork-image.yml reads its version from <app>/__init__.py.")
+      continue
+    fi
+    if jq -e --arg url "$url" 'any(.[]?; (.url | ascii_downcase) == ($url | ascii_downcase))' "$apps_json" > /dev/null 2>&1; then
+      problems+=("extra $app: upstream's apps.json lists $url already; take it out of $file (FORK.md).")
+    elif grep -qxF "$app" <<< "$replaced_names"; then
+      problems+=("extra $app: $app is a replaced app (fork/app-overrides.json); an app is either replaced or added.")
+    elif grep -qxF "$app" <<< "$upstream_names"; then
+      problems+=("extra $app: upstream's apps.json has an app named $app already; two apps of one name cannot share apps/$app.")
+    fi
+    if [[ -n ${seen[$app]:-} ]]; then
+      problems+=("extra $app: $file names $app twice.")
+    fi
+    seen[$app]=1
+    if [[ ! $tag =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+      problems+=("extra $app ${tag:-(no branch)} is no release tag like v0.2.1; a branch or a commit is no pin.")
+    fi
+    lines+=("$app $url $tag")
+  done < <(jq -c '.[]' <<< "$json")
+  if ((${#problems[@]} > 0)); then
+    local p
+    for p in "${problems[@]}"; do echo "::error::$p"; done
+    return 1
+  fi
+  ((${#lines[@]} > 0)) && printf '%s\n' "${lines[@]}"
+  return 0
 }
 
 # Self-test: a good pair of facts, then one difference per case; each case names the difference it expects. Then the
@@ -364,7 +423,11 @@ selftest() {
     fi
     out=$(FACTS_DIR="$dir" compare "$img" "$ref" "$n" "$p" "$e" 2>&1)
     got=$?
-    if [[ $got -ne $want ]] || ! grep -qF -- "$expect" <<< "$out"; then
+    # A label with (alone) must fail with exactly its one error, so the case cannot pass on another difference.
+    if [[ $label == *"(alone)"* && $(grep -c '^::error::' <<< "$out") -ne 1 ]]; then
+      echo "FAIL image-checks selftest: $label: want exactly one error: $out"
+      rc=1
+    elif [[ $got -ne $want ]] || ! grep -qF -- "$expect" <<< "$out"; then
       echo "FAIL image-checks selftest: $label: exit $got, want $want with '$expect': $out"
       rc=1
     else
@@ -393,8 +456,8 @@ selftest() {
 1|sites/apps.txt differs: > hrms|[extra] an app more beside the extra app|stempelwerk|stempelwerk\nhrms
 1|bench version differs: > hrms 16.0.0|[extra] an app more in bench version beside the extra app|stempelwerk 0.2.1  ()|stempelwerk 0.2.1  ()\nhrms 16.0.0
 1|pip freeze differs: > tomli-w==1.2.0|[extra] a package more beside the extra app|six==1.17.0|six==1.17.0\ntomli-w==1.2.0
-1|extra app erpnext is in the reference already|[extra] extra app of upstream||
-1|extra app bankbote is a replaced app|[extra] extra app replaced||
+1|extra app erpnext is in the reference already|extra app of upstream (alone)||
+1|extra app bankbote is a replaced app|extra app replaced (alone)||
 1|extra app stempelwerk is named twice|[extra] extra app twice||
 1|no JSON array of apps with a version|[extra] extra app without version||
 1|no JSON array of apps with a version|[extra] extras no array||
@@ -411,6 +474,16 @@ EOT
   printf '[]\n' > "$dir/empty-extra.json"
   printf '[{"url":"https://github.com/encircle360-oss/bankbote","branch":"x"},{"url":"https://github.com/frappe/insights","branch":"y"}]\n' > "$dir/extra.json"
   printf '[{"replaces":"https://github.com/encircle360-oss/bankbote"},{"replaces":"https://github.com/encircle360-oss/steuerbote"}]\n' > "$dir/over.json"
+  printf '[{"url":"https://github.com/frappe/erpnext","branch":"v16.61.0"},{"url":"https://github.com/encircle360-oss/bankbote","branch":"v0.15.0"}]\n' > "$dir/up-apps.json"
+  printf '[{"url":"https://github.com/codeministry-io/stempelwerk","branch":"v0.2.1"}]\n' > "$dir/x-good.json"
+  printf '[{"url":"https://github.com/codeministry-io/erpnext","branch":"v0.1.0"}]\n' > "$dir/x-upname.json"
+  printf '[{"url":"https://github.com/codeministry-io/steuerbote","branch":"v0.1.0"}]\n' > "$dir/x-replaced.json"
+  printf '[{"url":"https://github.com/codeministry-io/stempelwerk","branch":"v0.2.1"},{"url":"https://github.com/other/stempelwerk","branch":"v0.2.1"}]\n' > "$dir/x-twice.json"
+  printf '[{"url":"https://github.com/frappe/erpnext","branch":"v16.61.0"}]\n' > "$dir/x-upurl.json"
+  printf '[{"url":"https://github.com/codeministry-io/stempelwerk","branch":"main"}]\n' > "$dir/x-branch.json"
+  printf '[{"url":"https://github.com/codeministry-io/frappe","branch":"v1.0.0"}]\n' > "$dir/x-frappe.json"
+  printf '      - name: Compare with the reference image\n        if: steps.plan.outputs.pins != %s || steps.plan.outputs.extras != %s && false\n' "'[]'" "'[]'" > "$dir/and-false.yml"
+  printf '      - name: Compare with the reference image\n        if: ${{ steps.plan.outputs.extras != %s || steps.plan.outputs.pins != %s }}\n' "'[]'" "'[]'" > "$dir/reversed.yml"
   printf '{"fields":[{"fieldname":"vat_transfer_accounts"}]}\n' > "$dir/dt/bankbote@v0.15.0.json"
   printf '{"fields":[{"fieldname":"taxation_type"}]}\n' > "$dir/dt/steuerbote@v0.16.0.json"
   cp "$dir/dt/bankbote@v0.15.0.json" "$dir/dt2/"; printf '{"fields":[{"fieldname":"taxation_years"}]}\n' > "$dir/dt2/steuerbote@v0.16.0.json"
@@ -451,6 +524,17 @@ EOT
 0|Ausstieg: offen (upstream v16.62.0-1, 2 zusaetzliche Apps)|extra-status: one added app upstream lacks|extra-status v16.62.0-1 $dir/apps.json $dir/extra.json
 0|runs for replaced or extra apps|compare-condition: the step Compare of fork-image.yml|compare-condition $workflow
 1|not for replaced or extra apps|compare-condition: a step Compare only for replaced apps|compare-condition $dir/pins-only.yml
+1|not for replaced or extra apps|compare-condition: the condition with && false added|compare-condition $dir/and-false.yml
+0|runs for replaced or extra apps|compare-condition: both terms in the other order, in \${{ }}|compare-condition $dir/reversed.yml
+0|stempelwerk https://github.com/codeministry-io/stempelwerk v0.2.1|extra-entries: one added app|extra-entries $dir/x-good.json $dir/up-apps.json $dir/over.json
+0||extra-entries: an empty list|extra-entries $dir/empty-extra.json $dir/up-apps.json $dir/over.json
+1|upstream's apps.json has an app named erpnext already|extra-entries: the name of an upstream app under another url|extra-entries $dir/x-upname.json $dir/up-apps.json $dir/over.json
+1|steuerbote is a replaced app|extra-entries: the name of a replaced app|extra-entries $dir/x-replaced.json $dir/up-apps.json $dir/over.json
+1|names stempelwerk twice|extra-entries: one app twice|extra-entries $dir/x-twice.json $dir/up-apps.json $dir/over.json
+1|lists https://github.com/frappe/erpnext already|extra-entries: an url of upstream|extra-entries $dir/x-upurl.json $dir/up-apps.json $dir/over.json
+1|main is no release tag|extra-entries: a branch instead of a tag|extra-entries $dir/x-branch.json $dir/up-apps.json $dir/over.json
+1|has an app named frappe already|extra-entries: frappe itself|extra-entries $dir/x-frappe.json $dir/up-apps.json $dir/over.json
+1|no JSON array|extra-entries: an object instead of an array|extra-entries $dir/object.json $dir/up-apps.json $dir/over.json
 EOT
   rm -rf "$dir"
   return "$rc"
@@ -461,11 +545,12 @@ cmd="${1:-}"
 case "$cmd" in
   compare) [[ $# -eq 5 ]] && compare "$@" ;;
   compare-condition) [[ $# -eq 1 ]] && compare-condition "$@" ;;
+  extra-entries) [[ $# -eq 3 ]] && extra-entries "$@" ;;
   overrides) [[ $# -eq 2 ]] && overrides "$@" ;;
   tag-free) [[ $# -eq 2 ]] && tag-free "$@" ;;
   no-branch) [[ $# -eq 2 ]] && no-branch "$@" ;;
   exit-status) [[ $# -eq 3 ]] && exit-status "$@" ;;
   extra-status) [[ $# -eq 3 ]] && extra-status "$@" ;;
   selftest) selftest ;;
-  *) echo "usage: $0 compare <image> <reference> <name> <pins> <extras> | compare-condition <workflow> | overrides <suffix> <file> | tag-free <image> <tag> | no-branch <url> <tag> | exit-status <release> <apps.json> <overrides> | extra-status <release> <apps.json> <extra-apps.json> | selftest" >&2; exit 2 ;;
+  *) echo "usage: $0 compare <image> <reference> <name> <pins> <extras> | compare-condition <workflow> | extra-entries <extra-apps.json> <apps.json> <app-overrides.json> | overrides <suffix> <file> | tag-free <image> <tag> | no-branch <url> <tag> | exit-status <release> <apps.json> <overrides> | extra-status <release> <apps.json> <extra-apps.json> | selftest" >&2; exit 2 ;;
 esac
