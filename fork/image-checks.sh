@@ -483,6 +483,7 @@ EOT
   printf '[{"url":"https://github.com/codeministry-io/stempelwerk","branch":"main"}]\n' > "$dir/x-branch.json"
   printf '[{"url":"https://github.com/codeministry-io/frappe","branch":"v1.0.0"}]\n' > "$dir/x-frappe.json"
   printf '      - name: Compare with the reference image\n        if: steps.plan.outputs.pins != %s || steps.plan.outputs.extras != %s && false\n' "'[]'" "'[]'" > "$dir/and-false.yml"
+  # shellcheck disable=SC2016 # ${{ }} is GitHub expression syntax written into the fixture, not a shell expansion
   printf '      - name: Compare with the reference image\n        if: ${{ steps.plan.outputs.extras != %s || steps.plan.outputs.pins != %s }}\n' "'[]'" "'[]'" > "$dir/reversed.yml"
   printf '{"fields":[{"fieldname":"vat_transfer_accounts"}]}\n' > "$dir/dt/bankbote@v0.15.0.json"
   printf '{"fields":[{"fieldname":"taxation_type"}]}\n' > "$dir/dt/steuerbote@v0.16.0.json"
