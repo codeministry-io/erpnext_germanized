@@ -156,8 +156,9 @@ eigenes Werkzeug. Der Fork hängt sie deshalb an upstreams Apps an und lässt al
 - **Endung:** Sie bleibt `ist`, solange `fork/app-overrides.json` Apps ersetzt. Ein Image nur mit angehängten Apps
   hieße `cm<n>` und wird ebenso verglichen.
 - **Im Betrieb zwei Schritte:** Das Image trägt die App, die Site bekommt sie erst, wenn cm-k8s-cluster sie in
-  `installApps` und `APPS` setzt (Spec 035, PR B). Das Kimai-Token liegt nie im Image oder im Cluster, nur im
-  Passwortfeld der Site.
+  `installApps` und `APPS` setzt (Spec 035, PR B). Kimai erreicht die App über `time.codeministry.io` in
+  `egressProxy.allowedHosts` des Egress-Proxys von cm-k8s-cluster. Das Kimai-Token liegt nie im Image oder im Cluster,
+  nur im Passwortfeld der Site.
 - **Rückweg:** in dieser Reihenfolge: Sicherung der Site, PR in cm-k8s-cluster ohne `stempelwerk` in `installApps`
   und `APPS`, auf das Wort des Inhabers `bash scripts/apps/erpnext-setup.sh uninstall-stempelwerk`, und nur danach,
   optional, das Image: hier `fork/extra-apps.json` wieder `[]`, das nächste `-ist<n+1>` auf der dann geltenden Basis
