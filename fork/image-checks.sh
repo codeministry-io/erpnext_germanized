@@ -110,7 +110,7 @@ compare() {
   [[ -n $v_ref && $v_ist == "$v_ref" ]] || problems+=("upstream version ${v_ist:-none} of the image, ${v_ref:-none} of the reference (label org.opencontainers.image.version)")
   [[ $name == *":$v_ref-"* ]] || problems+=("the name $name does not carry the upstream version $v_ref")
 
-  local bench_ist bench_ref d line
+  local bench_ist bench_ref d line have n
   bench_ist=$(part "$ist" 1); bench_ref=$(part "$ref" 1)
   [[ -n $bench_ist && -n $bench_ref ]] || problems+=("bench version gave nothing")
   d=$(diff <(grep -vE "^($replaced) " <<< "$bench_ref") <(grep -vE "^($replaced|$added) " <<< "$bench_ist") | grep '^[<>]' || true)
@@ -124,11 +124,17 @@ compare() {
       problems+=("extra app $app is in the reference already")
     fi
     [[ $(grep -cxF "$app" <<< "$(part "$ist" 2)") -eq 1 ]] || problems+=("extra app $app is not once in sites/apps.txt")
-    line=$(grep -E "^$app " <<< "$bench_ist" || true)
+    # bench version prints "<app> <version> <branch or commit>", for an app without .git "<app> <version>  ()";
+    # the second field is the version.
+    line=$(grep -E "^$app( |$)" <<< "$bench_ist" || true)
+    n=$(grep -c . <<< "$line")
+    have=$(awk '{print $2}' <<< "$line")
     if [[ -z $line ]]; then
       problems+=("extra app $app is missing in bench version")
-    elif [[ $line != "$app ${want[$app]}" ]]; then
-      problems+=("bench version names $(paste -sd ';' - <<< "$line"), the extra apps want $app ${want[$app]}")
+    elif [[ $n -ne 1 ]]; then
+      problems+=("bench version names $app $n times")
+    elif [[ $have != "${want[$app]}" ]]; then
+      problems+=("bench version names $app $have, the extra apps want $app ${want[$app]}")
     fi
     grep -qE "/apps/$app$" <<< "$(part "$ist" 3)" || problems+=("extra app $app has no editable line in pip freeze")
   done
