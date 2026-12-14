@@ -123,8 +123,8 @@ ersetzt er auf demselben Weg Automatisierungsbote (Abschnitt „Automatisierungs
   `taxation_years` bei Steuerbote, `base_url` des neuen DocTypes Automation Delivery Target bei Automatisierungsbote):
   `Ausstieg Ist: <app> <tag> in upstream <release>: <feld> erfuellt|offen` (`fork/image-checks.sh exit-status`).
   Fehlt ein neuer DocType im Release (GitHub antwortet 404), heisst das `offen`; jede andere unlesbare Datei endet mit
-  einem Fehler. Die Probe `erpnext-ist-image.sh upstream` in cm-k8s-cluster liest dasselbe, kennt aber bisher nur
-  Bankbote und Steuerbote.
+  einem Fehler. Die Probe `erpnext-ist-image.sh upstream` in cm-k8s-cluster liest dasselbe fuer alle drei Apps
+  (seit cm-k8s-cluster#579).
 - **Wann sie entfallen:** eine einzelne App, wenn ihre Zeile `erfuellt` ist (ihren Eintrag aus
   `fork/app-overrides.json` nehmen); alle, wenn alle `erfuellt` sind. Dann wechselt der Betrieb nach einem lokalen
   Beleg auf das upstream-Image, und hier werden `fork/app-overrides.json` geleert, `fork/image-suffix`,
