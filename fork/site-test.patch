@@ -1,5 +1,5 @@
 diff --git a/tests/site/run.sh b/tests/site/run.sh
-index cbf78a3..11c5d90 100755
+index cbf78a3..b215c5d 100755
 --- a/tests/site/run.sh
 +++ b/tests/site/run.sh
 @@ -32,4 +32,29 @@ here=$(cd "$(dirname "$0")" && pwd)
@@ -42,7 +42,37 @@ index cbf78a3..11c5d90 100755
 +	jq -e --arg version "$(pinned_version https://github.com/encircle360-oss/bankbote)" '.app == "bankbote" and .version == $version' <<<"$ping" >/dev/null ||
  		fail "bankbote.api.ping answered $ping, not the version of the pinned tag $release"
  	jq -e '(.bank_transaction_fields | index("bankbote_end_to_end_id")) != null and (.bank_transaction_fields | index("bankbote_paypal_bank_reference_id")) != null' <<<"$ping" >/dev/null ||
-@@ -696,7 +721,7 @@ if [[ " ${names[*]} " == *" banking "* ]]; then
+@@ -263,5 +288,13 @@ fi
+ # three roles and the custom field automation_decision on Journal Entry, Payment Entry and Purchase Invoice on install and on every
+ # migrate (automatisierungsbote/install.py). The app is optional, so the test removes it again at its end.
+-readonly AUTOMATISIERUNGSBOTE_DOCTYPES='["Automation Company Settings","Automation Decision","Automation Decision Check","Automation Rule","Automation Rule Condition","Bank Posting Settings","Bank Posting Stop Counterparty"]'
++AUTOMATISIERUNGSBOTE_DOCTYPES='["Automation Company Settings","Automation Decision","Automation Decision Check","Automation Rule","Automation Rule Condition","Bank Posting Settings","Bank Posting Stop Counterparty"]'
++# Fork codeministry-io/erpnext_germanized only (fork/site-test.patch): Automatisierungsbote replaced by the tag of its
++# fork (fork/app-overrides.json, cm-k8s-cluster spec 037) brings the DocType Automation Delivery Target of its delivery
++# action, which upstream's release does not have yet.
++if [[ -s "$overrides_json" ]] &&
++	jq -e 'any(.[]; .replaces == "https://github.com/encircle360-oss/automatisierungsbote")' "$overrides_json" >/dev/null; then
++	AUTOMATISIERUNGSBOTE_DOCTYPES=$(jq -c '. + ["Automation Delivery Target"] | sort' <<<"$AUTOMATISIERUNGSBOTE_DOCTYPES")
++fi
++readonly AUTOMATISIERUNGSBOTE_DOCTYPES
+ readonly AUTOMATISIERUNGSBOTE_REPORTS='["Automatic Postings by Month","Open Money in Transit","Rule Register","Shadow Comparison"]'
+ readonly AUTOMATISIERUNGSBOTE_PRINT_FORMATS='["Rule Sheet"]'
+@@ -292,11 +325,11 @@ automatisierungsbote_parts() {
+ if [[ " ${names[*]} " == *" automatisierungsbote "* ]]; then
+ 	step "Automatisierungsbote: its version, DocTypes, reports, print format, roles, workspace and the field automation_decision"
+-	release=$(jq -r '.[] | select(.url == "https://github.com/encircle360-oss/automatisierungsbote") | .branch' "$apps_json")
++	release=$(pinned_tag https://github.com/encircle360-oss/automatisierungsbote)
+ 	# bench execute prints a string it returns without its quotes.
+ 	version=$(bench_output --site "$SITE" execute frappe.db.get_value \
+ 		--args '["Installed Application", {"app_name": "automatisierungsbote"}, "app_version"]' | tail -n 1)
+-	[[ "$version" == "${release#v}" ]] ||
++	[[ "$version" == "$(pinned_version https://github.com/encircle360-oss/automatisierungsbote)" ]] ||
+ 		fail "$SITE has Automatisierungsbote in the version $version, not the one of the pinned tag $release"
+-	echo "$SITE has Automatisierungsbote ${release#v}"
++	echo "$SITE has Automatisierungsbote $version"
+ 	parts=$(automatisierungsbote_parts) || fail "the parts of Automatisierungsbote on $SITE could not be read"
+ 	expected=$(printf '%s\n' "$AUTOMATISIERUNGSBOTE_DOCTYPES" "$AUTOMATISIERUNGSBOTE_REPORTS" \
+@@ -696,7 +729,7 @@ if [[ " ${names[*]} " == *" banking "* ]]; then
  	echo "the backend answers the ping and serves the login page"
  	if [[ " ${names[*]} " == *" bankbote "* ]]; then
 -		release=$(jq -r '.[] | select(.url == "https://github.com/encircle360-oss/bankbote") | .branch' "$apps_json")
