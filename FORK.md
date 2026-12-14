@@ -77,17 +77,19 @@ Der Default-Branch ist `fork`. `main` bleibt ein unveränderter Spiegel von upst
 - **Branch `insights-probe`:** die Testimages `-insights-probe.<n>` vom 2026-11-25 und die Vorlage für den späteren
   Upstream-PR mit Insights. Der Betrieb nutzt ihn nicht mehr.
 
-## Ersetzte Apps (Ist-Versteuerung, cm-k8s-cluster Spec 033)
+## Ersetzte Apps (Ist-Versteuerung, cm-k8s-cluster Spec 033; Lieferaktion, Spec 037)
 
 Der Betrieb braucht Bankbote und Steuerbote mit der Ist-Versteuerung, bevor ein upstream-Release sie trägt. Der Fork
-ersetzt deshalb diese zwei Apps von upstreams `apps.json` und lässt alles andere, wie upstream es baut.
+ersetzt deshalb diese zwei Apps von upstreams `apps.json` und lässt alles andere, wie upstream es baut. Seit Spec 037
+ersetzt er auf demselben Weg Automatisierungsbote (Abschnitt „Automatisierungsbote“ unten).
 
 - **Pins:** `fork/app-overrides.json` nennt je App, was sie ersetzt (`replaces`, die URL bei encircle360-oss), die URL
   des Forks, einen annotierten Tag dort (`branch`, Form `v<release>-ist.<n>` auf dem Release, auf dem der Zweig
-  aufsetzt) und `version` (`__version__` der App an diesem Tag). Heute `codeministry-io/bankbote` `v0.14.1-ist.2` und
-  `codeministry-io/steuerbote` `v0.16.1-ist.6`. Ein Tag wird nie verschoben; ein neuer Stand ist ein neuer Tag
-  `-ist.<n+1>` und ein PR auf diese Datei. Ein Zweigname oder ein Commit ist kein Pin, und ein Zweig mit dem Namen des
-  Tags hält den Lauf an (`bench get-app --branch` nähme ihn statt des Tags). Die Datei ist ein JSON-Array.
+  aufsetzt) und `version` (`__version__` der App an diesem Tag). Heute `codeministry-io/bankbote` `v0.14.1-ist.2`,
+  `codeministry-io/steuerbote` `v0.16.1-ist.6` und `codeministry-io/automatisierungsbote` `v0.11.3-ist.1`. Ein Tag
+  wird nie verschoben; ein neuer Stand ist ein neuer Tag `-ist.<n+1>` und ein PR auf diese Datei. Ein Zweigname oder
+  ein Commit ist kein Pin, und ein Zweig mit dem Namen des Tags hält den Lauf an (`bench get-app --branch` nähme ihn
+  statt des Tags). Die Datei ist ein JSON-Array.
 - **Suffix:** `fork/image-suffix` sagt `ist`. Ersetzt die Datei Apps, muss das Suffix `ist` sein und umgekehrt, sonst
   baut der Lauf nicht. Das Image trägt URL, Tag, Commit und Version je App im Label `io.codeministry.erpnext.app-pins`,
   weil `bench version` keinen Commit zeigt.
@@ -104,8 +106,9 @@ ersetzt deshalb diese zwei Apps von upstreams `apps.json` und lässt alles ander
   der App auf das neue Release heben und einen neuen Tag setzen.
 - **Vergleich vor dem Push:** Nach dem Site-Test vergleicht `fork/image-checks.sh compare` das Image mit dem
   upstream-Image derselben Version: dieselbe upstream-Version (Label `org.opencontainers.image.version`), `bench
-  version` und `sites/apps.txt` gleich ausser bankbote und steuerbote, `pip freeze` gleich ausserhalb ihrer Einträge,
-  beide Felder der Ist-Versteuerung da. Nur bankbote und steuerbote dürfen ersetzt sein. Jede Abweichung endet mit
+  version` und `sites/apps.txt` gleich ausser den ersetzten Apps, `pip freeze` gleich ausserhalb ihrer Einträge, das
+  Feld jeder ersetzten App da (`FIELDS`, nur für die ersetzten). Nur bankbote, steuerbote und automatisierungsbote
+  dürfen ersetzt sein (`ALLOWED`). Jede Abweichung endet mit
   `compare <image> against <reference>: <abweichung>`, ohne Image und ohne Git-Tag. Der Planungsschritt führt vorher
   `fork/image-checks.sh selftest` aus, der jede dieser Abweichungen an Fixtures rot belegt.
 - **Kein Überschreiben:** Steht der geplante Tag schon in der Registry (ein früherer Lauf pushte, aber setzte keinen
@@ -116,15 +119,40 @@ ersetzt deshalb diese zwei Apps von upstreams `apps.json` und lässt alles ander
   `fork-image.yml`, das neue `-ist`-Image besteht den Vergleich vor dem Push oder geht nicht hinaus, und der Betrieb
   nimmt es per Renovate. Hält der Betrieb die Basis an, wird der Workflow wieder abgeschaltet.
 - **Erkennung:** Der Job „Check whether the fork can go“ schreibt je ersetzter App, ob upstreams neuestes Release sie auf
-  einem Tag pinnt, dessen DocType das Feld der Ist-Versteuerung trägt (`vat_transfer_accounts` bei Bankbote,
-  `taxation_years` bei Steuerbote): `Ausstieg Ist: <app> <tag> in upstream <release>: <feld> erfuellt|offen`
-  (`fork/image-checks.sh exit-status`). Die Probe `erpnext-ist-image.sh upstream` in cm-k8s-cluster liest dasselbe.
-- **Wann sie entfallen:** wenn beide `erfuellt` sind. Dann wechselt der Betrieb nach einem lokalen Beleg auf das
-  upstream-Image, und hier werden `fork/app-overrides.json` geleert, `fork/image-suffix`, `fork/site-test.patch` und
-  `fork/containerfile.patch` entfernt.
+  einem Tag pinnt, dessen DocType das Feld ihres Beitrags trägt (`vat_transfer_accounts` bei Bankbote,
+  `taxation_years` bei Steuerbote, `base_url` des neuen DocTypes Automation Delivery Target bei Automatisierungsbote):
+  `Ausstieg Ist: <app> <tag> in upstream <release>: <feld> erfuellt|offen` (`fork/image-checks.sh exit-status`).
+  Fehlt ein neuer DocType im Release (GitHub antwortet 404), heisst das `offen`; jede andere unlesbare Datei endet mit
+  einem Fehler. Die Probe `erpnext-ist-image.sh upstream` in cm-k8s-cluster liest dasselbe fuer alle drei Apps
+  (seit cm-k8s-cluster#579).
+- **Wann sie entfallen:** eine einzelne App, wenn ihre Zeile `erfuellt` ist (ihren Eintrag aus
+  `fork/app-overrides.json` nehmen); alle, wenn alle `erfuellt` sind. Dann wechselt der Betrieb nach einem lokalen
+  Beleg auf das upstream-Image, und hier werden `fork/app-overrides.json` geleert, `fork/image-suffix`,
+  `fork/site-test.patch` und `fork/containerfile.patch` entfernt.
 - **Rückweg im Betrieb:** auf das upstream-Image derselben oder einer neueren Version per Revert-PR in cm-k8s-cluster,
   Sicherung davor (`apps/services/erpnext/README.md` § Ist-Image dort). Die Tabellen der Ist-Versteuerung bleiben dabei in
   der Datenbank, ihre DocTypes und Felder entfernt `bench migrate`; ein zweiter Hinweg stellt sie wieder her.
+
+### Automatisierungsbote (Lieferaktion, cm-k8s-cluster Spec 037)
+
+Die Lieferaktion des Boten (Auslöser „neuer Kontoauszug“, Aktion „Datei per HTTP an ein Lieferziel senden“, DocType
+Automation Delivery Target) wird im ERPNext des Betriebs geprüft, bevor ein PR an encircle360-oss/automatisierungsbote
+geht (Spec 037, Entscheidung des Inhabers vom 2026-12-14). Das Ist-Image ersetzt die App deshalb wie Bankbote und
+Steuerbote.
+
+- **Pin:** `codeministry-io/automatisierungsbote` `v0.11.3-ist.1`, Stand des Zweigs `delivery-action` (Commit
+  38cf25c), der auf dem Release v0.11.3 aufsetzt, das upstream pinnt. `version` ist `0.11.4.dev0`, die
+  Entwicklungsversion, die der Zweig von main mitbringt; der Tag nennt das Release, auf dem er aufsetzt, nicht die
+  Version (wie `v0.14.0-ist.1` von Bankbote mit 0.14.1.dev0). Hebt upstream den Boten auf ein neueres Release, greift
+  die Sperre; dann den Zweig darauf heben und `v<release>-ist.1` setzen.
+- **Site-Test:** `fork/site-test.patch` erwartet die Version aus `fork/app-overrides.json` und, solange der Bote
+  ersetzt ist, den DocType Automation Delivery Target zusätzlich zu denen von upstreams Release.
+- **Wann er entfällt:** wenn ein upstream-Release die Lieferaktion trägt (`base_url ... erfuellt`), oder wenn der
+  Inhaber die Prüfung beendet. Dann seinen Eintrag aus `fork/app-overrides.json` nehmen; Bankbote und Steuerbote
+  bleiben unberührt. Die Zeilen des Boten in `fork/site-test.patch` wirken ohne den Eintrag nicht und gehen mit der
+  nächsten Erneuerung des Patches (trägt upstreams Site-Test den DocType, passt der Patch nicht mehr). Lieferziele, die
+  der Betrieb angelegt hat, vorher in der Site löschen: ein Boten-Stand ohne den DocType räumt ihre Geheimnisse nicht
+  von selbst weg.
 
 ## Angehängte Apps (Stempelwerk, cm-k8s-cluster Spec 035)
 

@@ -111,7 +111,8 @@ jobs:
           fi
 
           # The apps the fork replaces (fork/app-overrides.json, today Bankbote and Steuerbote from the branches
-          # feat/ist-versteuerung of their forks for cm-k8s-cluster spec 033). Each entry names the app of upstream it
+          # feat/ist-versteuerung of their forks for cm-k8s-cluster spec 033, and Automatisierungsbote from the branch
+          # delivery-action of its fork for spec 037). Each entry names the app of upstream it
           # replaces, the url of the fork, an annotated tag there and the __version__ of the app at that tag. Like the
           # extra apps, they go only into the runner's copy, after upstream's apps.json passed its own validation,
           # which refuses a fork url with such a tag; each takes the place of the app it replaces.
@@ -425,9 +426,9 @@ jobs:
         # takes a new image like any patch under apps/ of cm-k8s-cluster, so nobody compares it by hand before it goes live: the run does,
         # before the push. Against the reference image (the upstream image at the pin, whose pip freeze constrained
         # the build), with fork/image-checks.sh compare: the same upstream version (label org.opencontainers.image.version of
-        # the reference), bench version and sites/apps.txt equal apart from the replaced apps (only bankbote and
-        # steuerbote may be replaced), pip freeze equal outside their entries, and both fields of the replaced apps
-        # present; the added apps of the label extra-apps in sites/apps.txt, bench version and pip freeze with exactly
+        # the reference), bench version and sites/apps.txt equal apart from the replaced apps (only those of ALLOWED in
+        # fork/image-checks.sh may be replaced), pip freeze equal outside their entries, and the field of each replaced
+        # app present; the added apps of the label extra-apps in sites/apps.txt, bench version and pip freeze with exactly
         # their version and nothing else. Any difference ends the run here, so neither the image nor the git tag
         # cm/<tag> is published.
         if: steps.plan.outputs.pins != '[]' || steps.plan.outputs.extras != '[]'

@@ -10,5 +10,11 @@
     "url": "https://github.com/codeministry-io/steuerbote",
     "branch": "v0.16.1-ist.6",
     "version": "0.16.1"
+  },
+  {
+    "replaces": "https://github.com/encircle360-oss/automatisierungsbote",
+    "url": "https://github.com/codeministry-io/automatisierungsbote",
+    "branch": "v0.11.3-ist.1",
+    "version": "0.11.4.dev0"
   }
 ]

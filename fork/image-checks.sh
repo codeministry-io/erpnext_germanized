@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Only in the fork codeministry-io/erpnext_germanized: the checks fork-image.yml runs for images that replace apps
-# (cm-k8s-cluster spec 033) or add apps (fork/extra-apps.json, cm-k8s-cluster spec 035). cm-k8s-cluster takes a new -ist image through Renovate like any patch under apps/, so
+# (cm-k8s-cluster spec 033, Automatisierungsbote since spec 037) or add apps (fork/extra-apps.json, cm-k8s-cluster spec 035). cm-k8s-cluster takes a new -ist image through Renovate like any patch under apps/, so
 # nobody compares it by hand before it goes live; the run does, before the push (ISC-421).
 #
 #   bash fork/image-checks.sh compare <image> <reference> <name> <pins> <extras>   exit 1 with one ::error:: line per
@@ -22,19 +22,25 @@
 # io.codeministry.erpnext.extra-apps (each entry with app and version; either may be [], not both). Equal means: the
 # upstream version (label org.opencontainers.image.version of the reference against that of the image without
 # -ist<n> or -cm<n>), bench version and sites/apps.txt apart from the replaced and the added apps, pip freeze outside
-# their entries, and, when apps are replaced, both fields of the replaced apps present. Only bankbote and steuerbote
+# their entries, and the field (FIELDS) of each replaced app present. Only bankbote, steuerbote and automatisierungsbote
 # may be replaced; any other app in <pins> is a difference too. Each added app stands once in sites/apps.txt, in bench
 # version with exactly its version and with its editable line in pip freeze; it may be neither a replaced app nor one
 # of the reference.
 # Seams of the self-test: FACTS_DIR=<dir> reads the facts of an image from <dir>/<image with / : @ as _>.facts instead of
 # docker; PUBLISHED=<file> lists published image refs instead of asking GHCR; INSPECT=<command> stands in for
-# docker buildx imagetools inspect; HEADS=<file> lists "<url> <branch>" instead of git ls-remote; DOCTYPES=<dir> holds <app>@<tag>.json instead of the DocType files on GitHub.
+# docker buildx imagetools inspect; HEADS=<file> lists "<url> <branch>" instead of git ls-remote; DOCTYPES=<dir> holds <app>@<tag>.json instead of the DocType files on GitHub,
+# and <app>@<tag>.absent for a file GitHub answers with 404.
 set -uo pipefail
 
-ALLOWED=(bankbote steuerbote)
+ALLOWED=(bankbote steuerbote automatisierungsbote)
+# Per replaced app the field its contribution adds: "<DocType file under apps/> <field> [new]". The first part of the
+# path is the app. new means the DocType itself is part of the contribution (Automation Delivery Target of the delivery
+# action, cm-k8s-cluster spec 037), so a release of upstream without the file does not carry it yet (exit-status);
+# without new a missing file stays an error, since the DocType should be there.
 FIELDS=(
   "bankbote/bankbote/bankbote_reconciliation/doctype/reconciliation_settings/reconciliation_settings.json vat_transfer_accounts"
   "steuerbote/steuerbote/steuerbote/doctype/vat_return_settings/vat_return_settings.json taxation_years"
+  "automatisierungsbote/automatisierungsbote/automatisierungsbote/doctype/automation_delivery_target/automation_delivery_target.json base_url new"
 )
 
 # facts <image>: sections separated by ---: the version label, bench version, sites/apps.txt, pip freeze, and one line
@@ -56,7 +62,7 @@ facts() {
   echo ---
   local spec path field n
   for spec in "${FIELDS[@]}"; do
-    read -r path field <<< "$spec"
+    read -r path field _ <<< "$spec"
     n=$(docker run --rm --platform linux/arm64 --entrypoint cat "$1" "/home/frappe/frappe-bench/apps/$path" 2> /dev/null \
       | jq --arg f "$field" '[.fields[]? | select(.fieldname == $f)] | length' 2> /dev/null)
     echo "$field ${n:-0}"
@@ -156,14 +162,17 @@ compare() {
   d=$(diff <(echo "$pip_ref") <(echo "$pip_ist") | grep '^[<>]' || true)
   [[ -z $d ]] || problems+=("pip freeze differs: $(paste -sd ';' - <<< "$d")")
 
-  # The fields of the Ist contribution belong to the replaced apps; an image with extra apps only has none to carry.
-  local fields=0 field n result
+  # The field of each replaced app (FIELDS) carries its contribution; the field of an app that is not replaced is not
+  # demanded, and an image with extra apps only has none to carry.
+  local fields=0 wanted=0 field n result spec
   if ((${#apps[@]} > 0)) || jq -e 'length > 0' <<< "$pins" > /dev/null; then
-    while read -r field n; do
-      [[ -z $field ]] && continue
+    for spec in "${FIELDS[@]}"; do
+      [[ " ${apps[*]:-} " == *" ${spec%%/*} "* ]] || continue
+      read -r _ field _ <<< "$spec"
+      wanted=$((wanted + 1))
+      n=$(part "$ist" 4 | awk -v f="$field" '$1 == f {print $2; exit}')
       if [[ ${n:-0} -ge 1 ]]; then fields=$((fields + 1)); else problems+=("field $field missing"); fi
-    done < <(part "$ist" 4)
-    [[ $fields -eq ${#FIELDS[@]} ]] || [[ ${#problems[@]} -gt 0 ]] || problems+=("fields $fields of ${#FIELDS[@]}")
+    done
     result="equal outside ${replaced//|/ and }"
   else
     result="equal outside no replaced app"
@@ -172,7 +181,7 @@ compare() {
     result+=", extra $(for app in "${extra_apps[@]}"; do printf '%s %s\n' "$app" "${want[$app]}"; done | paste -sd ',' - | sed 's/,/, /g')"
   fi
   if ((${#apps[@]} > 0)) || jq -e 'length > 0' <<< "$pins" > /dev/null; then
-    result+=", fields $fields of ${#FIELDS[@]}"
+    result+=", fields $fields of $wanted"
   fi
 
   if ((${#problems[@]} > 0)); then
@@ -263,11 +272,12 @@ extra-status() {
 }
 
 # exit-status <release> <apps.json of that release> <fork/app-overrides.json>: for each replaced app, the tag upstream's
-# release pins and whether the DocType file of the app at that tag carries the field of the Ist contribution (FIELDS):
-# "erfuellt" or "offen", one line each and a last line for all (cm-k8s-cluster spec 033, ISC-415). The probe upstream
-# of cm-k8s-cluster reads the same and must agree.
+# release pins and whether the DocType file of the app at that tag carries the field of its contribution (FIELDS):
+# "erfuellt" or "offen", one line each and a last line for all (cm-k8s-cluster spec 033, ISC-415). A DocType that is
+# itself new (FIELDS with new) and that GitHub answers with 404 is "offen"; any other unreadable file stops with an
+# error. The probe upstream of cm-k8s-cluster reads the same and must agree.
 exit-status() {
-  local release="$1" apps_json="$2" overrides="$3" all=erfuellt entry replaces app pin spec path field json state
+  local release="$1" apps_json="$2" overrides="$3" all=erfuellt entry replaces app pin spec path field kind json state code body
   if [[ ! -s $overrides ]] || ! jq -e 'type == "array" and length > 0' "$overrides" > /dev/null 2>&1; then
     echo "Ausstieg Ist: keine ersetzte App in $overrides"
     return 0
@@ -277,16 +287,26 @@ exit-status() {
     pin=$(jq -r --arg u "$replaces" '[.[] | select(.url == $u) | .branch][0] // empty' "$apps_json")
     spec=""
     for s2 in "${FIELDS[@]}"; do [[ $s2 == "$app/"* ]] && spec=$s2; done
-    read -r path field <<< "$spec"
+    path="" field="" kind=""
+    read -r path field kind <<< "$spec"
     state=offen
     if [[ -n $pin && -n $spec ]]; then
-      if [[ -n ${DOCTYPES:-} ]]; then json=$(cat "$DOCTYPES/$app@$pin.json" 2> /dev/null)
-      else json=$(curl -fsSL -m 60 "https://raw.githubusercontent.com/encircle360-oss/$app/$pin/${path#*/}" 2> /dev/null); fi
-      if [[ -z $json ]]; then
+      json="" code=""
+      if [[ -n ${DOCTYPES:-} ]]; then
+        if [[ -e $DOCTYPES/$app@$pin.absent ]]; then code=404; else json=$(cat "$DOCTYPES/$app@$pin.json" 2> /dev/null); fi
+      else
+        body=$(mktemp)
+        code=$(curl -sSL -m 60 -o "$body" -w '%{http_code}' "https://raw.githubusercontent.com/encircle360-oss/$app/$pin/${path#*/}" 2> /dev/null)
+        [[ $code == 200 ]] && json=$(cat "$body")
+        rm -f "$body"
+      fi
+      if [[ -z $json && ! ($code == 404 && $kind == new) ]]; then
         echo "::error::the DocType file of $app at $pin is not readable"
         return 1
       fi
-      [[ $(jq --arg f "$field" '[.fields[]? | select(.fieldname == $f)] | length' <<< "$json") -ge 1 ]] && state=erfuellt
+      if [[ -n $json && $(jq --arg f "$field" '[.fields[]? | select(.fieldname == $f)] | length' <<< "$json") -ge 1 ]]; then
+        state=erfuellt
+      fi
     fi
     [[ $state == offen ]] && all=offen
     echo "Ausstieg Ist: $app ${pin:-(nicht in apps.json)} in upstream $release: ${field:-?} $state"
@@ -394,15 +414,32 @@ selftest() {
       '-e /home/frappe/frappe-bench/apps/bankbote' '# Editable install with no version control (stempelwerk==0.2.1)' \
       '-e /home/frappe/frappe-bench/apps/stempelwerk' 'holidays==0.109' 'six==1.17.0' --- 'vat_transfer_accounts 0' 'taxation_years 0'
   }
+  # Upstream's image and the image with Automatisierungsbote replaced as well (cm-k8s-cluster spec 037): the facts of a
+  # real image carry one line per field of FIELDS, so these do too.
+  good_ref_bot() {
+    printf '%s\n' v16.61.0-28 --- 'automatisierungsbote 0.11.3' 'bankbote 0.14.0' 'erpnext 16.61.0' 'frappe 16.61.0' 'steuerbote 0.16.0' --- \
+      automatisierungsbote bankbote erpnext frappe steuerbote --- '# Editable install with no version control (automatisierungsbote==0.11.3)' \
+      '-e /home/frappe/frappe-bench/apps/automatisierungsbote' '# Editable install with no version control (bankbote==0.14.0)' \
+      '-e /home/frappe/frappe-bench/apps/bankbote' 'holidays==0.109' 'six==1.17.0' --- 'vat_transfer_accounts 0' 'taxation_years 0' 'base_url 0'
+  }
+  good_bot() {
+    printf '%s\n' 16.61.0-28-ist9 --- 'automatisierungsbote 0.11.4.dev0' 'bankbote 0.14.1.dev0' 'erpnext 16.61.0' 'frappe 16.61.0' 'steuerbote 0.16.0' --- \
+      automatisierungsbote bankbote erpnext frappe steuerbote --- '# Editable install with no version control (automatisierungsbote==0.11.4.dev0)' \
+      '-e /home/frappe/frappe-bench/apps/automatisierungsbote' '# Editable install with no version control (bankbote==0.14.1.dev0)' \
+      '-e /home/frappe/frappe-bench/apps/bankbote' 'holidays==0.109' 'six==1.17.0' --- 'vat_transfer_accounts 1' 'taxation_years 1' 'base_url 1'
+  }
+  local pins_bot='[{"app":"bankbote"},{"app":"steuerbote"},{"app":"automatisierungsbote"}]'
   local extra='[{"app":"stempelwerk","version":"0.2.1"}]'
   local want expect label old new out got gen
   # Each case replaces the line <old> of the good facts of the image by <new> (awk turns \n into a line break; an empty
   # <new> drops the line). A label with [extra] starts from the image with the extra app, one with [cm] from the image
-  # with the extra app only.
+  # with the extra app only, one with [bot] from upstream's image and the image with Automatisierungsbote replaced too.
   while IFS='|' read -r want expect label old new; do
-    good_ref > "$dir/$(tr '/:@' '___' <<< "$ref").facts"
+    if [[ $label == *"[bot]"* ]]; then good_ref_bot; else good_ref; fi > "$dir/$(tr '/:@' '___' <<< "$ref").facts"
     gen=good_ist
     local p="$pins" e='[]' n="$name"
+    [[ $label == *"[bot]"* ]] && gen=good_bot && p=$pins_bot
+    [[ $label == *"not pinned"* ]] && p=$pins
     [[ $label == *"[extra]"* ]] && gen=good_extra && e=$extra
     [[ $label == *"[cm]"* ]] && gen=good_cm && e=$extra && p='[]' && n=ghcr.io/x/erp:16.61.0-28-cm9
     "$gen" | awk -v o="$old" -v n="$new" 'o != "" && $0 == o {if (n != "") print n; next} {print}' \
@@ -461,6 +498,12 @@ selftest() {
 1|extra app stempelwerk is named twice|[extra] extra app twice||
 1|no JSON array of apps with a version|[extra] extra app without version||
 1|no JSON array of apps with a version|[extra] extras no array||
+0|equal outside bankbote and steuerbote and automatisierungsbote, fields 3 of 3|[bot] equal apart from the three replaced apps||
+1|field base_url missing|[bot] the field of the replaced Automatisierungsbote missing (alone)|base_url 1|base_url 0
+1|field base_url missing|[bot] no line for the field of the replaced Automatisierungsbote (alone)|base_url 1|
+1|field vat_transfer_accounts missing|[bot] the field of Bankbote missing beside Automatisierungsbote (alone)|vat_transfer_accounts 1|vat_transfer_accounts 0
+1|bench version differs: < automatisierungsbote 0.11.3;> automatisierungsbote 0.11.4.dev0|[bot] Automatisierungsbote changed, but not pinned||
+0|equal outside bankbote and steuerbote, fields 2 of 2|the field of an app that is not replaced is not demanded|taxation_years 1|taxation_years 1\nbase_url 0
 EOT
   # The step Compare of fork-image.yml runs for replaced or extra apps, not only for replaced ones.
   local workflow
@@ -474,6 +517,9 @@ EOT
   printf '[]\n' > "$dir/empty-extra.json"
   printf '[{"url":"https://github.com/encircle360-oss/bankbote","branch":"x"},{"url":"https://github.com/frappe/insights","branch":"y"}]\n' > "$dir/extra.json"
   printf '[{"replaces":"https://github.com/encircle360-oss/bankbote"},{"replaces":"https://github.com/encircle360-oss/steuerbote"}]\n' > "$dir/over.json"
+  printf '[{"url":"https://github.com/encircle360-oss/bankbote","branch":"v0.15.0"},{"url":"https://github.com/encircle360-oss/steuerbote","branch":"v0.16.0"},{"url":"https://github.com/encircle360-oss/automatisierungsbote","branch":"v0.11.3"}]\n' > "$dir/apps3.json"
+  printf '[{"replaces":"https://github.com/encircle360-oss/bankbote"},{"replaces":"https://github.com/encircle360-oss/steuerbote"},{"replaces":"https://github.com/encircle360-oss/automatisierungsbote"}]\n' > "$dir/over3.json"
+  printf '[{"replaces":"https://github.com/encircle360-oss/automatisierungsbote"}]\n' > "$dir/over-bot.json"
   printf '[{"url":"https://github.com/frappe/erpnext","branch":"v16.61.0"},{"url":"https://github.com/encircle360-oss/bankbote","branch":"v0.15.0"}]\n' > "$dir/up-apps.json"
   printf '[{"url":"https://github.com/codeministry-io/stempelwerk","branch":"v0.2.1"}]\n' > "$dir/x-good.json"
   printf '[{"url":"https://github.com/codeministry-io/erpnext","branch":"v0.1.0"}]\n' > "$dir/x-upname.json"
@@ -488,6 +534,10 @@ EOT
   printf '{"fields":[{"fieldname":"vat_transfer_accounts"}]}\n' > "$dir/dt/bankbote@v0.15.0.json"
   printf '{"fields":[{"fieldname":"taxation_type"}]}\n' > "$dir/dt/steuerbote@v0.16.0.json"
   cp "$dir/dt/bankbote@v0.15.0.json" "$dir/dt2/"; printf '{"fields":[{"fieldname":"taxation_years"}]}\n' > "$dir/dt2/steuerbote@v0.16.0.json"
+  # The DocType of the delivery targets is not in upstream's release yet: GitHub answers 404, the seam is <app>@<tag>.absent.
+  : > "$dir/dt/automatisierungsbote@v0.11.3.absent"
+  printf '{"fields":[{"fieldname":"title"},{"fieldname":"base_url"}]}\n' > "$dir/dt2/automatisierungsbote@v0.11.3.json"
+  mkdir -p "$dir/dt404"; : > "$dir/dt404/bankbote@v0.15.0.absent"; cp "$dir/dt2/steuerbote@v0.16.0.json" "$dir/dt404/"
   # shellcheck disable=SC2016 # the fake commands expand $1 when they run, not here
   printf '#!/usr/bin/env bash\necho "ERROR: $1: not found"; exit 1\n' > "$dir/inspect-missing"
   printf '#!/usr/bin/env bash\necho "ERROR: failed to do request: Head \\"https://ghcr.io/v2/x/manifests/1\\": dial tcp: lookup ghcr.io: no such host"; exit 1\n' > "$dir/inspect-down"
@@ -520,6 +570,10 @@ EOT
 0|Ausstieg Ist: offen (upstream v16.62.0-1)|exit-status: one open, so the fork stays|DOCTYPES=$dir/dt exit-status v16.62.0-1 $dir/apps.json $dir/over.json
 0|Ausstieg Ist: erfuellt (upstream v16.62.0-1)|exit-status: both carried, the fork can go|DOCTYPES=$dir/dt2 exit-status v16.62.0-1 $dir/apps.json $dir/over.json
 1|is not readable|exit-status: a DocType file that is not readable|DOCTYPES=$dir/none exit-status v16.62.0-1 $dir/apps.json $dir/over.json
+0|automatisierungsbote v0.11.3 in upstream v16.62.0-1: base_url offen|exit-status: the DocType of a replaced app that upstream does not have yet|DOCTYPES=$dir/dt exit-status v16.62.0-1 $dir/apps3.json $dir/over3.json
+0|Ausstieg Ist: erfuellt (upstream v16.62.0-1)|exit-status: all three carried, the fork can go|DOCTYPES=$dir/dt2 exit-status v16.62.0-1 $dir/apps3.json $dir/over3.json
+1|is not readable|exit-status: a missing DocType file of a field of an existing DocType stays an error|DOCTYPES=$dir/dt404 exit-status v16.62.0-1 $dir/apps.json $dir/over.json
+1|is not readable|exit-status: the DocType of a new app not readable|DOCTYPES=$dir/none exit-status v16.62.0-1 $dir/apps3.json $dir/over-bot.json
 0|keine zusaetzliche App|extra-status: an empty list names no app|extra-status v16.62.0-1 $dir/apps.json $dir/empty-extra.json
 0|Ausstieg: https://github.com/encircle360-oss/bankbote in apps.json von upstream v16.62.0-1: erfuellt|extra-status: an added app upstream lists|extra-status v16.62.0-1 $dir/apps.json $dir/extra.json
 0|Ausstieg: offen (upstream v16.62.0-1, 2 zusaetzliche Apps)|extra-status: one added app upstream lacks|extra-status v16.62.0-1 $dir/apps.json $dir/extra.json
