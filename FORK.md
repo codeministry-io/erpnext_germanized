@@ -86,7 +86,7 @@ ersetzt er auf demselben Weg Automatisierungsbote (Abschnitt „Automatisierungs
 - **Pins:** `fork/app-overrides.json` nennt je App, was sie ersetzt (`replaces`, die URL bei encircle360-oss), die URL
   des Forks, einen annotierten Tag dort (`branch`, Form `v<release>-ist.<n>` auf dem Release, auf dem der Zweig
   aufsetzt) und `version` (`__version__` der App an diesem Tag). Heute `codeministry-io/bankbote` `v0.14.1-ist.2`,
-  `codeministry-io/steuerbote` `v0.16.1-ist.6` und `codeministry-io/automatisierungsbote` `v0.11.3-ist.1`. Ein Tag
+  `codeministry-io/steuerbote` `v0.16.1-ist.6` und `codeministry-io/automatisierungsbote` `v0.11.3-ist.2`. Ein Tag
   wird nie verschoben; ein neuer Stand ist ein neuer Tag `-ist.<n+1>` und ein PR auf diese Datei. Ein Zweigname oder
   ein Commit ist kein Pin, und ein Zweig mit dem Namen des Tags hält den Lauf an (`bench get-app --branch` nähme ihn
   statt des Tags). Die Datei ist ein JSON-Array.
@@ -140,8 +140,9 @@ Automation Delivery Target) wird im ERPNext des Betriebs geprüft, bevor ein PR 
 geht (Spec 037, Entscheidung des Inhabers vom 2026-12-14). Das Ist-Image ersetzt die App deshalb wie Bankbote und
 Steuerbote.
 
-- **Pin:** `codeministry-io/automatisierungsbote` `v0.11.3-ist.1`, Stand des Zweigs `delivery-action` (Commit
-  38cf25c), der auf dem Release v0.11.3 aufsetzt, das upstream pinnt. `version` ist `0.11.4.dev0`, die
+- **Pin:** `codeministry-io/automatisierungsbote` `v0.11.3-ist.2`, Stand des Zweigs `intake-same-content` (Commit
+  22e6f5a: `delivery-action` aus `v0.11.3-ist.1` plus „eine Kopie einer früheren Datei im Eingang ist kein eigener Fall“,
+  Spec 037 ISC-487), der auf dem Release v0.11.3 aufsetzt, das upstream pinnt. `version` ist `0.11.4.dev0`, die
   Entwicklungsversion, die der Zweig von main mitbringt; der Tag nennt das Release, auf dem er aufsetzt, nicht die
   Version (wie `v0.14.0-ist.1` von Bankbote mit 0.14.1.dev0). Hebt upstream den Boten auf ein neueres Release, greift
   die Sperre; dann den Zweig darauf heben und `v<release>-ist.1` setzen.
