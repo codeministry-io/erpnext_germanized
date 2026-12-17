@@ -86,7 +86,7 @@ ersetzt er auf demselben Weg Automatisierungsbote (Abschnitt „Automatisierungs
 - **Pins:** `fork/app-overrides.json` nennt je App, was sie ersetzt (`replaces`, die URL bei encircle360-oss), die URL
   des Forks, einen annotierten Tag dort (`branch`, Form `v<release>-ist.<n>` auf dem Release, auf dem der Zweig
   aufsetzt) und `version` (`__version__` der App an diesem Tag). Heute `codeministry-io/bankbote` `v0.14.1-ist.2`,
-  `codeministry-io/steuerbote` `v0.16.1-ist.7` und `codeministry-io/automatisierungsbote` `v0.11.3-ist.5`. Ein Tag
+  `codeministry-io/steuerbote` `v0.16.1-ist.7` und `codeministry-io/automatisierungsbote` `v0.11.3-ist.6`. Ein Tag
   wird nie verschoben; ein neuer Stand ist ein neuer Tag `-ist.<n+1>` und ein PR auf diese Datei. Ein Zweigname oder
   ein Commit ist kein Pin, und ein Zweig mit dem Namen des Tags hält den Lauf an (`bench get-app --branch` nähme ihn
   statt des Tags). Die Datei ist ein JSON-Array.
@@ -140,12 +140,13 @@ Automation Delivery Target) wird im ERPNext des Betriebs geprüft, bevor ein PR 
 geht (Spec 037, Entscheidung des Inhabers vom 2026-12-14). Das Ist-Image ersetzt die App deshalb wie Bankbote und
 Steuerbote.
 
-- **Pin:** `codeministry-io/automatisierungsbote` `v0.11.3-ist.5`, Stand des Zweigs `posted-attachment` (Commit
-  2ad2e47: `delivery-action` aus `v0.11.3-ist.1`, dazu „eine Kopie einer früheren Datei im Eingang ist kein eigener
+- **Pin:** `codeministry-io/automatisierungsbote` `v0.11.3-ist.6`, Stand des Zweigs `posted-attachment` (Commit
+  ce51eb9: `delivery-action` aus `v0.11.3-ist.1`, dazu „eine Kopie einer früheren Datei im Eingang ist kein eigener
   Fall“ (`v0.11.3-ist.2`, Spec 037 ISC-487) und „eine Datei an einer gebuchten Eingangsrechnung oder einem gebuchten
   Buchungssatz wird abgelegt, nie noch einmal entworfen“ (`v0.11.3-ist.3`, buchhaltung #235, Spec 048 ISC-995) und die
   Aktion „Datei per Mail an ein Lieferziel senden“ (`v0.11.3-ist.4`) und „weitere Namen der Firma auf Belegen“ samt
-  Reverse-Charge-Zeile aus einer Lesart und Handyfotos (`v0.11.3-ist.5`)), der auf dem Release
+  Reverse-Charge-Zeile aus einer Lesart und Handyfotos (`v0.11.3-ist.5`) und vier Befunde des Praxistests (Prüfungen
+  lesen den eingefrorenen Vorschlag, Steuervorlage nach gedrucktem Satz, Rundungscent; `v0.11.3-ist.6`)), der auf dem Release
   v0.11.3 aufsetzt, das upstream pinnt. `version` ist `0.11.4.dev0`, die
   Entwicklungsversion, die der Zweig von main mitbringt; der Tag nennt das Release, auf dem er aufsetzt, nicht die
   Version (wie `v0.14.0-ist.1` von Bankbote mit 0.14.1.dev0). Hebt upstream den Boten auf ein neueres Release, greift
