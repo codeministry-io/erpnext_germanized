@@ -26,7 +26,7 @@ kennt upstream nicht; sie kollidiert deshalb bei keinem Abgleich.
 > 033, T48): jedes neue upstream-Release kommt nach `fork` und wird als `-ist1` gebaut.
 >
 > **Seit dem 2026-12-13** hängt der Fork wieder eine App an: **Stempelwerk** (codeministry-io/stempelwerk, eigene App
-> von codeministry) am annotierten Tag `v0.2.1` (cm-k8s-cluster Spec 035, Abschnitt „Angehängte Apps“). Damit ist der
+> von codeministry), zuerst am annotierten Tag `v0.2.1`, jetzt an `v0.3.0` (cm-k8s-cluster Spec 035, Abschnitt „Angehängte Apps“). Damit ist der
 > Fork **dauerhaft**: der Inhaber hat am 2026-12-13 entschieden, dass er für die eigene App bleibt („Fork bleibt“).
 
 ## Warum es den Fork gibt
@@ -171,7 +171,7 @@ Kimai-Einträge als Zeiterfassung nach ERPNext holt. Upstream führt sie nicht, 
 eigenes Werkzeug. Der Fork hängt sie deshalb an upstreams Apps an und lässt alles andere, wie upstream es baut.
 
 - **Pin:** `fork/extra-apps.json` nennt je App die URL und einen annotierten Release-Tag (`branch`, Form
-  `v<major>.<minor>.<patch>`), heute `https://github.com/codeministry-io/stempelwerk` an `v0.2.1`. Wie bei den ersetzten
+  `v<major>.<minor>.<patch>`), heute `https://github.com/codeministry-io/stempelwerk` an `v0.3.0`. Wie bei den ersetzten
   Apps ist ein Zweigname, ein Commit oder ein leichter Tag kein Pin: der Planungsschritt liest den Tag mit `git
   ls-remote <url> refs/tags/<tag>^{}` und endet ohne zweite Zeile (`extra <app> <tag> is no annotated tag`), ein Zweig
   mit dem Namen des Tags hält den Lauf an (`fork/image-checks.sh no-branch`). Der leichte Tag `v0.2.0` von Stempelwerk
