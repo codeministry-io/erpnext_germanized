@@ -201,7 +201,7 @@ def test_the_image_builds_no_app_from_a_fork(monkeypatch: pytest.MonkeyPatch):
 	assert FORKS == {}
 	apps = load_apps(APPS_JSON)
 	assert [app.url for app in apps if app.upstream] == []
-	assert {app.tag for app in apps if app.name == "erpnext_germany"} == {"v16.3.0"}
+	assert {app.tag for app in apps if app.name == "erpnext_germany"} == {"v16.7.0"}
 	assert [app.url for app in apps if app.name == "erpnext_germany"] == [
 		"https://github.com/alyf-de/erpnext_germany"
 	]

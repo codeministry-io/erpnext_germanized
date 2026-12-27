@@ -241,7 +241,7 @@ RUN apt-get update \
 
 USER frappe
 
-ARG FRAPPE_BRANCH=v16.61.0
+ARG FRAPPE_BRANCH=v16.68.0
 ARG FRAPPE_PATH=https://github.com/frappe/frappe
 
 # Not in frappe_docker: bench installs every app with a uv pip install of its own, which resolves only the
