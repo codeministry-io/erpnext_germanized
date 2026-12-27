@@ -4,8 +4,15 @@ Alle nennenswerten Änderungen an ERP-Germany stehen in dieser Datei. Das Format
 
 ## Unveröffentlicht
 
+## [16.61.0-30] - 2026-12-27
+
 ### Geändert
 
+- [Bankbote v0.15.0](https://github.com/encircle360-oss/bankbote/releases/tag/v0.15.0): An der App hat sich gegenüber v0.14.1 nichts geändert außer ihrer Versionsnummer in `bankbote/__init__.py` und den Entwicklungsabhängigkeiten des Testgerüsts für den Bankabgleich (`bankbote/tests/workbench_harness/`: playwright-core 1.65.2, vue 3.5.47). Die Neuerungen von v0.15.0 betreffen den Bankbote Connector, der nicht im Image ist: Qonto-Organisationen sind eine weitere Quelle für Konten mit IBAN, mit einer Prüfung der Salden entlang der abgeschlossenen Umsätze, und der Schlüssel `bankbote.earliest-date` nennt für alle Quellen das erste Buchungsdatum, das überhaupt geliefert wird. Das Image hebt die App trotzdem an, weil App und Connector eine Version und ein Tag teilen und `bankbote.api.ping` die Version nennt, zu der der Connector passt. Neue DocTypes, Felder oder Rollen kommen nicht dazu. Einzelheiten in [Apps](docs/apps.md#bankbote).
+- Alles andere wie in 16.61.0-29: Frappe und ERPNext v16.61.0, HRMS v16.60.1, erpnext_germany v16.3.0, erpnext_datev v16.0.2, eu_einvoice v16.4.0, erpnext_pdf-on-submit v16.4.0, banking v16.8.0, Insights v3.51.0, CRM v16.5.0, Steuerbote v0.16.1, Briefbote v0.3.4 und Automatisierungsbote v0.11.3. Die Vorschläge von `bump`, Frappe auf `v16.67.1`, ERPNext auf `v16.64.0`, HRMS auf `v16.61.0`, erpnext_germany auf `v16.7.0`, erpnext_datev auf `v16.1.0`, Insights auf `v3.52.1` und CRM auf `v16.10.0` anzuheben, bleiben aus diesem Release heraus.
+- Die App `erp_germany` trägt die Version `16.61.0.30`.
+- Der Site-Test ist unverändert: Die neue Version von Bankbote bringt keinen DocType, keine Auswertung, kein Druckformat und keine Rolle mit (geprüft an `git diff` der Tags).
+- Die Links zu Bankbote in README und [Apps](docs/apps.md), auch die des Bildes oben im README, zeigen auf das neue Tag. Der Hinweis zum Status im README nennt das Image `ghcr.io/encircle360-oss/erp-germany:16.61.0-30`.
 - Der Workflow App versions schließt nach einem neuen Vorschlag die älteren, die noch offen sind, mit dem Kommentar „Überholt durch #…, den aktuellen Vorschlag.“ und löscht ihre Branches. Er schließt nur Pull Requests gegen `main` aus Branches `update/apps-<JJJJMMTT>` dieses Repositories; ohne neuen Vorschlag bleiben die älteren offen. Neu dafür ist der Befehl `superseded-proposals` von `python -m erp_germany_tools`, siehe [Entwicklung](docs/entwicklung.md#werkzeuge).
 
 ## [16.61.0-29] - 2026-12-11
