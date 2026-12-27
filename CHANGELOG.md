@@ -25,6 +25,7 @@ Alle nennenswerten Änderungen an ERP-Germany stehen in dieser Datei. Das Format
 - Jede geänderte App gibt in ihrer `pyproject.toml` Frappe 16.68 und ERPNext 16.64 frei (`[tool.bench.frappe-dependencies]`); eu_einvoice nennt keinen Bereich.
 - Einzelheiten zu jeder App in [Apps](docs/apps.md); die Links dort, in README und `SECURITY.md` zeigen auf die neuen Tags. Der Hinweis zum Status im README nennt das Image `ghcr.io/encircle360-oss/erp-germany:16.64.1-1`.
 - Der Test, der das Tag von erpnext_germany nennt, erwartet `v16.7.0`.
+- Site-Test: Ab Frappe v16.63.0 nimmt jeder Endpunkt, der GET erlaubt, auch die Methode QUERY an, die wie GET nur liest ([frappe/frappe#48125](https://github.com/frappe/frappe/pull/48125)). Die Prüfung der beiden Blöcke von `erp_germany` erwartet deshalb genau GET und QUERY; POST, PUT und DELETE bleiben abgelehnt.
 - Entwicklungswerkzeuge: coverage 7.18.0. GitHub Actions: `github/codeql-action/upload-sarif` v4.39.7.
 
 ## [16.61.0-30] - 2026-12-27
