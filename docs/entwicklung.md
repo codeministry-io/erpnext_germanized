@@ -27,6 +27,7 @@ erp-germany/                   Repository
 │   ├── containerfile.py       Pins aus den Vorgaben der ARGs, das erste FROM mit Digest, ENTRYPOINT, Kopf und
 │   │                          die Dateien des Containerfile lesen, die COPY und ADD ins Image bringen
 │   ├── constraints.py         Abhängigkeiten von Frappe als Constraints für jedes uv pip install des Builds
+│   ├── own_dependencies.py    Abhängigkeiten der Apps aus OWN_APPS für ihre eigene Schicht im Image
 │   ├── node_modules.py        Node.js-Pakete einer Bench auf das kürzen, was nach dem Build noch geladen wird
 │   ├── layers.py              was die eigenen Apps einer Bench hinzufügen, und welche Schichten zwei Images
 │   │                          nicht teilen
@@ -86,8 +87,9 @@ Alle Befehle laufen im Wurzelverzeichnis des Repositories und lesen `apps.json`,
 | `python -m erp_germany_tools readme --write` | setzt die Spalte Version dieser Tabelle auf die Pins und die Version der App erp_germany |
 | `python -m erp_germany_tools prune-node-modules BENCH` | entfernt die Node.js-Pakete einer Bench, die nach dem Build niemand lädt; der Build ruft dasselbe als `python -m erp_germany_tools.node_modules BENCH` in den Stufen `core` und `own` auf, siehe [Architektur](architektur.md#nodejs-pakete-nach-dem-build) |
 | `python -m erp_germany_tools.constraints PYPROJECT` | gibt die Abhängigkeiten aus `[project]` einer `pyproject.toml` aus, eine je Zeile, so wie sie dort stehen; läuft im Build in der Stufe `builder` mit der von Frappe, siehe [Architektur](architektur.md#appsjson-im-build) |
+| `python -m erp_germany_tools.own_dependencies PYPROJECT...` | gibt die Abhängigkeiten aus `[project]` mehrerer `pyproject.toml` aus, sortiert und jede einmal, eine je Zeile, nichts, wenn keine etwas verlangt; eine leere Liste ist erlaubt, eine fehlende ein Fehler. Läuft im Build in der Stufe `own-requirements` mit der `pyproject.toml` jeder App aus `own.json`, siehe [Architektur](architektur.md#schichten-des-images) |
 | `python -m erp_germany_tools split-apps --out DIR` | schreibt `apps.json` geteilt nach `DIR/core.json` (alle Apps außer denen aus `OWN_APPS`) und `DIR/own.json` (die aus `OWN_APPS`); läuft im Build in der Stufe `app-lists`, siehe [Architektur](architektur.md#schichten-des-images) |
-| `python -m erp_germany_tools bench-delta BASE FULL OUT` | kopiert, was die Bench `FULL` gegenüber `BASE` hinzufügt oder ändert, nach `OUT/bench` und schreibt, was sie entfernt, nach `OUT/removed`; läuft im Build in der Stufe `own` |
+| `python -m erp_germany_tools bench-delta BASE FULL OUT` | kopiert, was die Bench `FULL` gegenüber `BASE` hinzufügt oder ändert, nach `OUT/bench` und schreibt, was sie entfernt, nach `OUT/removed`; läuft im Build in den Stufen `own-deps` und `own` |
 | `python -m erp_germany_tools layer-diff BEFORE AFTER --limit-mb N` | vergleicht die Schichten zweier Images im OCI-Layout, gibt sie als Tabelle aus und schlägt fehl, wenn das zweite mehr als `N` MB komprimierte Schichten braucht, die das erste nicht hat |
 | `python -m erp_germany_tools pin-previous APP` | setzt den Pin einer App aus `OWN_APPS` in `apps.json` auf ihr vorheriges Release, für die Prüfung der Schichten in der CI |
 | `python -m erp_germany_tools superseded-proposals --current N` | liest die offenen Pull Requests, wie `gh pr list --json number,headRefName,baseRefName,isCrossRepository` sie ausgibt, und gibt je Zeile die Nummer eines älteren Vorschlags des Workflows App versions aus, den der Pull Request `N` ablöst: offen, gegen `main`, aus einem Branch `update/apps-<JJJJMMTT>` dieses Repositories, nicht aus einem Fork |
