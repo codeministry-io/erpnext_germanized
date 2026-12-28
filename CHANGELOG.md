@@ -4,6 +4,16 @@ Alle nennenswerten Änderungen an ERP-Germany stehen in dieser Datei. Das Format
 
 ## Unveröffentlicht
 
+## [16.64.1-3] - 2026-12-28
+
+### Geändert
+
+- [Briefbote v0.4.0](https://github.com/encircle360-oss/briefbote/releases/tag/v0.4.0) (vorher v0.3.6): SEPA-Mandate. Neu sind der DocType SEPA-Mandat (SEPA Mandate) je Unternehmen und Kunde, mit Mandatsreferenz, Art der Lastschrift, Datum der Unterschrift, Bankkonto des Kunden, „Standard“ und „Deaktiviert“, die Einstellung „Gläubiger-Identifikationsnummer“ in den Einstellungen Geschäftspost und das Feld „SEPA-Mandat“ (`sepa_mandate`) an der Ausgangsrechnung. Ein Kunde kann einem Unternehmen mehrere aktive Mandate erteilen, höchstens eines als Standard; ein Entwurf mit Lastschrift bekommt beim Speichern das einzige aktive oder das Standardmandat, Kopien und wiederkehrende Rechnungen behalten es. Die Ankündigung der Lastschrift nennt Art, Mandatsreferenz, Gläubiger-Identifikationsnummer, das maskierte Konto des Kunden und „zum Fälligkeitstag“ statt „frühestens am“; fehlt die Nummer oder nennt die Rechnung kein Mandat, druckt sie einen Befund. Ist eu_einvoice installiert, trägt die E-Rechnung einer ganz per Lastschrift eingezogenen Rechnung Code 59 mit Mandatsreferenz, Gläubiger-Identifikationsnummer und IBAN des Kunden. Keine neue Rolle, keine Patches; `bench migrate` legt DocType und Felder an. Wer die Lastschrift seit v0.3.6 nutzt, trägt danach die Gläubiger-Identifikationsnummer ein und legt Bankkonto und Mandat des Kunden an; gebuchte Rechnungen mit Lastschrift von vor dem Update drucken den Befund, Entwürfe bekommen ihr Mandat beim nächsten Speichern. Einzelheiten in [Apps](docs/apps.md#briefbote).
+- [Bankbote v0.17.0](https://github.com/encircle360-oss/bankbote/releases/tag/v0.17.0) (vorher v0.16.0): An der App hat sich nur die Versionsnummer geändert. Die Neuerung betrifft den Bankbote Connector, der nicht im Image ist: Ist `bankbote.earliest-date` gesetzt, liefert er keine Kontoauszüge aus Jahren vor dem Jahr dieses Datums mehr; eine solche Installation bekommt nach dem Update weniger Auszüge, was schon in ERPNext liegt, bleibt. Neue DocTypes, Felder oder Rollen kommen nicht dazu. Einzelheiten in [Apps](docs/apps.md#bankbote).
+- Alles andere wie in 16.64.1-2: Frappe v16.68.0, ERPNext v16.64.1, HRMS v16.62.0, erpnext_germany v16.7.0, erpnext_datev v16.1.0, eu_einvoice v16.5.0, erpnext_pdf-on-submit v16.4.0, banking v16.9.0, Insights v3.52.2, CRM v16.10.0, Steuerbote v0.16.3 und Automatisierungsbote v0.11.4. Keine der beiden Apps ändert ihre Abhängigkeiten in `pyproject.toml`; die Schicht der Python-Pakete der eigenen Apps bleibt gleich.
+- Der Site-Test prüft beide Apps wie bisher. Briefbote bringt mit dem SEPA-Mandat einen DocType und ein Feld an der Ausgangsrechnung, aber keine Auswertung, kein Druckformat und keine Rolle; Bankbote bringt nichts Neues mit.
+- Die App `erp_germany` trägt die Version `16.64.1.3`. Die Links in README und [Apps](docs/apps.md) zeigen auf die neuen Tags; der Hinweis zum Status im README nennt das Image `ghcr.io/encircle360-oss/erp-germany:16.64.1-3`.
+
 ## [16.64.1-2] - 2026-12-28
 
 ### Geändert
