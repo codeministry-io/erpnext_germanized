@@ -26,7 +26,7 @@ kennt upstream nicht; sie kollidiert deshalb bei keinem Abgleich.
 > 033, T48): jedes neue upstream-Release kommt nach `fork` und wird als `-ist1` gebaut.
 >
 > **Seit dem 2026-12-13** hängt der Fork wieder eine App an: **Stempelwerk** (codeministry-io/stempelwerk, eigene App
-> von codeministry), zuerst am annotierten Tag `v0.2.1`, jetzt an `v0.3.0` (cm-k8s-cluster Spec 035, Abschnitt „Angehängte Apps“). Damit ist der
+> von codeministry), zuerst am annotierten Tag `v0.2.1`, jetzt an `v0.4.0` (cm-k8s-cluster Spec 035, Abschnitt „Angehängte Apps“). Damit ist der
 > Fork **dauerhaft**: der Inhaber hat am 2026-12-13 entschieden, dass er für die eigene App bleibt („Fork bleibt“).
 
 ## Warum es den Fork gibt
@@ -85,8 +85,8 @@ ersetzt er auf demselben Weg Automatisierungsbote (Abschnitt „Automatisierungs
 
 - **Pins:** `fork/app-overrides.json` nennt je App, was sie ersetzt (`replaces`, die URL bei encircle360-oss), die URL
   des Forks, einen annotierten Tag dort (`branch`, Form `v<release>-ist.<n>` auf dem Release, auf dem der Zweig
-  aufsetzt) und `version` (`__version__` der App an diesem Tag). Heute `codeministry-io/bankbote` `v0.16.0-ist.1`,
-  `codeministry-io/steuerbote` `v0.16.2-ist.1` und `codeministry-io/automatisierungsbote` `v0.11.4-ist.1`. Ein Tag
+  aufsetzt) und `version` (`__version__` der App an diesem Tag). Heute `codeministry-io/bankbote` `v0.17.0-ist.1`,
+  `codeministry-io/steuerbote` `v0.16.3-ist.1` und `codeministry-io/automatisierungsbote` `v0.11.4-ist.1`. Ein Tag
   wird nie verschoben; ein neuer Stand ist ein neuer Tag `-ist.<n+1>` und ein PR auf diese Datei. Ein Zweigname oder
   ein Commit ist kein Pin, und ein Zweig mit dem Namen des Tags hält den Lauf an (`bench get-app --branch` nähme ihn
   statt des Tags). Die Datei ist ein JSON-Array.
