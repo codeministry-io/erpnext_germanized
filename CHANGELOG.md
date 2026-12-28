@@ -4,6 +4,16 @@ Alle nennenswerten Änderungen an ERP-Germany stehen in dieser Datei. Das Format
 
 ## Unveröffentlicht
 
+## [16.64.1-2] - 2026-12-28
+
+### Geändert
+
+- [Steuerbote v0.16.3](https://github.com/encircle360-oss/steuerbote/releases/tag/v0.16.3) (vorher v0.16.2): ERiC lässt sich auch einrichten, wenn das Laufzeitverzeichnis auf einem Netzwerkdateisystem (NFS) liegt, etwa im Volume `sites`. „Laufzeitumgebung installieren“ brach dort nach dem Entpacken mit „ERiC hat nach 60 Sekunden nicht geantwortet“ ab, weil das Ändern der Rechte nach dem Schreiben die zwischengespeicherten Seiten der Bibliotheken verwarf. Jetzt setzt das Entpacken die Rechte 0644 vor dem Schreiben, und die Probe einer neuen Einrichtung wartet bis zu fünf Minuten. Eine fehlgeschlagene Einrichtung steht im Fehlerprotokoll unter „Installation von ERiC fehlgeschlagen“. Kein neues Feld, keine geänderte Einstellung, keine Patches; ist eine Einrichtung auf einem Netzwerkdateisystem gescheitert, „Laufzeitumgebung installieren“ noch einmal ausführen. Einzelheiten in [Apps](docs/apps.md#steuerbote).
+- [Briefbote v0.3.6](https://github.com/encircle360-oss/briefbote/releases/tag/v0.3.6) (vorher v0.3.5): Eine Rechnung kündigt die SEPA-Lastschrift an, statt um Überweisung zu bitten, für die Raten, deren Zeile im Zahlungsplan die Zahlungsweise trägt, die die neue, optionale Einstellung „Zahlungsweise für SEPA-Lastschrift“ der Einstellungen Geschäftspost nennt; bei einem gemischten Zahlungsplan bittet sie nur für die übrigen Raten um Überweisung, und der Befund zum fehlenden Bankkonto kommt nur noch, wenn sie um eine Überweisung bittet. `bench migrate` legt das Feld an; ohne die Einstellung druckt jede Rechnung wie bisher. Gläubiger-Identifikationsnummer und Mandatsreferenz druckt die Rechnung noch nicht. Wer Lastschriften ankündigen will, legt eine Zahlungsweise (Mode of Payment) an, eine Zahlungsbedingung (Payment Term) mit ihr, eine Zahlungsbedingungsvorlage (Payment Terms Template) mit diesen Bedingungen für Kunde oder Rechnung und wählt die Zahlungsweise in den Einstellungen Geschäftspost. Die übrigen Druckformate drucken wie bisher. Einzelheiten in [Apps](docs/apps.md#briefbote).
+- Alles andere wie in 16.64.1-1: Frappe v16.68.0, ERPNext v16.64.1, HRMS v16.62.0, erpnext_germany v16.7.0, erpnext_datev v16.1.0, eu_einvoice v16.5.0, erpnext_pdf-on-submit v16.4.0, banking v16.9.0, Insights v3.52.2, CRM v16.10.0, Bankbote v0.16.0 und Automatisierungsbote v0.11.4. Keine der beiden Apps ändert ihre Abhängigkeiten in `pyproject.toml`; die Schicht der Python-Pakete der eigenen Apps bleibt gleich.
+- Der Site-Test prüft beide Apps wie bisher: Ihre neuen Versionen bringen keinen DocType, keine Auswertung, kein Druckformat und keine Rolle mit.
+- Die App `erp_germany` trägt die Version `16.64.1.2`. Die Links in README und [Apps](docs/apps.md) zeigen auf die neuen Tags; der Hinweis zum Status im README nennt das Image `ghcr.io/encircle360-oss/erp-germany:16.64.1-2`.
+
 ## [16.64.1-1] - 2026-12-27
 
 ### Geändert
