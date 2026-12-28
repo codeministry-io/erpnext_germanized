@@ -2,19 +2,19 @@
   {
     "replaces": "https://github.com/encircle360-oss/bankbote",
     "url": "https://github.com/codeministry-io/bankbote",
-    "branch": "v0.14.1-ist.2",
-    "version": "0.14.1"
+    "branch": "v0.16.0-ist.1",
+    "version": "0.16.0"
   },
   {
     "replaces": "https://github.com/encircle360-oss/steuerbote",
     "url": "https://github.com/codeministry-io/steuerbote",
-    "branch": "v0.16.1-ist.7",
-    "version": "0.16.1"
+    "branch": "v0.16.2-ist.1",
+    "version": "0.16.2"
   },
   {
     "replaces": "https://github.com/encircle360-oss/automatisierungsbote",
     "url": "https://github.com/codeministry-io/automatisierungsbote",
-    "branch": "v0.11.3-ist.8",
-    "version": "0.11.4.dev0"
+    "branch": "v0.11.4-ist.1",
+    "version": "0.11.4"
   }
 ]
