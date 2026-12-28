@@ -1,23 +1,23 @@
 [
   {
     "url": "https://github.com/frappe/erpnext",
-    "branch": "v16.61.0"
+    "branch": "v16.64.1"
   },
   {
     "url": "https://github.com/frappe/hrms",
-    "branch": "v16.60.1"
+    "branch": "v16.62.0"
   },
   {
     "url": "https://github.com/alyf-de/erpnext_germany",
-    "branch": "v16.3.0"
+    "branch": "v16.7.0"
   },
   {
     "url": "https://github.com/alyf-de/erpnext_datev",
-    "branch": "v16.0.2"
+    "branch": "v16.1.0"
   },
   {
     "url": "https://github.com/alyf-de/eu_einvoice",
-    "branch": "v16.4.0"
+    "branch": "v16.5.0"
   },
   {
     "url": "https://github.com/alyf-de/erpnext_pdf-on-submit",
@@ -25,30 +25,30 @@
   },
   {
     "url": "https://github.com/alyf-de/banking",
-    "branch": "v16.8.0"
+    "branch": "v16.9.0"
   },
   {
     "url": "https://github.com/frappe/insights",
-    "branch": "v3.51.0"
+    "branch": "v3.52.2"
   },
   {
     "url": "https://github.com/frappe/crm",
-    "branch": "v16.5.0"
+    "branch": "v16.10.0"
   },
   {
     "url": "https://github.com/encircle360-oss/bankbote",
-    "branch": "v0.14.1"
+    "branch": "v0.16.0"
   },
   {
     "url": "https://github.com/encircle360-oss/automatisierungsbote",
-    "branch": "v0.11.3"
+    "branch": "v0.11.4"
   },
   {
     "url": "https://github.com/encircle360-oss/briefbote",
-    "branch": "v0.3.4"
+    "branch": "v0.3.5"
   },
   {
     "url": "https://github.com/encircle360-oss/steuerbote",
-    "branch": "v0.16.1"
+    "branch": "v0.16.2"
   }
 ]

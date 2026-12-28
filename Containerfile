@@ -22,11 +22,15 @@
 #   core.json, every app but those of OWN_APPS in erp_germany_tools/apps.py
 # - builder writes the dependencies of Frappe's pyproject.toml as constraints and names them in UV_CONSTRAINT, so
 #   that no app installed after Frappe moves a package past Frappe's range (erp_germany_tools/constraints.py)
-# - the stage core prunes and moves the bench of builder as the image takes it; the stage own adds the apps of
-#   own.json to it with bench get-app and one bench build and keeps only what they add, change or remove
-#   (python -m erp_germany_tools bench-delta). backend copies the bench of core in one layer and that difference in
-#   small layers after it, and the instructions of backend that do not depend on the apps come before the bench,
-#   so that a release that changes only an app of OWN_APPS changes only small layers
+# - the stage core prunes and moves the bench of builder as the image takes it. The stage own-requirements lists the
+#   Python requirements of the apps of own.json from their pyproject.toml (erp_germany_tools/own_dependencies.py),
+#   and the stage own-deps installs them on the bench of core from that list alone and keeps only what they add,
+#   change or remove (python -m erp_germany_tools bench-delta). The stage own adds the apps of own.json to the bench
+#   of builder with these requirements, with bench get-app and one bench build, and keeps only what the apps add,
+#   change or remove against own-deps. backend copies the bench of core in one layer and the two differences in
+#   small layers after it, first the requirements, then the apps, and the instructions of backend that do not depend
+#   on the apps come before the bench, so that a release that changes only an app of OWN_APPS changes only the
+#   small layer of the apps' code and assets, and the layer of the requirements only when these change
 # - RUNs of their own in the stages core and own remove the Node.js packages that nothing loads after the build:
 #   the node_modules of the frontends inside the apps and the build tools in node_modules of each app, among them
 #   the esbuild binaries; Socket.IO with what it requires, the libraries the browser loads from
@@ -203,6 +207,34 @@ RUN --mount=type=bind,source=apps.json,target=/opt/tools/apps.json \
   --mount=type=bind,source=erp_germany_tools,target=/opt/tools/erp_germany_tools \
   PYTHONDONTWRITEBYTECODE=1 python3 -m erp_germany_tools split-apps --out /opt/app-lists
 
+# Not in frappe_docker: the Python requirements of the apps of own.json, from [project] dependencies of the
+# pyproject.toml at each pin, which the clone fetches like builder fetches the one of Frappe, in one file, sorted and
+# each once. This step runs again with every pin; the stage own-deps installs from its file alone, so that BuildKit
+# keys the layer of the requirements on the list and a release of an own app with the same requirements keeps it.
+FROM base AS own-requirements
+
+# The pins have the form <tag>@<url> and contain no blanks, so the list is split into words on purpose.
+# hadolint ignore=SC2046
+RUN --mount=type=bind,from=app-lists,source=/opt/app-lists/own.json,target=/opt/frappe/own.json \
+  --mount=type=bind,source=erp_germany_tools/__init__.py,target=/opt/tools/erp_germany_tools/__init__.py \
+  --mount=type=bind,source=erp_germany_tools/own_dependencies.py,target=/opt/tools/erp_germany_tools/own_dependencies.py \
+  mkdir -p /opt/own-requirements /tmp/pyprojects && \
+  count=0 && \
+  for pin in $(jq --raw-output '.[] | .branch + "@" + .url' /opt/frappe/own.json); do \
+    count=$((count + 1)) && \
+    git clone --quiet --depth=1 --filter=blob:none --no-checkout --branch="${pin%%@*}" "${pin#*@}" /tmp/app && \
+    git -C /tmp/app show HEAD:pyproject.toml > "/tmp/pyprojects/${count}.toml" && \
+    rm -rf /tmp/app || exit 1; \
+  done && \
+  if [ "${count}" -gt 0 ]; then \
+    PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=/opt/tools \
+    python3 -m erp_germany_tools.own_dependencies /tmp/pyprojects/*.toml > /opt/own-requirements/requirements.txt; \
+  else \
+    : > /opt/own-requirements/requirements.txt; \
+  fi && \
+  rm -rf /tmp/pyprojects && \
+  cat /opt/own-requirements/requirements.txt
+
 
 FROM base AS builder
 
@@ -241,7 +273,7 @@ RUN apt-get update \
 
 USER frappe
 
-ARG FRAPPE_BRANCH=v16.61.0
+ARG FRAPPE_BRANCH=v16.68.0
 ARG FRAPPE_PATH=https://github.com/frappe/frappe
 
 # Not in frappe_docker: bench installs every app with a uv pip install of its own, which resolves only the
@@ -301,13 +333,43 @@ RUN --mount=type=bind,source=erp_germany_tools/__init__.py,target=/opt/tools/erp
   rm -rf sites/assets && \
   mkdir -m 775 flow-server
 
-# Not in frappe_docker: the apps of OWN_APPS on top of the bench of the stage builder, with their assets built like
-# bench init builds them, pruned and moved like in the stage core. bench-delta then copies what this bench adds
-# to the one of core or changes in it to /home/frappe/own/bench and lists what it removes in
-# /home/frappe/own/removed; that is all the image takes from this stage.
+# Not in frappe_docker: the Python requirements of the apps of OWN_APPS on top of the bench of core, installed under
+# Frappe's constraints, which core inherits from builder, like bench get-app installs them. The installation reads
+# the list of the stage own-requirements and neither the pins nor the tools, so a release of an own app with the
+# same requirements finds it in the cache. bench-delta then copies what it adds to the bench of core or changes in
+# it to /home/frappe/own-deps/bench and lists what it removes, such as an older version of a package that an own
+# app pins, in /home/frappe/own-deps/removed; that is all the image takes from this stage. The group permissions go
+# only to what the installation creates or changes.
+FROM core AS own-deps
+
+WORKDIR /home/frappe/frappe-bench
+RUN --mount=type=bind,from=own-requirements,source=/opt/own-requirements/requirements.txt,target=/opt/own-requirements.txt \
+  touch /tmp/own-start && \
+  if [ -s /opt/own-requirements.txt ]; then \
+    uv pip install --no-cache --requirements /opt/own-requirements.txt --python env/bin/python; \
+  fi && \
+  find /home/frappe/frappe-bench -cnewer /tmp/own-start ! -type l -exec chmod g=u {} + && \
+  rm /tmp/own-start
+
+RUN --mount=type=bind,source=erp_germany_tools,target=/opt/tools/erp_germany_tools \
+  --mount=type=bind,from=core,source=/home/frappe/frappe-bench,target=/opt/core \
+  PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=/opt/tools \
+  python3 -m erp_germany_tools bench-delta /opt/core /home/frappe/frappe-bench /home/frappe/own-deps
+
+# Not in frappe_docker: the apps of OWN_APPS on top of the bench of the stage builder with the requirements of
+# own-deps, with their assets built like bench init builds them, pruned and moved like in the stage core.
+# bench-delta then copies what this bench adds to the one of own-deps or changes in it to /home/frappe/own/bench
+# and lists what it removes in /home/frappe/own/removed; that is all the image takes from this stage.
 FROM builder AS own
 
 WORKDIR /home/frappe/frappe-bench
+
+# The requirements exactly as own-deps installed them, so that bench get-app finds them installed and what this
+# stage adds to the bench of own-deps is the code and the assets of the apps.
+RUN --mount=type=bind,from=own-deps,source=/home/frappe/own-deps/removed,target=/tmp/own-deps-removed \
+  xargs --no-run-if-empty --delimiter='\n' --arg-file=/tmp/own-deps-removed rm -rf --
+COPY --from=own-deps --chown=frappe:0 /home/frappe/own-deps/bench/ /home/frappe/frappe-bench/
+
 # The pins have the form <tag>@<url> and contain no blanks, so the list is split into words on purpose. bench
 # writes sites/apps.txt in no particular order; the name of an app is the line that its get-app adds. The group
 # permissions go only to what this step creates or changes, as a chmod of the whole bench would copy every file
@@ -352,14 +414,14 @@ RUN --mount=type=bind,source=erp_germany,target=/opt/erp_germany \
   rm /tmp/own-start
 
 RUN --mount=type=bind,source=erp_germany_tools,target=/opt/tools/erp_germany_tools \
-  --mount=type=bind,from=core,source=/home/frappe/frappe-bench,target=/opt/core \
+  --mount=type=bind,from=own-deps,source=/home/frappe/frappe-bench,target=/opt/base \
   PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=/opt/tools \
   python3 -m erp_germany_tools.node_modules /home/frappe/frappe-bench && \
   cp -r sites/assets assets && \
   rm -rf sites/assets && \
   mkdir -m 775 flow-server && \
   PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=/opt/tools \
-  python3 -m erp_germany_tools bench-delta /opt/core /home/frappe/frappe-bench /home/frappe/own
+  python3 -m erp_germany_tools bench-delta /opt/base /home/frappe/frappe-bench /home/frappe/own
 
 FROM base AS backend
 
@@ -393,7 +455,7 @@ COPY --chmod=755 image/erp-germany-entrypoint.sh /usr/local/bin/erp-germany-entr
 USER frappe
 
 # The bench comes last, the part that changes with the apps of OWN_APPS in the last layers: a release that changes
-# only these apps leaves every layer before them as it is.
+# only these apps leaves every layer before them as it is, and the layer of their requirements as long as these stay.
 COPY --from=core --chown=frappe:0 /home/frappe/frappe-bench /home/frappe/frappe-bench
 
 WORKDIR /home/frappe/frappe-bench
@@ -401,8 +463,14 @@ WORKDIR /home/frappe/frappe-bench
 # Keep the COPY destination group-writable
 RUN chmod g=u /home/frappe/frappe-bench
 
-# Not in frappe_docker: what the apps of OWN_APPS remove from the bench of core, usually nothing, and what they add
-# or change, from the stage own.
+# Not in frappe_docker: what the requirements of the apps of OWN_APPS remove from the bench of core, such as an
+# older version of a package that one of them pins, and what they add or change, from the stage own-deps.
+RUN --mount=type=bind,from=own-deps,source=/home/frappe/own-deps/removed,target=/tmp/own-deps-removed \
+  xargs --no-run-if-empty --delimiter='\n' --arg-file=/tmp/own-deps-removed rm -rf --
+COPY --from=own-deps --chown=frappe:0 /home/frappe/own-deps/bench/ /home/frappe/frappe-bench/
+
+# Not in frappe_docker: what the apps of OWN_APPS remove from that bench, usually nothing, and what they add or
+# change, their code and assets, from the stage own.
 RUN --mount=type=bind,from=own,source=/home/frappe/own/removed,target=/tmp/own-removed \
   xargs --no-run-if-empty --delimiter='\n' --arg-file=/tmp/own-removed rm -rf --
 COPY --from=own --chown=frappe:0 /home/frappe/own/bench/ /home/frappe/frappe-bench/

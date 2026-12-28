@@ -17,12 +17,14 @@ from erp_germany_tools.containerfile import (
 	pins,
 	split_digest,
 )
+from erp_germany_tools.proposals import PROPOSAL_BASE, PROPOSAL_BRANCH
 from erp_germany_tools.versions import write_apps
 
 ROOT = Path(__file__).resolve().parents[1]
 APPS_JSON = ROOT / "apps.json"
 CONTAINERFILE = ROOT / "Containerfile"
 IMAGE_WORKFLOW = ROOT / ".github" / "workflows" / "build.yml"
+VERSIONS_WORKFLOW = ROOT / ".github" / "workflows" / "versions.yml"
 PRE_COMMIT_CONFIG = ROOT / ".pre-commit-config.yaml"
 REQUIREMENTS_DEV = ROOT / "requirements-dev.txt"
 FRAPPE_DOCKER_FILES = "https://raw.githubusercontent.com/frappe/frappe_docker/"
@@ -199,7 +201,7 @@ def test_the_image_builds_no_app_from_a_fork(monkeypatch: pytest.MonkeyPatch):
 	assert FORKS == {}
 	apps = load_apps(APPS_JSON)
 	assert [app.url for app in apps if app.upstream] == []
-	assert {app.tag for app in apps if app.name == "erpnext_germany"} == {"v16.3.0"}
+	assert {app.tag for app in apps if app.name == "erpnext_germany"} == {"v16.7.0"}
 	assert [app.url for app in apps if app.name == "erpnext_germany"] == [
 		"https://github.com/alyf-de/erpnext_germany"
 	]
@@ -219,31 +221,81 @@ def stages() -> dict[str, tuple[str, list[str]]]:
 	return found
 
 
-def test_the_own_apps_are_compared_with_the_core_bench_of_the_same_build():
+def test_the_own_apps_are_compared_with_the_core_bench_and_their_dependencies_of_the_same_build():
 	# A new core (Frappe, ERPNext or another app) has to rebuild the own apps on top of it and compare them with
-	# it again; this holds when own starts from builder, the stage core starts from, and bench-delta reads core.
+	# it again; this holds when own starts from builder, the stage core starts from, and bench-delta reads the
+	# bench of own-deps, which is the bench of core with the dependencies of the own apps.
 	found = stages()
 	assert found["core"][0] == "builder"
+	assert found["own-deps"][0] == "core"
 	assert found["own"][0] == "builder"
 	(delta,) = [line for line in found["own"][1] if "bench-delta" in line]
+	assert "from=own-deps,source=/home/frappe/frappe-bench,target=/opt/base" in delta
+	assert "bench-delta /opt/base /home/frappe/frappe-bench /home/frappe/own" in delta
+
+
+def test_the_dependencies_of_the_own_apps_are_cached_on_their_list_alone():
+	# A new release of an own app with the same dependencies must leave their layer as it is: the stage
+	# own-requirements reads the lists from the pyproject.toml of each pin, and own-deps installs from that file
+	# alone, so BuildKit keys its cache on the list and not on the pins or the tools.
+	found = stages()
+	(listing,) = [
+		line for line in found["own-requirements"][1] if "erp_germany_tools.own_dependencies" in line
+	]
+	assert (
+		"--mount=type=bind,from=app-lists,source=/opt/app-lists/own.json,target=/opt/frappe/own.json"
+		in listing
+	)
+	assert "> /opt/own-requirements/requirements.txt" in listing
+	(install,) = [line for line in found["own-deps"][1] if "uv pip install" in line]
+	assert (
+		"--mount=type=bind,from=own-requirements,source=/opt/own-requirements/requirements.txt,"
+		"target=/opt/own-requirements.txt" in install
+	)
+	assert "own.json" not in install
+	assert "erp_germany_tools" not in install
+	# The difference to core comes in a step of its own, after the installation and with the tools.
+	(delta,) = [line for line in found["own-deps"][1] if "bench-delta" in line]
+	assert found["own-deps"][1].index(install) < found["own-deps"][1].index(delta)
 	assert "from=core,source=/home/frappe/frappe-bench,target=/opt/core" in delta
-	assert "bench-delta /opt/core /home/frappe/frappe-bench /home/frappe/own" in delta
+	assert "bench-delta /opt/core /home/frappe/frappe-bench /home/frappe/own-deps" in delta
 
 
-def test_the_image_is_the_core_bench_and_only_the_difference_of_the_own_apps():
+def test_the_own_apps_are_installed_on_the_dependencies_that_own_deps_installed():
+	# The own apps find their requirements installed, so what own adds is their code and assets alone, and the
+	# packages in the image are those of own-deps.
+	own = stages()["own"][1]
+	(removal,) = [
+		i for i, line in enumerate(own) if "from=own-deps,source=/home/frappe/own-deps/removed" in line
+	]
+	copy = own.index(
+		"COPY --from=own-deps --chown=frappe:0 /home/frappe/own-deps/bench/ /home/frappe/frappe-bench/"
+	)
+	(get_app,) = [i for i, line in enumerate(own) if "bench get-app" in line]
+	assert removal < copy < get_app
+
+
+def test_the_image_is_the_core_bench_and_only_the_differences_of_the_own_dependencies_and_apps():
 	# Nothing of an earlier build of the own apps can stay in the image: backend copies the whole bench of core,
-	# removes what own removes and copies only what own adds or changes.
+	# removes what own-deps removes, copies what it adds or changes, and does the same for own.
 	backend = stages()["backend"][1]
 	core_copy = backend.index(
 		"COPY --from=core --chown=frappe:0 /home/frappe/frappe-bench /home/frappe/frappe-bench"
+	)
+	(deps_removal,) = [
+		i for i, line in enumerate(backend) if "from=own-deps,source=/home/frappe/own-deps/removed" in line
+	]
+	deps_copy = backend.index(
+		"COPY --from=own-deps --chown=frappe:0 /home/frappe/own-deps/bench/ /home/frappe/frappe-bench/"
 	)
 	(removal,) = [i for i, line in enumerate(backend) if "from=own,source=/home/frappe/own/removed" in line]
 	own_copy = backend.index(
 		"COPY --from=own --chown=frappe:0 /home/frappe/own/bench/ /home/frappe/frappe-bench/"
 	)
-	assert core_copy < removal < own_copy
+	assert core_copy < deps_removal < deps_copy < removal < own_copy
 	assert [line for line in backend if line.startswith("COPY --from=")] == [
 		backend[core_copy],
+		backend[deps_copy],
 		backend[own_copy],
 	]
 
@@ -269,3 +321,29 @@ def test_builder_installs_no_app_of_own_apps():
 		"--mount=type=bind,from=app-lists,source=/opt/app-lists/core.json,target=/opt/frappe/apps.json"
 		in init
 	)
+
+
+def workflow_steps(path: Path) -> dict[str, str]:
+	"""The steps of a workflow with a name, each with its text up to the next step."""
+	text = path.read_text(encoding="utf-8")
+	return dict(re.findall(r"^      - name: (.+)\n((?:(?!      - ).*\n)*)", text, re.MULTILINE))
+
+
+def test_a_new_app_proposal_closes_only_the_older_proposals_once_it_exists():
+	steps = workflow_steps(VERSIONS_WORKFLOW)
+	opening, closing = "Open the pull request", "Close the proposals the new one supersedes"
+	assert list(steps).index(opening) < list(steps).index(closing)
+	open_step, close_step = steps[opening], steps[closing]
+	(branch,) = re.findall(r'branch="(\S+)-\$\(date -u \+%Y%m%d\)"', open_step)
+	assert PROPOSAL_BRANCH.fullmatch(f"{branch}-20261214")
+	assert f"gh pr create --base {PROPOSAL_BASE} " in open_step
+	assert "id: open" in open_step
+	assert 'echo "number=$number" >> "$GITHUB_OUTPUT"' in open_step
+	assert "if: steps.open.outputs.number != ''" in close_step
+	assert "NEW_PR: ${{ steps.open.outputs.number }}" in close_step
+	assert f"gh pr list --base {PROPOSAL_BASE} --state open" in close_step
+	assert "--json number,headRefName,baseRefName,isCrossRepository" in close_step
+	assert 'superseded-proposals --current "$NEW_PR"' in close_step
+	(close,) = re.findall(r"^\s*if gh pr close .*$", close_step, re.MULTILINE)
+	assert '"$number" --delete-branch' in close
+	assert "Überholt durch #$NEW_PR, den aktuellen Vorschlag." in close
