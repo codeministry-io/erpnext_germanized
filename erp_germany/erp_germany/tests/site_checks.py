@@ -137,7 +137,11 @@ def check_page(version: str) -> dict:
 		)
 	for render in BLOCKS.values():
 		methods = frappe.allowed_http_methods_for_whitelisted_func.get(render)
-		expect(methods == ["GET"], f"{render.__module__} answers {methods}, not only GET")
+		# Frappe adds QUERY, a read-only method with the semantics of GET, to every endpoint that allows GET.
+		expect(
+			tuple(methods or ()) == ("GET", "QUERY"),
+			f"{render.__module__} answers {methods}, not only GET and the QUERY that Frappe adds to it",
+		)
 	return {"version": version, "workspaces": [shortcut.workspace for shortcut in messengers]}
 
 
