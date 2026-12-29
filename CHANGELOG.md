@@ -4,6 +4,14 @@ Alle nennenswerten Änderungen an ERP-Germany stehen in dieser Datei. Das Format
 
 ## Unveröffentlicht
 
+## [16.64.1-4] - 2026-12-29
+
+### Geändert
+
+- [Briefbote v0.4.1](https://github.com/encircle360-oss/briefbote/releases/tag/v0.4.1) (vorher v0.4.0): Der Entwurf einer Rechnung druckt den Zahlungshinweis (Bitte um Überweisung, Ankündigung der SEPA-Lastschrift, Skonto) und die Befunde dazu wie die gebuchte Rechnung, unter seiner Markierung „ENTWURF“, damit er sich vor dem Buchen prüfen lässt; eine stornierte Rechnung bleibt ohne. Der Hinweis an Privatpersonen auf den Verzug nach 30 Tagen (§ 286 Abs. 3 BGB) entfällt auf einer Rechnung, die ganz per SEPA-Lastschrift eingezogen wird, und die Mahnung zählt die 30 Tage gegenüber einer Privatperson je Rechnung nur, wo die Rechnung den Hinweis trägt. Kein neuer DocType, kein neues Feld, keine Migration von Daten.
+- Alles andere wie in 16.64.1-3: Frappe v16.68.0, ERPNext v16.64.1, HRMS v16.62.0, erpnext_germany v16.7.0, erpnext_datev v16.1.0, eu_einvoice v16.5.0, erpnext_pdf-on-submit v16.4.0, banking v16.9.0, Insights v3.52.2, CRM v16.10.0, Steuerbote v0.16.3, Bankbote v0.17.0 und Automatisierungsbote v0.11.4. Briefbote ändert seine Abhängigkeiten in `pyproject.toml` nicht.
+- Die App `erp_germany` trägt die Version `16.64.1.4`. Die Links in README und [Apps](docs/apps.md) zeigen auf den neuen Tag; der Hinweis zum Status im README nennt das Image `ghcr.io/encircle360-oss/erp-germany:16.64.1-4`.
+
 ## [16.64.1-3] - 2026-12-28
 
 ### Geändert
