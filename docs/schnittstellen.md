@@ -6,9 +6,9 @@ Die App `erp_germany` ist die deutsche Grundlage der App-Familie: Sie hält die 
 >
 > | Teil | Abschnitt | Stand |
 > |---|---|---|
-> | Rechtliche und steuerliche Identität | [Identität des Unternehmens](#identität-des-unternehmens) | noch nicht gemergt |
-> | Nummernkreise je Unternehmen | [Nummernkreise](#nummernkreise) | noch nicht gemergt |
-> | Deutsche Grundeinstellungen | [Grundeinstellungen](#grundeinstellungen) | noch nicht gemergt |
+> | Rechtliche und steuerliche Identität | [Identität des Unternehmens](#identität-des-unternehmens) | noch nicht gemergt, [#109](https://github.com/encircle360-oss/erp-germany/pull/109) |
+> | Nummernkreise je Unternehmen | [Nummernkreise](#nummernkreise) | noch nicht gemergt, [#110](https://github.com/encircle360-oss/erp-germany/pull/110) |
+> | Deutsche Grundeinstellungen | [Grundeinstellungen](#grundeinstellungen) | noch nicht gemergt, [#111](https://github.com/encircle360-oss/erp-germany/pull/111) |
 
 ## Regeln für Apps, die diese Schnittstellen nutzen
 
@@ -19,7 +19,7 @@ Die App `erp_germany` ist die deutsche Grundlage der App-Familie: Sie hält die 
 
 ## Identität des Unternehmens
 
-*Noch nicht gemergt.*
+*Noch nicht gemergt: [#109](https://github.com/encircle360-oss/erp-germany/pull/109).*
 
 Die Identität liegt als Custom Fields und Kindtabellen am DocType `Company` von ERPNext, auf dem Reiter „Recht und Steuern“ (Legal and Tax). Sie vereinigt, was bisher Steuerbote (Einstellungen Jahreserklärungen, Einstellungen Umsatzsteuer-Voranmeldung), Briefbote (Einstellungen Geschäftspost) und Bankbote (Einstellungen Abgleich) je für sich hielten.
 
@@ -27,19 +27,22 @@ Die Identität liegt als Custom Fields und Kindtabellen am DocType `Company` von
 
 | Feld | Typ | Inhalt |
 |---|---|---|
-| `legal_form` | Select | Rechtsform: Einzelunternehmen, e.K., GbR, OHG, KG, GmbH & Co. KG, UG (haftungsbeschränkt) & Co. KG, GmbH, gGmbH, UG (haftungsbeschränkt), AG, SE, KGaA, eG, e.V., PartG, PartG mbB, Stiftung |
+| `legal_form` | Select | Rechtsform: Einzelunternehmen, e.K., GbR, eGbR, OHG, KG, GmbH & Co. KG, UG (haftungsbeschränkt) & Co. KG, AG & Co. KG, SE & Co. KG, GmbH, gGmbH, UG (haftungsbeschränkt), AG, SE, KGaA, GmbH & Co. KGaA, eG, e.V., VVaG, PartG, PartG mbB, Stiftung, Other |
+| `legal_form_other` | Data | die Rechtsform als Text, wenn `legal_form` „Other“ ist, etwa eine ausländische |
 | `registered_office` | Data | Sitz laut Gesellschaftsvertrag oder Satzung (Ort) |
 | `place_of_management` | Data | Ort der Geschäftsleitung (§ 10 AO), falls abweichend vom Sitz |
-| `registered_address` | Link Address | Anschrift des Unternehmens für Meldungen und Register |
 | `share_capital` | Currency | Stamm- oder Grundkapital |
 | `outstanding_contributions` | Currency | Gesamtbetrag der ausstehenden Einlagen (§ 35a Abs. 1 Satz 2 GmbHG) |
 | `business_purpose` | Small Text | Gegenstand des Unternehmens |
-| `register_type` | Select | Registerart: HRA, HRB, GnR, PR, VR |
+| `filing_street`, `filing_house_number`, `filing_house_number_suffix`, `filing_address_supplement`, `filing_postal_code`, `filing_town`, `filing_country` | Data, Link Country | Anschrift für Steuererklärungen in den Teilen, die ELSTER verlangt |
+| `register_type` | Select | Registerart: HRA, HRB, GnR, GsR, PR, VR |
 | `register_number` | Data | Registernummer ohne Registerart |
 | `register_court` | Select oder Data | Registergericht |
-| `tax_id` | Data | **Feld von ERPNext:** die USt-IdNr. des Unternehmens; ERPNext und eu_einvoice lesen sie von dort |
+| `tax_id` | Data | **Feld von ERPNext:** die USt-IdNr. des Unternehmens; ERPNext und eu_einvoice lesen sie von dort. Sie hat keinen Zeitraum. |
 
-Die drei Felder `register_*` sind die von erpnext_germany. Ist erpnext_germany installiert, legt `erp_germany` sie nicht an, sondern nutzt sie, wie sie sind (dort ist `register_court` eine Auswahl der Registergerichte). Fehlt erpnext_germany, legt `erp_germany` Felder mit denselben Namen an, `register_court` dann als Textfeld. Wird erpnext_germany später installiert, übernimmt es diese Felder mit seinen Eigenschaften; wird es entfernt, legt `erp_germany` sie wieder an, die Werte bleiben in der Datenbank. Eine App liest also immer `company.register_type`, `company.register_number` und `company.register_court`, egal welche App das Feld angelegt hat.
+Die drei Felder `register_*` sind die von erpnext_germany. Ist erpnext_germany installiert, legt `erp_germany` sie nicht an, sondern nutzt sie, wie sie sind (dort ist `register_court` eine Auswahl der Registergerichte); nur die Registerart GsR (Gesellschaftsregister der eingetragenen GbR), die dort fehlt, ergänzt `erp_germany` mit einem Property Setter. Fehlt erpnext_germany, legt `erp_germany` Felder mit denselben Namen an, `register_court` dann als Textfeld. Eine App liest also immer `company.register_type`, `company.register_number` und `company.register_court`, egal welche App das Feld angelegt hat.
+
+**Übergabe des Registergerichts.** Wird erpnext_germany nach `erp_germany` installiert, übernimmt es die Felder mit seinen Eigenschaften. `erp_germany` setzt dann jedes Registergericht, das als Text eingetragen war, auf den passenden Eintrag der Liste (gleich ohne das Wort „Amtsgericht“, ohne Rücksicht auf Groß- und Kleinschreibung und Leerzeichen); ein Gericht ohne passenden Eintrag wird geleert, mit einem Kommentar am Unternehmen und einer Meldung bei der Installation, damit sich das Unternehmen weiter speichern lässt. Wird erpnext_germany entfernt, legt `erp_germany` die Felder wieder an; die Werte bleiben in der Datenbank.
 
 ### Kindtabellen am Unternehmen
 
@@ -49,14 +52,16 @@ Jede Zeile gilt von `from_date` (Pflicht) bis `to_date` (leer: unbefristet), bei
 
 | Feld | Typ | Inhalt |
 |---|---|---|
-| `officer_name` | Data | Name |
+| `officer_name` | Data | Name oder Firma |
+| `officer_kind` | Select | Natural Person oder Company |
 | `role` | Select | Managing Director, Executive Board Member, Executive Board Chair, Supervisory Board Member, Supervisory Board Chair, Authorised Officer, Liquidator, Personally Liable Partner, Owner |
 | `representation` | Select | Sole Representation, Joint Representation, No Representation |
-| `is_shareholder` | Check | zugleich Gesellschafter (Gesellschafter-Geschäftsführer) |
+| `is_shareholder` | Check | zugleich Gesellschafter (Gesellschafter-Geschäftsführer); Berechtigungsstufe 1 |
 | `signs_annual_accounts` | Check | unterschreibt den Jahresabschluss (vorbelegt) |
+| `firm_registered_office`, `firm_register_type`, `firm_register_number`, `firm_register_court`, `firm_managing_directors` | Data, Select, Data, Data, Small Text | nur bei einer persönlich haftenden Gesellschafterin, die ein Unternehmen ist, etwa die GmbH einer GmbH & Co. KG: Sitz, Register und ihre Geschäftsführer (ein Name je Zeile), die Geschäftsbriefe nennen müssen (§§ 125a, 177a HGB) |
 | `from_date`, `to_date` | Date | Amtszeit |
 
-**`shareholders`, DocType „Company Shareholder“ – Gesellschafter**
+**`shareholders`, DocType „Company Shareholder“ – Gesellschafter** (ganze Tabelle auf Berechtigungsstufe 1)
 
 | Feld | Typ | Inhalt |
 |---|---|---|
@@ -65,13 +70,13 @@ Jede Zeile gilt von `from_date` (Pflicht) bis `to_date` (leer: unbefristet), bei
 | `percent` | Percent | Anteil |
 | `nominal_amount` | Currency | Nennbetrag |
 | `street`, `postal_code`, `town`, `country` | Data, Data, Data, Link Country | Anschrift |
-| `tax_number_state`, `tax_number` | Select, Data | Bundesland und Steuernummer des Gesellschafters |
+| `tax_number_state`, `tax_number` | Select, Data | Bundesland und Steuernummer des Gesellschafters (ohne Bundesland nur in der 13-stelligen Form) |
 | `tax_id_number` | Data | steuerliche Identifikationsnummer (natürliche Person) |
 | `economic_id` | Data | Wirtschafts-Identifikationsnummer |
 | `foreign_tax_id` | Data | ausländische Steuernummer |
 | `from_date`, `to_date` | Date | gehalten von, bis |
 
-**`establishments`, DocType „Company Establishment“ – Betriebsstätten**
+**`establishments`, DocType „Company Establishment“ – Betriebsstätten** (ganze Tabelle auf Berechtigungsstufe 1)
 
 | Feld | Typ | Inhalt |
 |---|---|---|
@@ -82,13 +87,13 @@ Jede Zeile gilt von `from_date` (Pflicht) bis `to_date` (leer: unbefristet), bei
 | `address` | Link Address | Anschrift (optional) |
 | `from_date`, `to_date` | Date | Bestehen |
 
-**`tax_registrations`, DocType „Company Tax Registration“ – steuerliche Registrierungen**
+**`tax_registrations`, DocType „Company Tax Registration“ – steuerliche Registrierungen** (ganze Tabelle auf Berechtigungsstufe 1)
 
 | Feld | Typ | Inhalt |
 |---|---|---|
 | `kind` | Select | Tax Number (Steuernummer), Economic ID (W-IdNr.), Foreign VAT ID (USt-IdNr. eines anderen Staats) |
 | `scope` | Select | nur bei Steuernummer: All Taxes, VAT, Income and Trade Taxes, Wage Tax |
-| `state` | Select | nur bei Steuernummer: Bundesland |
+| `state` | Select | nur bei Steuernummer: Bundesland; nötig für die Form des Bescheids, bei der 13-stelligen Form füllt `erp_germany` es selbst |
 | `number` | Data | die Nummer, wie der Benutzer sie eingibt |
 | `elster_number` | Data, berechnet | Steuernummer im 13-stelligen Format für ELSTER |
 | `tax_office` | Data | Finanzamt (Name) |
@@ -96,7 +101,7 @@ Jede Zeile gilt von `from_date` (Pflicht) bis `to_date` (leer: unbefristet), bei
 | `country` | Link Country | nur bei Foreign VAT ID |
 | `valid_from`, `valid_to` | Date | Gültigkeit |
 
-Die eigene deutsche USt-IdNr. ist keine Zeile dieser Tabelle, sondern bleibt im Feld `tax_id` von ERPNext, damit es dafür genau eine Stelle gibt.
+Mehrere Steuernummern desselben Geltungsbereichs dürfen gleichzeitig gelten, wenn sie zu verschiedenen Finanzämtern gehören (etwa für Betriebsstätten in anderen Ländern); mehrere W-IdNrn. dürfen gleichzeitig gelten, wenn sie sich im Unterscheidungsmerkmal unterscheiden (eine je Tätigkeit). Die eigene deutsche USt-IdNr. ist keine Zeile dieser Tabelle, sondern bleibt im Feld `tax_id` von ERPNext, damit es dafür genau eine Stelle gibt; sie hat keinen Zeitraum.
 
 **`tax_regimes`, DocType „Company Tax Regime“ – Besteuerung je Zeitraum**
 
@@ -104,51 +109,78 @@ Die eigene deutsche USt-IdNr. ist keine Zeile dieser Tabelle, sondern bleibt im 
 |---|---|---|
 | `small_business` | Check | Kleinunternehmer (§ 19 UStG) |
 | `vat_taxation` | Select | Agreed Consideration (Soll-Versteuerung), Received Consideration (Ist-Versteuerung, § 20 UStG) |
-| `permanent_extension` | Check | Dauerfristverlängerung (§§ 46–48 UStDV) |
+| `permanent_extension` | Check | Dauerfristverlängerung (§§ 46–48 UStDV); der Betrag der Sondervorauszahlung bleibt bei der App, die die Meldung abgibt |
 | `from_date`, `to_date` | Date | Zeitraum |
+
+Ein Tag ohne Zeile heißt **unbekannt**, nicht „kein Kleinunternehmer“: Die Funktionen geben dann `None` zurück, und eine App, die die Besteuerung braucht, meldet einen Befund, statt etwas anzunehmen.
+
+### Berechtigungen
+
+Gesellschafter, Betriebsstätten, steuerliche Registrierungen und das Kennzeichen „zugleich Gesellschafter“ der Organe enthalten personenbezogene und steuerliche Daten. Sie liegen auf der Berechtigungsstufe 1 des DocTypes `Company`, die `erp_germany` bei Installation und `bench migrate` den Rollen Accounts Manager und System Manager zum Lesen und Schreiben gibt. Wer `Company` nur auf Stufe 0 lesen darf, etwa mit der Rolle Employee oder Sales User, sieht diese Felder im Formular nicht. Frappe führt die Berechtigungen von `Company` ab dann als eigene Regeln der Site (Custom DocPerm); spätere Änderungen von ERPNext an den Standardrechten von `Company` übernimmt die Site dann nicht mehr von selbst.
+
+Die Funktionen unten halten sich daran: `shareholders`, `establishments` und `tax_registration` (außer für die USt-IdNr.) geben einem Benutzer ohne Stufe 1 nichts zurück, `officers` und `managing_directors` geben die Organe ohne `is_shareholder` zurück. `legal_block` gibt jedem Benutzer die Pflichtangaben einschließlich der Steuernummer für die Umsatzsteuer, denn sie stehen ohnehin auf jedem Geschäftsbrief und jeder Rechnung; so druckt auch ein Benutzer ohne Stufe 1 eine Rechnung vollständig.
 
 ### Prüfungen beim Speichern
 
-- Steuernummer: zum Bundesland passendes Format, entweder wie auf dem Steuerbescheid (10 oder 11 Ziffern, mit oder ohne `/` und Leerzeichen) oder 13-stellig für ELSTER. Die Prüfziffer prüft `erp_germany` nicht, denn die Länder rechnen sie unterschiedlich.
-- USt-IdNr. in `tax_id`: beginnt sie mit `DE`, müssen neun Ziffern mit gültiger Prüfziffer folgen (ISO 7064, MOD 11,10). Andere Inhalte lässt `erp_germany` unberührt.
-- W-IdNr.: `DE`, neun Ziffern mit Prüfziffer wie die USt-IdNr., optional `-` und fünf Ziffern ab `00001`.
-- Steuerliche Identifikationsnummer: elf Ziffern, die erste nicht 0, Prüfziffer nach ISO 7064, MOD 11,10.
+Die Prüfungen der Steuernummer und der steuerlichen Identifikationsnummer folgen dem ELSTER-Dokument „Prüfung der Steuer- und Steueridentifikationsnummer“ (Stand 16. November 2026). Jede Prüfung verhindert das Speichern, außer einer falschen Prüfziffer, die nur ein Hinweis ist.
+
+- Steuernummer: die Form des Bescheids ihres Bundeslands nach Tabelle 4-1, mit oder ohne `/` und Leerzeichen (in Hessen auch ohne die führende 0), oder die 13-stellige Form, die ihr Bundesland selbst nennt; die formalen Prüfungen aus Abschnitt 5: Bezirk nicht 000, 998 oder 999 (in Nordrhein-Westfalen nicht 0000, 0998, 0999), Bezirk ab 100 in Bayern, Brandenburg, Mecklenburg-Vorpommern, Saarland, Sachsen, Sachsen-Anhalt und Thüringen, in Bayern nicht Bezirk 999 mit Unterscheidungsnummer 9999 und Prüfziffer 9, in Nordrhein-Westfalen Unterscheidungsnummer und Prüfziffer über 0009. Die Prüfziffer nach Abschnitt 6 und 7 (11er-Verfahren, 2er-Verfahren, modifiziertes 11er-Verfahren, Berlin A und B nach Finanzamt und Bezirk) ist ein Hinweis. Ob das Finanzamt in der Liste der von ELSTER unterstützten Finanzämter steht, prüft `erp_germany` nicht, weil es diese Liste nicht mitbringt.
+- Steuerliche Identifikationsnummer: elf Ziffern; unter den ersten zehn genau eine Ziffer zwei- oder dreimal, nie dreimal hintereinander. Eine führende 0 (nur Test-Identifikationsnummern) und eine falsche Prüfziffer (ISO 7064, MOD 11,10) sind Hinweise.
+- USt-IdNr. in `tax_id`: beginnt sie mit `DE`, müssen neun Ziffern folgen; eine falsche Prüfziffer ist ein Hinweis. Andere Inhalte lässt `erp_germany` unberührt.
+- W-IdNr.: `DE`, neun Ziffern, optional `-` und fünf Ziffern ab `00001`; eine falsche Prüfziffer ist ein Hinweis.
+- Ausländische USt-IdNr.: das Präfix ihres Landes (Griechenland `EL`, Vereinigtes Königreich `GB` oder `XI` für Nordirland), dann zwei bis dreizehn Buchstaben oder Ziffern; die Schweiz in der Form `CHE-123.456.789 MWST` (oder `TVA`, `IVA`).
 - Amtlicher Gemeindeschlüssel: acht Ziffern.
-- Zeiträume: `to_date` nicht vor `from_date`; keine Überschneidung bei derselben Person in derselben Funktion, demselben Gesellschafter, derselben Betriebsstätte (Gemeindeschlüssel), derselben Art und demselben Geltungsbereich einer Registrierung (All Taxes überschneidet sich mit jedem Geltungsbereich) und bei den Zeilen der Besteuerung untereinander.
+- Persönlich haftende Gesellschafterin, die ein Unternehmen ist: mit Sitz.
+- Zeiträume: `to_date` nicht vor `from_date`; keine Überschneidung bei derselben Person in derselben Funktion, demselben Gesellschafter, derselben Betriebsstätte (Gemeindeschlüssel), derselben W-IdNr., derselben ausländischen USt-IdNr. eines Landes, Steuernummern desselben Finanzamts und Geltungsbereichs (All Taxes überschneidet sich mit jedem Geltungsbereich) und bei den Zeilen der Besteuerung untereinander.
 - Gesellschafter: Die Anteile, die an einem Tag gleichzeitig gelten, ergeben zusammen höchstens 100 %.
+
+Platzhalter wie `DE123456789` in Beispiel- und Testdaten haben die richtige Form, aber keine gültige Prüfziffer; deshalb ist die Prüfziffer nur ein Hinweis.
+
+**Eine Umsetzung für die Familie.** Die Prüfungen stehen im Modul `erp_germany.tax_ids`, ohne Frappe: `elster_tax_number(state, number)`, `state_of(elster)`, `tax_office_number(elster)`, `formal_problems(elster)`, `check_digit_fits(elster)`, `has_tax_id_number_format(value)`, `is_tax_id_number(value)`, `is_vat_id(value)`, `is_economic_id(value)`, `is_foreign_vat_id(value, country_code)`, `is_municipality_key(value)`. Andere Apps der Familie rufen sie zur Laufzeit auf, statt eigene zu halten; Steuerbote hat heute eine eigene und stellt auf diese um.
 
 ### Funktionen
 
-Alle Funktionen liegen im Modul `erp_germany.identity`, nehmen den Namen des Unternehmens und einen Stichtag und geben einfache Werte, Listen oder Dictionaries zurück (keine Dokumente). Ein unbekanntes Unternehmen löst `frappe.DoesNotExistError` aus.
+Alle Funktionen liegen im Modul `erp_germany.identity`, nehmen den Namen des Unternehmens und einen Stichtag und geben einfache Werte, Listen oder Dictionaries zurück (keine Dokumente). Ein unbekanntes Unternehmen löst `frappe.DoesNotExistError` aus, ein leerer oder unlesbarer Stichtag `frappe.ValidationError`.
 
 | Funktion | Ergebnis |
 |---|---|
-| `legal_identity(company)` | Dictionary mit `company_name`, `legal_form`, `registered_office`, `place_of_management`, `registered_address`, `share_capital`, `outstanding_contributions`, `currency`, `business_purpose`, `register_type`, `register_number`, `register_court`, `vat_id` |
+| `legal_identity(company)` | Dictionary mit `company_name`, `legal_form`, `legal_form_other`, `registered_office`, `place_of_management`, den Feldern `filing_*`, `share_capital`, `outstanding_contributions`, `currency`, `business_purpose`, `register_type`, `register_number`, `register_court`, `vat_id`; `vat_id` nur, wenn `tax_id` die Form einer USt-IdNr. hat, sonst leer |
 | `officers(company, on, roles=None)` | Liste der Funktionsträger, die am Stichtag im Amt sind, je ein Dictionary mit den Feldern der Zeile; `roles` schränkt auf diese Funktionen ein |
 | `managing_directors(company, on)` | wie `officers` mit den Funktionen Managing Director, Executive Board Chair und Executive Board Member (Vorsitz zuerst) |
-| `shareholders(company, on)` | Liste der Gesellschafter am Stichtag |
-| `establishments(company, on)` | Liste der Betriebsstätten am Stichtag |
-| `tax_registration(company, kind, on, scope=None)` | die Registrierung dieser Art am Stichtag als Dictionary oder `None`. Für `kind="VAT ID"` die USt-IdNr. aus `tax_id` (`{"kind": "VAT ID", "number": …}`). Für eine Steuernummer mit `scope` die Zeile genau dieses Geltungsbereichs, sonst die mit All Taxes |
-| `tax_regime(company, on)` | die Zeile der Besteuerung am Stichtag als Dictionary (`small_business`, `vat_taxation`, `permanent_extension`, `from_date`, `to_date`) oder `None` |
-| `is_small_business(company, on)` | `True`, wenn am Stichtag eine Zeile mit Kleinunternehmer gilt |
-| `legal_block(company, on, lang=None)` | die Pflichtangaben für Geschäftsbriefe (§ 35a GmbHG, § 80 AktG, § 37a und § 125a HGB) und Rechnungen (§ 14 Abs. 4 Nr. 2 UStG), siehe unten |
+| `shareholders(company, on)` | Liste der Gesellschafter am Stichtag (Stufe 1) |
+| `establishments(company, on)` | Liste der Betriebsstätten am Stichtag (Stufe 1) |
+| `tax_registration(company, kind, on, scope=None)` | die Registrierung dieser Art am Stichtag als Dictionary oder `None`, bei mehreren die erste der Tabelle (Stufe 1). Für `kind="VAT ID"` die USt-IdNr. aus `tax_id` (`{"kind": "VAT ID", "number": …}`), wenn sie die Form einer USt-IdNr. hat, für jeden Benutzer. Für eine Steuernummer mit `scope` die Zeile genau dieses Geltungsbereichs, sonst die mit All Taxes |
+| `tax_regime(company, on)` | die Zeile der Besteuerung am Stichtag als Dictionary (`small_business`, `vat_taxation`, `permanent_extension`, `from_date`, `to_date`) oder `None`, wenn sie unbekannt ist |
+| `is_small_business(company, on)` | `True` oder `False`, wenn eine Zeile den Tag abdeckt, sonst `None` |
+| `legal_block(company, on, lang=None)` | die Pflichtangaben für Geschäftsbriefe (§ 35a GmbHG, § 80 AktG, §§ 37a, 125a, 177a HGB) und Rechnungen (§ 14 Abs. 4 Nr. 2 UStG), für jeden Benutzer, siehe unten |
 
 `legal_block` gibt ein Dictionary zurück:
 
 | Schlüssel | Inhalt |
 |---|---|
 | `company_name` | Name des Unternehmens |
-| `legal_form`, `registered_office` | wie oben |
+| `legal_form`, `registered_office` | wie oben; bei „Other“ der Text aus `legal_form_other` |
 | `register` | Registerart und -nummer, etwa `HRB 12345` |
 | `register_court` | Registergericht, etwa `Amtsgericht Musterstadt` |
 | `managing_directors` | Liste der Namen der Geschäftsführung am Stichtag |
 | `executive_board` | Liste der Namen des Vorstands, die oder der Vorsitzende mit dem Zusatz „(Vorsitz)“ |
+| `liable_partners` | Liste der persönlich haftenden Gesellschafter, ein Unternehmen mit Sitz, Registergericht, Register und seinen Geschäftsführern |
 | `supervisory_board_chair` | Name der oder des Vorsitzenden des Aufsichtsrats |
 | `share_capital` | formatierter Betrag des Kapitals mit Währung, wenn erfasst |
 | `vat_id`, `tax_number` | USt-IdNr. und Steuernummer (die für die Umsatzsteuer, sonst die für alle Steuern) |
 | `lines` | dieselben Angaben als fertige Zeilen in der Sprache `lang` (ohne Angabe die des Benutzers), etwa `Sitz: Musterstadt`, `Registergericht: Amtsgericht Musterstadt, HRB 12345`, `Geschäftsführer: Erika Mustermann, Max Mustermann` |
 
-`legal_block` steht auch Druckformaten als Jinja-Methode zur Verfügung.
+`legal_block` steht auch Druckformaten als Jinja-Methode `erp_germany_legal_block` zur Verfügung.
+
+### E-Rechnung
+
+Ist eu_einvoice installiert, schreibt `erp_germany` die rechtlichen Angaben des Verkäufers in jede E-Rechnung einer Ausgangsrechnung, im Hook `after_einvoice_generation`, den eu_einvoice mit seinem Dokument der Bibliothek drafthorse aufruft, bevor es das XML schreibt (`erp_germany.einvoice.write_seller`). `erp_germany` importiert dafür weder eu_einvoice noch drafthorse; Briefbote schreibt die Lastschrift auf dieselbe Weise. Die Angaben gelten am Rechnungsdatum, in der Sprache der Rechnung:
+
+- **BT-32** (Steuernummer des Verkäufers, Schema `FC`): die Steuernummer für die Umsatzsteuer, sonst die für alle Steuern, zusätzlich zur USt-IdNr. (BT-31), wie EN 16931 es erlaubt; hat eu_einvoice schon eine Steuernummer geschrieben (weil `tax_id` keine USt-IdNr. enthält), bleibt es bei dieser.
+- **BT-30** (Registrierungskennung): Registerart und -nummer, etwa `HRB 12345`. Ohne Schema-Kennung, denn die Codeliste ISO 6523 hat kein Schema für das deutsche Handelsregister; das Registergericht steht in BT-33.
+- **BT-33** (weitere rechtliche Angaben): die Zeilen von `legal_block` ohne Name, USt-IdNr. und Steuernummer, durch `; ` getrennt.
+
+Die USt-IdNr. (BT-31) schreibt weiter eu_einvoice aus `tax_id`.
 
 ### Woher die Felder kommen
 
@@ -162,8 +194,8 @@ Die folgenden Felder der anderen Apps haben hier ihren Platz. Jede App liest dan
 | | `registered_seat` | `Company.registered_office` |
 | | `register_court`, `register_type`, `register_number` | `Company.register_*` (erpnext_germany oder `erp_germany`) |
 | | `income_tax_number`, `elster_income_tax_number` | Zeile in `tax_registrations`: Tax Number, Geltungsbereich Income and Trade Taxes; `elster_number` wird berechnet |
-| | `street`, `house_number`, `house_number_suffix`, `address_supplement`, `postal_code`, `city`, `country` | `Company.registered_address` (Address von ERPNext); die Hausnummer trennt Steuerbote beim Erstellen der Meldung aus `address_line1` |
-| | `directors` (Annual Filing Director: `director_name`, `role`, `from_date`, `to_date`, `is_shareholder`, `signs`) | `officers`: `officer_name`, `role` (Managing Director), `from_date`, `to_date`, `is_shareholder`, `signs_annual_accounts` |
+| | `street`, `house_number`, `house_number_suffix`, `address_supplement`, `postal_code`, `city`, `country` | `Company.filing_street`, `filing_house_number`, `filing_house_number_suffix`, `filing_address_supplement`, `filing_postal_code`, `filing_town`, `filing_country` |
+| | `directors` (Annual Filing Director: `director_name`, `role`, `from_date`, `to_date`, `is_shareholder`, `signs`) | `officers`: `officer_name`, `role` (Managing Director; der Text von `role` als Funktion geht in die Wahl der Funktion auf), `from_date`, `to_date`, `is_shareholder`, `signs_annual_accounts` |
 | | `shareholders` (Annual Filing Shareholder) | `shareholders` mit denselben Angaben; `street` und `postal_code_and_town` werden zu `street`, `postal_code`, `town`; `idnr` zu `tax_id_number`, `wid_nr` zu `economic_id`, `foreign_id` zu `foreign_tax_id` |
 | | `establishments` (Annual Filing Establishment: `municipality`, `postal_code`, `ags`, `hebenummer`, `from_date`, `to_date`) | `establishments`: `municipality`, `postal_code`, `municipality_key`, `trade_tax_number`, `from_date`, `to_date` |
 | | `years.kleinunternehmer` (je Jahr) | `tax_regimes.small_business` mit Zeitraum 1.1. bis 31.12. des Jahres |
@@ -171,7 +203,7 @@ Die folgenden Felder der anderen Apps haben hier ihren Platz. Jede App liest dan
 | | `wid_nr` | Zeile in `tax_registrations`: Economic ID |
 | | `ust_idnr` | `Company.tax_id` |
 | | `taxation_type` | `tax_regimes.vat_taxation` |
-| | `prepayments.dauerfristverlaengerung` (je Jahr) | `tax_regimes.permanent_extension` mit Zeitraum 1.1. bis 31.12. des Jahres |
+| | `prepayments.dauerfristverlaengerung` (je Jahr) | `tax_regimes.permanent_extension` mit Zeitraum 1.1. bis 31.12. des Jahres; `prepayments.sondervorauszahlung` bleibt bei Steuerbote |
 | Briefbote, Business Document Settings | `registered_office` | `Company.registered_office` |
 | | `register_court`, `register_number` | `Company.register_court`, `Company.register_type` und `Company.register_number` |
 | | `tax_number` | `tax_registrations`, Tax Number, Geltungsbereich VAT oder All Taxes |
@@ -189,7 +221,7 @@ Bewusst bei ihrer App bleiben, weil sie die Meldung oder den Druck einstellen un
 
 ## Nummernkreise
 
-*Noch nicht gemergt.*
+*Noch nicht gemergt: [#110](https://github.com/encircle360-oss/erp-germany/pull/110).*
 
 ### Präfix des Unternehmens
 
@@ -197,11 +229,16 @@ Bewusst bei ihrer App bleiben, weil sie die Meldung oder den Druck einstellen un
 |---|---|---|
 | `Company.document_prefix` | Data | Präfix der Belegnummern dieses Unternehmens, etwa `MG-`; leer: das Kürzel des Unternehmens mit `-` |
 
-Die Variable `DOCPREFIX` steht in jeder Nummernserie und jeder Regel der Dokumentenbenennung (Document Naming Rule) für dieses Präfix, gelesen aus dem Feld `company` des Belegs: `.DOCPREFIX.RE-.YYYY.-.#####` ergibt `MG-RE-2027-00001`. Frappe zählt je entstehendem Präfix, also je Unternehmen, Belegart und Jahr. Ein Beleg ohne Unternehmen bekommt ein leeres Präfix. Die Variable ist über den Hook `naming_series_variables` registriert, wie ERPNext es für `ABBR` und `FY` tut; ein Custom Field je DocType ist dafür nicht nötig.
+Die Variable `DOCPREFIX` steht in jeder Nummernserie und jeder Regel der Dokumentenbenennung (Document Naming Rule) für dieses Präfix, gelesen aus dem Feld `company` des Belegs: `.DOCPREFIX.RE-.YYYY.-.#####` ergibt `MG-RE-2027-00001`. Frappe zählt je entstehendem Präfix, also je Unternehmen, Belegart und Jahr. Ein Beleg ohne Unternehmen bekommt ein leeres Präfix. Die Variable ist über den Hook `naming_series_variables` registriert, wie ERPNext es für `ABBR` und `FY` tut. Weil Frappe eine Document Naming Rule vor der Nummernserie eines Belegs anwendet und ihr Präfix mit dem Beleg auflöst, braucht es kein Feld je DocType, aus dem die Serie das Präfix liest.
 
 ### Einstellungen Nummernkreise
 
-Der Single-DocType „Document Numbering Settings“ hält je Belegart eine Zeile „Numbered Document Type“ (`document_type`, `enabled`, `series`, `digits`, `naming_rule`). Für jede eingeschaltete Zeile legt `erp_germany` eine Document Naming Rule von Frappe mit dem Präfix `.DOCPREFIX.` + `series` an; ausgeschaltet wird die Regel deaktiviert, und die Belegart nummeriert wieder nach ihrer Nummernserie von ERPNext. Regeln, deren Präfix mit `.DOCPREFIX.` beginnt, gehören diesen Einstellungen.
+Der Single-DocType „Document Numbering Settings“ (Einstellungen Nummernkreise, nur System Manager) hält je Belegart eine Zeile „Numbered Document Type“ (`document_type`, `enabled`, `series`, `digits`, `naming_rule`); `series` enthält weder `#` noch `DOCPREFIX`, `digits` liegt zwischen 3 und 10, und nur DocTypes mit einem Feld `company`, das auf `Company` verweist, sind erlaubt. Für jede Zeile legt `erp_germany` eine Document Naming Rule mit dem Präfix `.DOCPREFIX.` + `series`, der Priorität 100 und ohne Bedingungen an und verknüpft sie in `naming_rule`; ausgeschaltet wird die Regel deaktiviert, und die Belegart nummeriert wieder nach ihrer Nummernserie von ERPNext; eine Zeile, die entfernt wird, deaktiviert ihre Regel.
+
+- **Welche Regeln den Einstellungen gehören.** Nur die, auf die eine Zeile verweist. Eigene Regeln eines Benutzers, auch solche mit `DOCPREFIX`, ändern die Einstellungen nie. Eine eigene Regel mit Bedingung (etwa nur für Umbuchungen) und höherer Priorität gilt weiter für die Belege, auf die ihre Bedingung passt.
+- **Eine eigene Regel ohne Bedingung** mit Priorität 100 oder höher für dieselbe Belegart würde jeden Beleg benennen, bevor die Regel der Einstellungen greift. Die Einstellungen lassen sich dann nicht speichern und nennen diese Regel.
+- **Gelöschte Entwürfe.** Frappe gibt beim Löschen die Nummer des letzten Belegs einer Nummernserie zurück. Für Belege, die eine Regel der Einstellungen benannt hat, tut `erp_germany` dasselbe (Hook `on_trash`): Ist der gelöschte Beleg der letzte seines Präfixes, bekommt der nächste seine Nummer; ein älterer hinterlässt eine Lücke, wie bei Frappe. Wo erpnext_germany das Löschen anderer als des letzten Belegs verbietet, bleibt es dabei.
+- **Berichtigte Belege** heißen wie bei Frappe nach dem ursprünglichen mit `-1`, `-2`.
 
 Eine App der Familie, deren buchbare Belege ein Feld `company` haben, muss nichts tun: Die Aktion „Alle Belegarten hinzufügen“ findet jeden buchbaren DocType mit einem Link `company` auf `Company`. Eine Serie darf Felder des Belegs verwenden, etwa `.year.` für das Jahr des Zeitraums einer Meldung.
 
@@ -209,33 +246,37 @@ Eine App der Familie, deren buchbare Belege ein Feld `company` haben, muss nicht
 
 | Feld der Einstellungen | Inhalt |
 |---|---|
-| `number_customers`, `customer_from`, `customer_to` | Kunden bekommen als ID die nächste freie Nummer in diesem Bereich, etwa 10000 bis 69999 (Debitoren in DATEV) |
-| `number_suppliers`, `supplier_from`, `supplier_to` | dasselbe für Lieferanten, etwa 70000 bis 99999 (Kreditoren) |
+| `number_customers`, `customer_from`, `customer_to` | Kunden bekommen als ID die nächste freie Nummer in diesem Bereich, etwa 10000 bis 69999 aus den üblichen Nummernbereichen für Debitoren und Kreditoren |
+| `number_suppliers`, `supplier_from`, `supplier_to` | dasselbe für Lieferanten, etwa 70000 bis 99999 |
 
-Die ID eines Kunden oder Lieferanten ist dann seine Nummer; Verknüpfungen zeigen seinen Namen (`show_title_field_in_link`). Der Zähler liegt in der Tabelle der Nummernserien unter dem Schlüssel `erp_germany.Customer` bzw. `erp_germany.Supplier`. Die Aktion „Zähler ausrichten“ setzt ihn hinter die höchste Nummer im Bereich, die schon vergeben ist, etwa nach einem Import. Die Funktion `erp_germany.numbering.align_party_counters()` tut dasselbe für eine App oder ein Skript und gibt je Art die neue Stellung des Zählers zurück.
+Die Nummer vergibt der Hook `autoname` an Customer und Supplier nach dem eigenen `autoname` von ERPNext, ist also unabhängig von „Kunden benennen nach“ in den Vertriebseinstellungen; mit „Naming Series“ dort verbraucht ERPNext vorher eine Nummer seiner eigenen Serie. Eine schon vergebene Nummer wird übersprungen, und ist der Bereich ausgeschöpft, lehnt die App das Anlegen ab. Die ID eines Kunden oder Lieferanten ist dann seine Nummer; Verknüpfungen zeigen seinen Namen (Property Setter `show_title_field_in_link`, den die App beim Abschalten wieder entfernt). Der Zähler liegt in der Tabelle der Nummernserien unter dem Schlüssel `erp_germany.Customer` bzw. `erp_germany.Supplier`; das Speichern der Einstellungen legt ihn an, hinter der höchsten Nummer im Bereich. Die Aktion „Zähler ausrichten“ und die Funktion `erp_germany.numbering.align_party_counters()` setzen ihn hinter die höchste vergebene Nummer, etwa nach einem Import, nie zurück, und geben je Art die neue Stellung zurück.
 
 ## Grundeinstellungen
 
-*Noch nicht gemergt.*
+*Noch nicht gemergt: [#111](https://github.com/encircle360-oss/erp-germany/pull/111).*
 
-Der Single-DocType „German Baseline“ zeigt die Grundeinstellungen als Liste, jede einzeln abschaltbar, mit einer Vorschau dessen, was sich ändern würde, und einer Aktion „Anwenden“. Nichts davon geschieht beim Installieren oder bei `bench migrate`.
+Der Single-DocType „German Baseline“ (Deutsche Grundeinstellungen, nur System Manager) zeigt die Grundeinstellungen als Liste, jede einzeln abschaltbar, mit einer Vorschau dessen, was sich ändern würde, und einer Aktion „Anwenden“, die erst nach einer Vorschau geht. Nichts davon geschieht beim Installieren oder bei `bench migrate`; ein zweites Anwenden ändert nur, was inzwischen abweicht.
 
 | Schlüssel | Inhalt |
 |---|---|
-| `rounding` | kaufmännisches Runden in den Systemeinstellungen |
-| `immutable_ledger` | unveränderliches Hauptbuch; Löschen eines Belegs löscht keine Buchungen |
-| `fiscal_years` | Geschäftsjahre als Kalenderjahre für das laufende und das nächste Jahr |
-| `unit_codes` | Codes der UN/ECE-Empfehlung 20 an den gängigen Maßeinheiten, für E-Rechnungen; setzt die importierte Codeliste voraus |
-| `payment_terms` | Zahlungsbedingungen „Sofort ohne Abzug“, „7 Tage netto“, „14 Tage netto“, „30 Tage netto“ |
+| `rounding` | kaufmännisches Runden in den Systemeinstellungen (`rounding_method`); hat die Site schon Buchungen, warnt die Vorschau, dass ab dann anders gerundet wird |
+| `immutable_ledger` | unveränderliches Hauptbuch (`enable_immutable_ledger`); Löschen eines Belegs löscht keine Buchungen (`delete_linked_ledger_entries` aus) |
+| `fiscal_years` | Geschäftsjahre als Kalenderjahre für das Jahr des Tags, den die Vorschau zeigt, und das nächste; ein Geschäftsjahr, das einen Teil davon schon abdeckt, verhindert das Anlegen und steht als Hinweis in der Vorschau. Das Anwenden nimmt den Tag der Vorschau, nicht den Tag des Anwendens |
+| `unit_codes` | Codes der UN/ECE-Empfehlung 20 an den gängigen Maßeinheiten von ERPNext (etwa Hour → HUR, Nos → H87, Kg → KGM), in der ersten vorhandenen Codeliste der Einheiten in der Reihenfolge, in der eu_einvoice sie liest (Empfehlung 20, Empfehlung 21, Liste nach EN 16931, die eu_einvoice bei der Installation importiert); eine Einheit, die dort schon einen Code hat, bleibt |
+| `payment_terms` | Zahlungsbedingungen und ihre Vorlagen „Sofort ohne Abzug“, „7 Tage netto“, „14 Tage netto“, „30 Tage netto“ mit einem Text für die Rechnung |
 | `protect_attachments` | Anhänge gebuchter Belege lassen sich nicht löschen (`protect_attached_files`) |
-| `delete_rights` | nur die Rolle „Voucher Draft Deleter“ darf gebuchte Belegarten löschen; das erreicht nur Entwürfe |
+| `delete_rights` | Löschen gebuchter Belegarten darf nur die Rolle „Voucher Deleter“ (Belege löschen). Sie bekommt je Belegart nur „Auswählen“ und „Löschen“ (Frappe verlangt in jeder Regel mindestens ein Grundrecht, „Auswählen“ ist das geringste); lesen kann ein Benutzer die Belege weiter nur über seine anderen Rollen. Frappe löscht nie einen gebuchten Beleg; einen stornierten kann die Rolle löschen, solange das unveränderliche Hauptbuch aus ist. Bis die Rolle einem Benutzer zugewiesen ist, kann niemand Belege löschen; die Vorschau sagt das. Die App ändert die Rechte über die Rechteverwaltung von Frappe (Custom DocPerm); Frappe führt die Rechte dieser DocTypes ab dann als eigene Regeln der Site, spätere Änderungen ihrer Standardrechte erreichen die Site nicht mehr, auch das sagt die Vorschau |
 
 ### Hook für buchbare Belege anderer Apps
 
-Eine App, deren Belege Buchungen oder Meldungen festhalten, nennt sie im Hook `erp_germany_booked_documents`, damit die Punkte `protect_attachments` und `delete_rights` sie einschließen:
+Gebuchte Belegarten sind die von ERPNext und HRMS, die ins Hauptbuch buchen (Ausgangs-, Eingangs- und Kassenrechnung, Buchungssatz, Zahlung, Periodenabschluss, Neubewertung, Rechnungsdiskontierung, Mahnung, die Anlagenbelege, Spesenabrechnung, Banktransaktion), soweit sie auf der Site sind. Eine App, deren Belege Buchungen oder Meldungen festhalten, nennt sie im Hook `erp_germany_booked_documents`, damit die Punkte `protect_attachments` und `delete_rights` sie einschließen:
 
 ```python
 erp_germany_booked_documents = ["VAT Return", "Annual Accounts"]
 ```
 
-Die Funktion `erp_germany.baseline.preview()` gibt je Punkt den Schlüssel, ob er eingeschaltet ist, ob er auf der Site möglich ist und die Liste der Änderungen zurück; `erp_germany.baseline.apply()` wendet die eingeschalteten Punkte an. Beide verlangen die Rolle System Manager.
+Nur buchbare (submittable) DocTypes zählen; was der Hook sonst nennt, bleibt außen vor und steht als Hinweis in der Vorschau.
+
+### Funktionen
+
+`erp_germany.baseline.preview(as_of=None)` (GET) gibt `{"as_of": "JJJJ-MM-TT", "items": [...]}` zurück: den Tag, ab dem die Geschäftsjahre gezählt werden (ohne Angabe heute), und je Punkt ein Dictionary mit `item`, `title`, `description`, `enabled`, `available`, `reason` und der Liste `changes` der Änderungen und Hinweise als Text. `erp_germany.baseline.apply(as_of)` (POST) verlangt diesen Tag, wendet die eingeschalteten und möglichen Punkte an und gibt dasselbe für die angewendeten zurück. Beide verlangen die Rolle System Manager.
