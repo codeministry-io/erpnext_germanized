@@ -8,6 +8,8 @@ import re
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 
+from erp_germany.terms import Term
+
 VARIABLE = "DOCPREFIX"
 MARKER = f".{VARIABLE}."
 SETTINGS = "Document Numbering Settings"
@@ -82,20 +84,20 @@ def check_rows(rows: Sequence[dict]) -> list[Problem]:
 	for number, row in enumerate(rows, 1):
 		doctype, series = row.get("document_type"), (row.get("series") or "").strip()
 		if doctype in seen:
-			problems.append(Problem("Row {0}: {1} is listed twice.", (number, doctype)))
+			problems.append(Problem("Row {0}: {1} is listed twice.", (number, Term(doctype))))
 		seen.add(doctype)
 		if not series:
-			problems.append(Problem("Row {0}: {1} needs a series.", (number, doctype)))
+			problems.append(Problem("Row {0}: {1} needs a series.", (number, Term(doctype))))
 		elif "#" in series or VARIABLE in series:
 			problems.append(
 				Problem(
 					"Row {0}: the series of {1} holds neither # nor DOCPREFIX; the settings add the company prefix and the counter.",
-					(number, doctype),
+					(number, Term(doctype)),
 				)
 			)
 		digits = int(row.get("digits") or 0)
 		if not 3 <= digits <= 10:
-			problems.append(Problem("Row {0}: {1} needs 3 to 10 digits.", (number, doctype)))
+			problems.append(Problem("Row {0}: {1} needs 3 to 10 digits.", (number, Term(doctype))))
 	return problems
 
 
@@ -109,7 +111,10 @@ def check_ranges(settings: dict) -> list[Problem]:
 		low, high = int(settings.get(start) or 0), int(settings.get(end) or 0)
 		if low < 1 or high <= low:
 			problems.append(
-				Problem("The numbers of {0} need a range from a positive number to a larger one.", (doctype,))
+				Problem(
+					"The numbers of {0} need a range from a positive number to a larger one.",
+					(Term(doctype),),
+				)
 			)
 			continue
 		spans[doctype] = (low, high)

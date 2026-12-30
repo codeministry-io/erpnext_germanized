@@ -6,11 +6,11 @@ A Document Naming Rule belongs to the settings only through the link in its row;
 DOCPREFIX, are never changed or disabled by them."""
 
 import frappe
-from frappe import _
 from frappe.model.naming import parse_naming_series
 
 from erp_germany import display
 from erp_germany import numbering_rules as rules
+from erp_germany.terms import Term
 
 NAMING_RULE = "Document Naming Rule"
 TITLE_IN_LINK = "show_title_field_in_link"
@@ -248,7 +248,7 @@ def next_party_number(doctype: str, start: int, end: int) -> str:
 	while number <= end and frappe.db.exists(doctype, str(number)):
 		number += 1
 	if number > end:
-		frappe.throw(_("The range of {0} numbers up to {1} is used up.").format(_(doctype), end))
+		frappe.throw(display.message("The range of {0} numbers up to {1} is used up.", (Term(doctype), end)))
 	_set_counter(key, number)
 	return str(number)
 
