@@ -761,8 +761,8 @@ if [[ " ${names[*]} " == *" erpnext_germany "* ]]; then
 	tail -n 1 <<<"$register"
 fi
 
-# The seller's legal data in real e-invoices of eu_einvoice, in every profile it offers; eu_einvoice's test data builds
-# ERPNext's test records first, so this comes last (erp_germany/erp_germany/tests/site_einvoice.py).
+# The seller's legal data in real e-invoices of eu_einvoice, in every profile it offers; it adds the test company, customer and
+# item of eu_einvoice, so this comes last (erp_germany/erp_germany/tests/site_einvoice.py).
 if [[ " ${names[*]} " == *" eu_einvoice "* ]]; then
 	step "ERP-Germany: the seller's legal data in the e-invoices of eu_einvoice"
 	einvoices=$(bench_output --site "$SITE" execute erp_germany.tests.site_einvoice.run 2>&1) ||

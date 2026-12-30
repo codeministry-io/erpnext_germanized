@@ -3,8 +3,9 @@ validates an e-invoice of its own test invoice in every profile it offers, for a
 register entry and Steuernummer, and each XML carries BT-30 and BT-32 and, in the profiles that have it, BT-33. A
 profile that fails also without these data is reported as one eu_einvoice cannot generate for its test invoice.
 
-It uses the test data of eu_einvoice (eu_einvoice.tests.helpers), which builds ERPNext's test records first, so it
-comes after every other check."""
+It builds the test invoice of eu_einvoice (eu_einvoice.tests.helpers) from the company and addresses of its test
+scaffold and the customer group, territory, item group and unit the set-up site already has; ERPNext's own test records,
+which the helper would build first, need an empty test site."""
 
 from xml.etree import ElementTree
 
@@ -63,20 +64,78 @@ def generate(invoice, profile: str) -> bytes:
 	return get_einvoice(invoice)
 
 
+def leaf(doctype: str) -> str:
+	return frappe.db.get_value(doctype, {"is_group": 0}, "name", order_by="lft")
+
+
+def test_invoice():
+	"""The draft Sales Invoice of eu_einvoice.tests.helpers.ensure_embed_test_sales_invoice, for EN 16931."""
+	from eu_einvoice.tests import scaffold
+
+	frappe.set_user("Administrator")
+	company = scaffold.ensure_embed_test_company()
+	if not frappe.db.exists("Customer", scaffold.CUSTOMER_NAME):
+		frappe.get_doc(
+			{
+				"doctype": "Customer",
+				"customer_name": scaffold.CUSTOMER_NAME,
+				"customer_type": "Company",
+				"customer_group": leaf("Customer Group"),
+				"territory": leaf("Territory"),
+				"tax_id": scaffold.CUSTOMER_TAX_ID,
+			}
+		).insert(ignore_permissions=True)
+	if not frappe.db.exists("Item", scaffold.ITEM_CODE):
+		frappe.get_doc(
+			{
+				"doctype": "Item",
+				"item_code": scaffold.ITEM_CODE,
+				"item_name": scaffold.ITEM_CODE,
+				"item_group": leaf("Item Group"),
+				"stock_uom": "Nos"
+				if frappe.db.exists("UOM", "Nos")
+				else frappe.db.get_value("UOM", {}, "name"),
+				"is_stock_item": 0,
+				"is_sales_item": 1,
+			}
+		).insert(ignore_permissions=True)
+	scaffold.ensure_embed_test_addresses()
+	invoice = frappe.new_doc("Sales Invoice")
+	invoice.update(
+		{
+			"company": company,
+			"customer": scaffold.CUSTOMER_NAME,
+			"company_address": scaffold.embed_test_company_address(),
+			"customer_address": scaffold.embed_test_customer_address(),
+			"posting_date": frappe.utils.nowdate(),
+			"due_date": frappe.utils.nowdate(),
+			"currency": frappe.db.get_value("Company", company, "default_currency"),
+			"debit_to": frappe.get_cached_value("Company", company, "default_receivable_account"),
+			"einvoice_profile": "EN 16931",
+			"company_tax_id": scaffold.COMPANY_TAX_ID,
+			"tax_id": scaffold.CUSTOMER_TAX_ID,
+		}
+	)
+	invoice.append(
+		"items",
+		{
+			"item_code": scaffold.ITEM_CODE,
+			"qty": 1,
+			"rate": 100,
+			"income_account": frappe.get_cached_value("Company", company, "default_income_account"),
+		},
+	)
+	invoice.flags.ignore_permissions = True
+	invoice.insert()
+	return invoice
+
+
 def run() -> dict:
-	from eu_einvoice.tests.helpers import ensure_embed_test_sales_invoice
 	from eu_einvoice.tests.scaffold import COMPANY_NAME
 	from eu_einvoice.utils import EInvoiceProfile
-	from frappe.tests.utils import toggle_test_mode
 
 	frappe.local.lang = "en"
-	# The helper builds ERPNext's test records, whose users have test passwords that only test mode accepts; the
-	# invoices are generated outside it.
-	toggle_test_mode(True)
-	try:
-		invoice = ensure_embed_test_sales_invoice()
-	finally:
-		toggle_test_mode(False)
+	invoice = test_invoice()
 	set_identity(COMPANY_NAME, IDENTITY)
 	results = {}
 	for profile in (member.value for member in EInvoiceProfile):
