@@ -4,6 +4,10 @@ Alle nennenswerten Änderungen an ERP-Germany stehen in dieser Datei. Das Format
 
 ## Unveröffentlicht
 
+### Behoben
+
+- Die Prüfung der Schichten im Workflow Image schlug auf `main` und in Pull Requests ohne neuen Pin fehl: Der zweite Build mit dem vorherigen Release von Bankbote baute die Stufe `own-deps` neu, weil der erste die Liste der Abhängigkeiten aus dem Cache der Registry nahm, und meldete eine neue Schicht von rund 60 MB, ohne dass sich eine Abhängigkeit geändert hatte. Der Export für die Prüfung baut die Liste jetzt selbst (`--no-cache-filter own-requirements`), siehe [Entwicklung](docs/entwicklung.md#ci).
+
 ## [16.64.1-4] - 2026-12-29
 
 ### Geändert

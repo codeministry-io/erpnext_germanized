@@ -104,13 +104,16 @@ jobs:
       # A release that changes only an app of OWN_APPS must change only small layers. The image is built a
       # second time with Bankbote on its previous release, from the cache of the build above, and both are
       # compared layer by layer; the check fails when the second needs more than LAYER_LIMIT_MB megabytes of
-      # compressed layers that the first does not have.
+      # compressed layers that the first does not have. The stage own-requirements runs again in both builds: the
+      # second build has to run it for its other pin, and BuildKit finds the stage own-deps of the first build only
+      # by the content of a list that it computed in this builder, not by one taken from the registry cache.
       - name: Export the image in the OCI layout
         if: matrix.check-layers
         env:
           PLATFORM: ${{ matrix.platform }}
         run: |
           docker buildx build --platform "$PLATFORM" --file Containerfile --provenance=false \
+            --no-cache-filter own-requirements \
             --output "type=oci,dest=$RUNNER_TEMP/layers/pinned,tar=false" .
 
       - name: Move Bankbote back to its previous release
