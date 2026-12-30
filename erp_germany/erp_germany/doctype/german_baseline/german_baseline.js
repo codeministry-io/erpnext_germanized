@@ -45,26 +45,29 @@ frappe.ui.form.on("German Baseline", {
 				});
 			});
 		});
-		frm.add_custom_button(__("Apply"), () => {
-			if (!saved()) {
-				return;
-			}
-			if (!frm.baseline_as_of) {
-				frappe.msgprint(__("Show the preview first; applying takes the day the preview counted the fiscal years from."));
-				return;
-			}
-			frappe.confirm(__("Apply the settings switched on now?"), () =>
-				frappe
-					.call({ method: "erp_germany.baseline.apply", args: { as_of: frm.baseline_as_of }, freeze: true })
-					.then(({ message }) =>
-						frappe.msgprint({
-							title: __("Applied"),
-							message: render(message, __("Nothing changed.")),
-							wide: true,
-							indicator: "green",
-						}),
-					),
-			);
-		});
+		// Accounts Manager reads the page and its preview; applying is for System Manager.
+		if (frappe.user.has_role("System Manager")) {
+			frm.add_custom_button(__("Apply"), () => {
+				if (!saved()) {
+					return;
+				}
+				if (!frm.baseline_as_of) {
+					frappe.msgprint(__("Show the preview first; applying takes the day the preview counted the fiscal years from."));
+					return;
+				}
+				frappe.confirm(__("Apply the settings switched on now?"), () =>
+					frappe
+						.call({ method: "erp_germany.baseline.apply", args: { as_of: frm.baseline_as_of }, freeze: true })
+						.then(({ message }) =>
+							frappe.msgprint({
+								title: __("Applied"),
+								message: render(message, __("Nothing changed.")),
+								wide: true,
+								indicator: "green",
+							}),
+						),
+				);
+			});
+		}
 	},
 });

@@ -316,7 +316,7 @@ Die Nummer vergibt der Hook `autoname` an Customer und Supplier nach dem eigenen
 ## Grundeinstellungen
 
 
-Der Single-DocType „German Baseline“ (Deutsche Grundeinstellungen, nur System Manager) zeigt die Grundeinstellungen als Liste, jede einzeln abschaltbar, mit einer Vorschau dessen, was sich ändern würde, und einer Aktion „Anwenden“, die erst nach einer Vorschau geht. Nichts davon geschieht beim Installieren oder bei `bench migrate`; ein zweites Anwenden ändert nur, was inzwischen abweicht.
+Der Single-DocType „German Baseline“ (Deutsche Grundeinstellungen; ändern und anwenden darf nur System Manager, Accounts Manager darf die Seite und ihre Vorschau lesen, ohne etwas anzuwenden) zeigt die Grundeinstellungen als Liste, jede einzeln abschaltbar, mit einer Vorschau dessen, was sich ändern würde, und einer Aktion „Anwenden“, die erst nach einer Vorschau geht. Nichts davon geschieht beim Installieren oder bei `bench migrate`; ein zweites Anwenden ändert nur, was inzwischen abweicht.
 
 | Schlüssel | Inhalt |
 |---|---|
@@ -341,4 +341,4 @@ Nur buchbare (submittable) DocTypes zählen; was der Hook sonst nennt, bleibt au
 
 ### Funktionen
 
-`erp_germany.baseline.preview(as_of=None)` (GET) gibt `{"as_of": "JJJJ-MM-TT", "items": [...]}` zurück: den Tag, ab dem die Geschäftsjahre gezählt werden (ohne Angabe heute), und je Punkt ein Dictionary mit `item`, `title`, `description`, `enabled`, `available`, `reason` und der Liste `changes` der Änderungen und Hinweise als Text. `erp_germany.baseline.apply(as_of)` (POST) verlangt diesen Tag, wendet die eingeschalteten und möglichen Punkte an und gibt dasselbe für die angewendeten zurück. Beide verlangen die Rolle System Manager.
+`erp_germany.baseline.preview(as_of=None)` (GET) gibt `{"as_of": "JJJJ-MM-TT", "items": [...]}` zurück: den Tag, ab dem die Geschäftsjahre gezählt werden (ohne Angabe heute), und je Punkt ein Dictionary mit `item`, `title`, `description`, `enabled`, `available`, `reason` und der Liste `changes` der Änderungen und Hinweise als Text. `erp_germany.baseline.apply(as_of)` (POST) verlangt diesen Tag, wendet die eingeschalteten und möglichen Punkte an und gibt dasselbe für die angewendeten zurück. `preview` verlangt System Manager oder Accounts Manager, `apply` System Manager; sonst lehnen beide mit einem Satz ab, der die Rolle nennt (`frappe.PermissionError`). Wer die Einstellungen nicht lesen darf, landet unter derselben Adresse auf einer Seite „German Baseline“, die sagt, welche Rollen sie öffnen dürfen, statt auf der allgemeinen Meldung von Frappe.

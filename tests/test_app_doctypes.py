@@ -5,8 +5,8 @@ import json
 import re
 
 from app_markup import APP, ROOT, translations
+from erp_germany import baseline_items, identity_rules, numbering_rules
 from erp_germany import identity_fields as fields
-from erp_germany import identity_rules, numbering_rules
 
 DOCTYPES = APP / "erp_germany" / "doctype"
 SOURCES = (
@@ -20,7 +20,7 @@ SOURCES = (
 	"display.py",
 )
 SIDEBAR = APP / "erp_germany" / "sidebar" / "erp_germany" / "erp_germany.json"
-SCRIPTS = sorted(DOCTYPES.glob("*/*.js"))
+SCRIPTS = sorted(DOCTYPES.glob("*/*.js")) + sorted((APP / "erp_germany" / "page").glob("*/*.js"))
 INTERFACE = ROOT / "docs" / "schnittstellen.md"
 
 
@@ -119,7 +119,36 @@ class TestMenu:
 		for name in shipped():
 			definition = doctype(name)
 			if definition["issingle"]:
-				assert [rule["role"] for rule in definition["permissions"]] == ["System Manager"]
+				writers = [rule["role"] for rule in definition["permissions"] if rule.get("write")]
+				assert writers == ["System Manager"], name
+
+	def test_the_german_baseline_is_read_by_the_accounts_manager_and_applied_by_the_system_manager(self):
+		rules = {rule["role"]: rule for rule in doctype("German Baseline")["permissions"]}
+		assert set(rules) == {"System Manager", "Accounts Manager"}
+		assert rules["Accounts Manager"]["read"] == 1
+		assert not any(rules["Accounts Manager"].get(right) for right in ("write", "create", "delete"))
+		assert rules["System Manager"]["write"] == 1
+		assert (baseline_items.READERS, baseline_items.APPLIERS) == (
+			("System Manager", "Accounts Manager"),
+			("System Manager",),
+		)
+
+	def test_others_reach_a_page_that_names_the_roles(self):
+		page = json.loads(
+			(APP / "erp_germany" / "page" / "german_baseline" / "german_baseline.json").read_text()
+		)
+		assert (page["name"], page["page_name"], page["roles"], page["standard"]) == (
+			"german-baseline",
+			"german-baseline",
+			[],
+			"Yes",
+		)
+		assert frappe_route_slug("German Baseline") == page["name"]
+
+
+def frappe_route_slug(name: str) -> str:
+	"""The route the desk gives a DocType: its name in lower case with hyphens."""
+	return name.lower().replace(" ", "-")
 
 
 class TestGerman:

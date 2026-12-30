@@ -173,11 +173,16 @@ def guard_delete(doc, method=None) -> None:
 		)
 
 
+def _require(roles: tuple[str, ...], message: str) -> None:
+	if frappe.session.user != "Administrator" and not set(roles) & set(frappe.get_roles()):
+		frappe.throw(_(message), frappe.PermissionError, title=_("Not permitted"))
+
+
 @frappe.whitelist(methods=["GET"])
 def preview(as_of: str | None = None) -> dict:
 	"""What each item would change, with the day the fiscal years are counted from (today unless given); nothing is
-	written."""
-	frappe.only_for("System Manager")
+	written. Open to System Manager and Accounts Manager, who may read the page without applying anything."""
+	_require(items.READERS, "The German Baseline is open to the roles System Manager and Accounts Manager.")
 	day = _day(as_of) if as_of else datetime.date.fromisoformat(str(getdate()))
 	enabled = _enabled()
 	return {"as_of": str(day), "items": [_report(plan, enabled) for plan in plans(day)]}
@@ -266,7 +271,7 @@ def _apply_change(change: items.Change) -> None:
 def apply(as_of: str | None = None) -> dict:
 	"""Applies the items switched on, in the order of the list, with the day of the preview; returns what changed per
 	item."""
-	frappe.only_for("System Manager")
+	_require(items.APPLIERS, "Only the role System Manager may apply the German Baseline.")
 	day = _day(as_of)
 	enabled = _enabled()
 	done = []

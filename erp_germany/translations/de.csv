@@ -276,3 +276,7 @@ Legal and Tax: not saved,Recht und Steuern: nicht gespeichert
 Please also check:,Bitte prüfen Sie außerdem:
 The company is saved. Please check:,Das Unternehmen ist gespeichert. Bitte prüfen Sie:
 "Saved, please check","Gespeichert, bitte prüfen"
+Not permitted,Nicht gestattet
+The German Baseline is open to the roles System Manager and Accounts Manager.,Die Deutschen Grundeinstellungen sind für die Rollen System Manager und Accounts Manager geöffnet.
+Only the role System Manager may apply the German Baseline.,Nur die Rolle System Manager darf die Deutschen Grundeinstellungen anwenden.
+The page German Baseline is open to the roles System Manager and Accounts Manager; only System Manager may apply it.,Die Seite Deutsche Grundeinstellungen ist für die Rollen System Manager und Accounts Manager geöffnet; anwenden darf sie nur System Manager.
