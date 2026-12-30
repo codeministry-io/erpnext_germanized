@@ -74,7 +74,9 @@ class TestPackage:
 		assert project["project"]["dynamic"] == ["version"]
 		assert project["project"]["dependencies"] == []
 		assert project["project"]["requires-python"] == ">=3.14"
-		assert project["build-system"]["build-backend"] == "flit_core.buildapi"
+		assert project["build-system"]["build-backend"] == "setuptools.build_meta"
+		assert project["tool"]["setuptools"]["package-dir"] == {"erp_germany": "erp_germany"}
+		assert set(project["tool"]) == {"setuptools", "bench"}
 		assert project["tool"]["bench"]["frappe-dependencies"] == {
 			"frappe": ">=16.0.0,<17.0.0",
 			"erpnext": ">=16.0.0,<17.0.0",
