@@ -127,7 +127,10 @@ class TestPackage:
 			},
 			"Customer": {"autoname": "erp_germany.numbering.number_party"},
 			"Supplier": {"autoname": "erp_germany.numbering.number_party"},
-			"*": {"on_trash": "erp_germany.numbering.revert_counter"},
+			"*": {
+				"on_trash": "erp_germany.numbering.revert_counter",
+				"after_delete": "erp_germany.numbering.keep_counter",
+			},
 			"Sales Invoice": {"after_einvoice_generation": "erp_germany.einvoice.write_seller"},
 		}
 		assert hooks.naming_series_variables == {"DOCPREFIX": "erp_germany.numbering.document_prefix"}

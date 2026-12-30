@@ -194,12 +194,8 @@ def _set_counter(key: str, value: int) -> None:
 		frappe.db.sql("update `tabSeries` set `current`=%s where `name`=%s", (value, key))
 
 
-def revert_counter(doc, method=None) -> None:
-	"""doc_events: on_trash of every DocType. A draft named by a rule of the settings gives its number back when it is
-	the last of its prefix, as Frappe does for a naming series; an older one leaves a gap, as there. A cancelled
-	document keeps its number: it was submitted, and somebody outside may already hold it."""
-	if not doc.get("name") or doc.doctype in (NAMING_RULE, rules.SETTINGS) or doc.get("docstatus") != 0:
-		return
+def _rule_counter(doc) -> tuple[str, int] | None:
+	"""The counter key and the number of a document that a rule of the settings named."""
 	settings = frappe.get_cached_doc(rules.SETTINGS)
 	for row in settings.documents:
 		if row.document_type != doc.doctype or not row.naming_rule:
@@ -210,11 +206,38 @@ def revert_counter(doc, method=None) -> None:
 		# The year in the prefix is that of the day the name is resolved; only its length is the same on another day.
 		length = len(parse_naming_series(prefix_pattern, doc=doc))
 		prefix, number = rules.split_name(doc.name, length, row.digits)
-		if prefix is None:
-			continue
-		if _counter(prefix) == number:
-			frappe.db.sql("update `tabSeries` set `current` = `current` - 1 where `name`=%s", (prefix,))
+		if prefix is not None:
+			return prefix, number
+	return None
+
+
+def revert_counter(doc, method=None) -> None:
+	"""doc_events: on_trash of every DocType. A draft named by a rule of the settings gives its number back when it is
+	the last of its prefix, as Frappe does for a naming series; an older one leaves a gap, as there. A submitted or
+	cancelled document keeps its number, because somebody outside may already hold it: its counter is remembered here
+	and restored by keep_counter."""
+	if not doc.get("name") or doc.doctype in (NAMING_RULE, rules.SETTINGS):
 		return
+	found = _rule_counter(doc)
+	if found is None:
+		return
+	prefix, number = found
+	if doc.get("docstatus") != 0:
+		doc.flags.erp_germany_counter = (prefix, _counter(prefix))
+	elif _counter(prefix) == number:
+		frappe.db.sql("update `tabSeries` set `current` = `current` - 1 where `name`=%s", (prefix,))
+
+
+def keep_counter(doc, method=None) -> None:
+	"""doc_events: after_delete of every DocType. Frappe reverts the counter by the document's naming series after
+	on_trash, which hits the counter of a rule whose prefix has the same length; for a submitted or cancelled document
+	the counter remembered by revert_counter is set back."""
+	held = doc.flags.get("erp_germany_counter")
+	if not held or held[1] is None:
+		return
+	prefix, current = held
+	if (_counter(prefix) or 0) < current:
+		_set_counter(prefix, current)
 
 
 def next_party_number(doctype: str, start: int, end: int) -> str:

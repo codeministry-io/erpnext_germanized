@@ -28,8 +28,11 @@ doc_events = {
 	},
 	"Customer": {"autoname": "erp_germany.numbering.number_party"},
 	"Supplier": {"autoname": "erp_germany.numbering.number_party"},
-	# Frappe reverts the counter of a deleted document's naming series, not that of the Document Naming Rule that named it.
-	"*": {"on_trash": "erp_germany.numbering.revert_counter"},
+	# Frappe reverts the counter of a deleted document by its naming series, not by the Document Naming Rule that named it.
+	"*": {
+		"on_trash": "erp_germany.numbering.revert_counter",
+		"after_delete": "erp_germany.numbering.keep_counter",
+	},
 	# eu_einvoice calls it with the drafthorse document of the e-invoice before writing the XML.
 	"Sales Invoice": {"after_einvoice_generation": "erp_germany.einvoice.write_seller"},
 }
