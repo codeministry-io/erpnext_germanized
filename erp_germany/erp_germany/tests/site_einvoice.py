@@ -67,9 +67,16 @@ def run() -> dict:
 	from eu_einvoice.tests.helpers import ensure_embed_test_sales_invoice
 	from eu_einvoice.tests.scaffold import COMPANY_NAME
 	from eu_einvoice.utils import EInvoiceProfile
+	from frappe.tests.utils import toggle_test_mode
 
 	frappe.local.lang = "en"
-	invoice = ensure_embed_test_sales_invoice()
+	# The helper builds ERPNext's test records, whose users have test passwords that only test mode accepts; the
+	# invoices are generated outside it.
+	toggle_test_mode(True)
+	try:
+		invoice = ensure_embed_test_sales_invoice()
+	finally:
+		toggle_test_mode(False)
 	set_identity(COMPANY_NAME, IDENTITY)
 	results = {}
 	for profile in (member.value for member in EInvoiceProfile):
