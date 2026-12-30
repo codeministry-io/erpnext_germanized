@@ -62,12 +62,14 @@ erp-germany/                   Repository
 ├── .github/PULL_REQUEST_TEMPLATE.md
 │                              Vorlage für Pull Requests
 ├── .pre-commit-config.yaml    Hooks für pre-commit
-├── pyproject.toml             Paketdaten der App erp_germany für pip und bench, Einstellungen für ruff, pytest
-│                              und coverage
+├── pyproject.toml             Paketdaten der App erp_germany für pip und bench (setuptools)
+├── ruff.toml, pytest.ini, .coveragerc
+│                              Einstellungen für ruff, pytest und coverage, getrennt von pyproject.toml, damit
+│                              eine Änderung an ihnen die Schicht der App im Image nicht neu baut
 └── requirements-dev.txt       Entwicklungswerkzeuge, exakt gepinnt
 ```
 
-Die Werkzeuge unter `erp_germany_tools/` kommen nicht ins Image. Sie prüfen das Rezept, leiten die Tags ab und heben Versionen an; ein eigenes Paket sind sie nicht, sie laufen aus dem Wurzelverzeichnis. Die App, also `pyproject.toml` und das Paket `erp_germany/`, kommt ins Image, siehe [Architektur](architektur.md#die-app-erp_germany); sie ist die einzige Frappe-App dieses Repositories und hängt nicht von den Werkzeugen ab.
+Die Werkzeuge unter `erp_germany_tools/` kommen nicht ins Image. Sie prüfen das Rezept, leiten die Tags ab und heben Versionen an; ein eigenes Paket sind sie nicht, sie laufen aus dem Wurzelverzeichnis. Gebaut wird die App mit setuptools, denn dessen Installation im Modus „editable“, die `bench get-app` nimmt, macht nur das Paket `erp_germany` importierbar (über einen Finder für `package-dir`); flit_core legte das Wurzelverzeichnis in den Pfad, und `erp_germany_tools`, `tests` oder `docs` wären auf einer solchen Bench importierbare Namen. Der Site-Test prüft das auf der Bench, auf der `bench get-app` die App holt. Die App, also `pyproject.toml` und das Paket `erp_germany/`, kommt ins Image, siehe [Architektur](architektur.md#die-app-erp_germany); sie ist die einzige Frappe-App dieses Repositories und hängt nicht von den Werkzeugen ab.
 
 ## Einrichtung
 

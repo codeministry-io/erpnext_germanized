@@ -577,9 +577,27 @@ def check_reader() -> dict:
 		expect(doc.has_permlevel_access_to("registered_office"), f"{user} may not read the registered office")
 	finally:
 		frappe.set_user("Administrator")
+	# Accounts User reads level 0 (officers, tax regime) and may change nothing; Accounts Manager changes everything,
+	# level 1 included.
+	accountant = desk["Accounts User"]["user"]
+	frappe.set_user(accountant)
+	try:
+		doc = frappe.get_doc("Company", COMPANY)
+		expect(doc.has_permlevel_access_to("officers"), f"{accountant} may not read the officers")
+		expect(doc.has_permlevel_access_to("tax_regimes"), f"{accountant} may not read the tax regime")
+		expect(not doc.has_permission("write"), f"{accountant} may change the company")
+		expect(not identity.may_read_private(), f"{accountant} may read level 1")
+	finally:
+		frappe.set_user("Administrator")
 	manager = desk["Accounts Manager"]["user"]
 	frappe.set_user(manager)
 	try:
+		doc = frappe.get_doc("Company", COMPANY)
+		expect(doc.has_permission("write"), f"{manager} may not change the company")
+		expect(
+			doc.has_permlevel_access_to("shareholders", permission_type="write"),
+			f"{manager} may not change the shareholders",
+		)
 		# The queries on the child tables are recorded for a reader, not required: the private data reach a reader
 		# through the Company and the functions.
 		answers: dict = {}
