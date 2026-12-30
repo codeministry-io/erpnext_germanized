@@ -14,7 +14,7 @@ Wir bestätigen den Eingang so schnell wie möglich, in der Regel innerhalb weni
 
 ## Lücken in der enthaltenen Software
 
-Das Image enthält Software anderer Projekte: Frappe, ERPNext, HRMS, die Apps von ALYF, Insights, CRM, Steuerbote, Briefbote, Bankbote, Automatisierungsbote, die Python- und Node-Pakete der Apps und das Basis-Image `python:3.14-slim-trixie` mit seinen Debian-Paketen. Lücken darin bitte direkt beim jeweiligen Projekt melden:
+Das Image enthält Software anderer Projekte: Frappe, ERPNext, HRMS, die Apps von ALYF, Insights, CRM, Steuerbote, Briefbote, Bankbote, Forderungsbote, Versandbote, Automatisierungsbote, die Python- und Node-Pakete der Apps und das Basis-Image `python:3.14-slim-trixie` mit seinen Debian-Paketen. Lücken darin bitte direkt beim jeweiligen Projekt melden:
 
 - **Frappe, ERPNext und HRMS** über [frappe.io/security](https://frappe.io/security), wie es die Sicherheitsrichtlinien von Frappe und ERPNext vorsehen.
 - **Insights** ebenfalls über [frappe.io/security](https://frappe.io/security), wie es seine [SECURITY.md](https://github.com/frappe/insights/blob/v3.52.2/SECURITY.md) vorsieht. **CRM** hat zum Tag v16.10.0 keine eigene Sicherheitsrichtlinie; Meldungen dazu gehen am besten ebenfalls über [frappe.io/security](https://frappe.io/security) an die Frappe Technologies Pvt. Ltd.
@@ -22,6 +22,8 @@ Das Image enthält Software anderer Projekte: Frappe, ERPNext, HRMS, die Apps vo
 - **Steuerbote** wie in seiner [SECURITY.md](https://github.com/encircle360-oss/steuerbote/blob/main/SECURITY.md) beschrieben.
 - **Briefbote** wie in seiner [SECURITY.md](https://github.com/encircle360-oss/briefbote/blob/main/SECURITY.md) beschrieben.
 - **Bankbote** wie in seiner [SECURITY.md](https://github.com/encircle360-oss/bankbote/blob/main/SECURITY.md) beschrieben.
+- **Forderungsbote** wie in seiner [SECURITY.md](https://github.com/encircle360-oss/forderungsbote/blob/main/SECURITY.md) beschrieben.
+- **Versandbote** wie in seiner [SECURITY.md](https://github.com/encircle360-oss/versandbote/blob/main/SECURITY.md) beschrieben.
 - **Automatisierungsbote** wie in seiner [SECURITY.md](https://github.com/encircle360-oss/automatisierungsbote/blob/main/SECURITY.md) beschrieben.
 - **Debian-Pakete des Basis-Images** an das [Sicherheitsteam von Debian](https://www.debian.org/security/), **Python** an das [Python Security Response Team](https://www.python.org/dev/security/).
 

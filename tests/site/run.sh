@@ -98,6 +98,15 @@ trap cleanup EXIT
 trap 'echo "site test interrupted" >&2; exit 130' INT
 trap 'echo "site test stopped, the time limit is $TIME_LIMIT" >&2; exit 143' TERM
 
+# The version an app carries for its pin: the tag v0.18.0 and the branch release/0.18.0 of a release in preparation both
+# stand for 0.18.0. Any other branch has no version to compare, and the checks that need one fail.
+pinned_version() {
+	case "$1" in
+	v[0-9]*) echo "${1#v}" ;;
+	release/[0-9]*) echo "${1#release/}" ;;
+	esac
+}
+
 step "apps of $image against apps.json"
 mapfile -t pinned < <(jq -r '.[] | "\(.url) \(.branch)"' "$apps_json")
 # The module names bench installs are not always the repository names, and apps.txt does not always keep
@@ -127,6 +136,17 @@ for pin in "${pinned[@]}"; do
 	fi
 	printf '  %-16s %-10s %s\n' "$found" "$tag" "$url"
 done
+# Briefbote hands the SEPA mandates over to Forderungsbote when it migrates, so Forderungsbote is installed before it.
+position() {
+	local index
+	for index in "${!names[@]}"; do
+		[[ "${names[index]}" == "$1" ]] && echo "$index" && return
+	done
+}
+if [[ -n "$(position briefbote)" ]]; then
+	[[ -n "$(position forderungsbote)" && "$(position forderungsbote)" -lt "$(position briefbote)" ]] ||
+		fail "forderungsbote does not come before briefbote in ${names[*]}"
+fi
 app_version=$(sed -n 's/^__version__ = "\(.*\)"$/\1/p' "$app_init")
 built_version=$(jq -r '.erp_germany.version' <<<"$manifest")
 [[ -n "$app_version" && "$built_version" == "$app_version" ]] ||
@@ -239,7 +259,7 @@ if [[ " ${names[*]} " == *" bankbote "* ]]; then
 	echo "$SITE has the page reconciliation-workbench"
 	release=$(jq -r '.[] | select(.url == "https://github.com/encircle360-oss/bankbote") | .branch' "$apps_json")
 	ping=$(bench_output --site "$SITE" execute bankbote.api.ping | tail -n 1)
-	jq -e --arg version "${release#v}" '.app == "bankbote" and .version == $version' <<<"$ping" >/dev/null ||
+	jq -e --arg version "$(pinned_version "$release")" '.app == "bankbote" and .version == $version' <<<"$ping" >/dev/null ||
 		fail "bankbote.api.ping answered $ping, not the version of the pinned tag $release"
 	jq -e '(.bank_transaction_fields | index("bankbote_end_to_end_id")) != null and (.bank_transaction_fields | index("bankbote_paypal_bank_reference_id")) != null' <<<"$ping" >/dev/null ||
 		fail "bankbote.api.ping names no structured fields of Bank Transaction: $ping"
@@ -264,6 +284,24 @@ if [[ " ${names[*]} " == *" bankbote "* ]]; then
 		fail "the role Bankbote has the rules $custom in Custom DocPerm, not $expected"
 	echo "the role Bankbote has the rules $custom in Custom DocPerm"
 fi
+
+# Forderungsbote and Versandbote make their DocTypes on install; each must be installed in the version of its pin.
+for app_check in "forderungsbote|SEPA Mandate" "versandbote|Dispatch Rule"; do
+	app=${app_check%%|*}
+	doctype=${app_check#*|}
+	if [[ " ${names[*]} " == *" $app "* ]]; then
+		step "${app^}: its version and the DocType $doctype"
+		release=$(jq -r --arg url "https://github.com/encircle360-oss/$app" '.[] | select(.url == $url) | .branch' "$apps_json")
+		# bench execute prints a string it returns without its quotes.
+		version=$(bench_output --site "$SITE" execute frappe.db.get_value \
+			--args "[\"Installed Application\", {\"app_name\": \"$app\"}, \"app_version\"]" | tail -n 1)
+		[[ "$version" == "$(pinned_version "$release")" ]] ||
+			fail "$SITE has $app in the version $version, not the one of the pin $release"
+		exists=$(bench_output --site "$SITE" execute frappe.db.exists --args "[\"DocType\", \"$doctype\"]" | tail -n 1)
+		[[ "$exists" == "$doctype" ]] || fail "$SITE has no DocType $doctype: $exists"
+		echo "$SITE has $app $version with the DocType $doctype"
+	fi
+done
 
 # Automatisierungsbote makes the DocTypes, the Script Reports, the print format and the workspace of its module, its
 # three roles and the custom field automation_decision on Journal Entry, Payment Entry and Purchase Invoice on install and on every
@@ -301,9 +339,9 @@ if [[ " ${names[*]} " == *" automatisierungsbote "* ]]; then
 	# bench execute prints a string it returns without its quotes.
 	version=$(bench_output --site "$SITE" execute frappe.db.get_value \
 		--args '["Installed Application", {"app_name": "automatisierungsbote"}, "app_version"]' | tail -n 1)
-	[[ "$version" == "${release#v}" ]] ||
+	[[ "$version" == "$(pinned_version "$release")" ]] ||
 		fail "$SITE has Automatisierungsbote in the version $version, not the one of the pinned tag $release"
-	echo "$SITE has Automatisierungsbote ${release#v}"
+	echo "$SITE has Automatisierungsbote $(pinned_version "$release")"
 	parts=$(automatisierungsbote_parts) || fail "the parts of Automatisierungsbote on $SITE could not be read"
 	expected=$(printf '%s\n' "$AUTOMATISIERUNGSBOTE_DOCTYPES" "$AUTOMATISIERUNGSBOTE_REPORTS" \
 		"$AUTOMATISIERUNGSBOTE_PRINT_FORMATS" "$AUTOMATISIERUNGSBOTE_ROLES" '["Automatisierungsbote"]' \
@@ -717,7 +755,7 @@ if [[ " ${names[*]} " == *" banking "* ]]; then
 	if [[ " ${names[*]} " == *" bankbote "* ]]; then
 		release=$(jq -r '.[] | select(.url == "https://github.com/encircle360-oss/bankbote") | .branch' "$apps_json")
 		ping=$(bench_output --site "$SITE" execute bankbote.api.ping | tail -n 1)
-		jq -e --arg version "${release#v}" '.app == "bankbote" and .version == $version' <<<"$ping" >/dev/null ||
+		jq -e --arg version "$(pinned_version "$release")" '.app == "bankbote" and .version == $version' <<<"$ping" >/dev/null ||
 			fail "bankbote.api.ping answered $ping after banking was removed, not the version of the pinned tag $release"
 		page=$(bench_output --site "$SITE" execute frappe.db.exists --args '["Page", "reconciliation-workbench"]' | tail -n 1)
 		[[ "$page" == reconciliation-workbench ]] || fail "$SITE has no page reconciliation-workbench after banking was removed: $page"

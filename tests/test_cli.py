@@ -416,6 +416,23 @@ def test_pin_previous_moves_one_own_app_back(repo, monkeypatch, capsys):
 	assert (repo / "apps.json").read_text(encoding="utf-8") == APPS_JSON.replace("v0.1.1", "v0.1.0")
 
 
+def test_pin_previous_moves_a_provisional_pin_to_the_newest_release(repo, monkeypatch, capsys):
+	(repo / "apps.json").write_text(APPS_JSON.replace("v0.1.1", "release/0.2.0"), encoding="utf-8")
+	releases = {"encircle360-oss/steuerbote": [release("v0.1.1"), release("v0.1.0")]}
+	monkeypatch.setattr(urllib.request, "urlopen", FakeReleases(releases))
+	assert main(["pin-previous", "steuerbote"]) == 0
+	assert capsys.readouterr().out == "steuerbote: release/0.2.0 -> v0.1.1\n"
+	assert (repo / "apps.json").read_text(encoding="utf-8") == APPS_JSON
+
+
+def test_pin_previous_of_a_provisional_pin_needs_a_release(repo, github, capsys):
+	(repo / "apps.json").write_text(APPS_JSON.replace("v0.1.1", "release/0.2.0"), encoding="utf-8")
+	assert main(["pin-previous", "steuerbote"]) == 1
+	assert (
+		capsys.readouterr().err == "error: encircle360-oss/steuerbote has no release before release/0.2.0\n"
+	)
+
+
 @pytest.mark.parametrize("app", ["hrms", "bankbote"])
 def test_pin_previous_takes_only_an_own_app_of_apps_json(repo, app, capsys):
 	assert main(["pin-previous", app]) == 1

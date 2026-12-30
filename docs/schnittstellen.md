@@ -2,7 +2,7 @@
 
 Die App `erp_germany` ist die deutsche Grundlage der App-Familie: Sie hält die rechtliche und steuerliche Identität eines Unternehmens an einer Stelle, nummeriert Belege je Unternehmen und bringt die Grundeinstellungen, die jedes deutsche Unternehmen braucht, als Aktion mit Vorschau. Diese Seite beschreibt, was andere Apps von ihr lesen und aufrufen dürfen. Was hier nicht steht, ist keine Schnittstelle und kann sich ohne Ankündigung ändern.
 
-> **Stand.** Alle drei Teile sind auf `main` gemergt, aber noch in keinem Release: Das letzte Release, 16.64.1-4, enthält sie nicht. Name und Form stehen fest, andere Apps können dagegen bauen. Ändert sich etwas, steht es hier, bevor es gemergt wird.
+> **Stand.** Alle drei Teile sind im Release 16.64.1-5 enthalten, die frühere Version 16.64.1-4 hat sie nicht. Name und Form stehen fest, andere Apps können dagegen bauen. Ändert sich etwas, steht es hier, bevor es gemergt wird.
 >
 > | Teil | Abschnitt | Stand |
 > |---|---|---|
