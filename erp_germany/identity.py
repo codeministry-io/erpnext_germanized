@@ -85,24 +85,28 @@ FUNCTIONS = (
 
 def describe() -> dict:
 	"""What another app may rely on: the interface number, which grows only with a change a caller must know about, the
-	functions of this module it offers, and whether the fields and child tables of the identity exist on Company (they
-	come in after_migrate, or earlier with install.ensure_identity_schema)."""
+	functions of this module it offers, whether the fields and child tables of the identity exist on Company (they come
+	in after_migrate, or earlier with install.ensure_identity_schema) and which tables have the fields of row_fields. It
+	never raises, at any point of an install or migrate: before the model sync, or on a half-migrated site, the schema is
+	False and a table whose DocType or field is not there yet is left out."""
 	from erp_germany import __version__
 
-	meta = frappe.get_meta(fields.COMPANY)
+	def child_field(doctype: str, fieldname: str) -> bool | None:
+		if not frappe.db.exists("DocType", doctype):
+			return None
+		return frappe.get_meta(doctype).has_field(fieldname)
+
+	try:
+		schema, row_fields = rules.identity_schema(frappe.get_meta(fields.COMPANY).has_field, child_field)
+	except Exception:
+		schema, row_fields = False, {fields.FIRST_DAY_DERIVED: []}
 	return {
 		"app": "erp_germany",
 		"version": __version__,
 		"interface": INTERFACE,
 		"functions": list(FUNCTIONS),
-		"schema": all(meta.has_field(table) for table in fields.TABLES),
-		"row_fields": {
-			fields.FIRST_DAY_DERIVED: [
-				table
-				for table, (doctype, _label) in fields.TABLES.items()
-				if frappe.get_meta(doctype).has_field(fields.FIRST_DAY_DERIVED)
-			]
-		},
+		"schema": schema,
+		"row_fields": row_fields,
 	}
 
 

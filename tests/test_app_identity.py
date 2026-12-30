@@ -903,3 +903,27 @@ class TestFirstDayDerived:
 		)
 		assert not rules.first_day_changed(None, {"from_date": D(2026, 1, 1)}, "officers")
 		assert set(fields.FIRST_DAY) == set(fields.TABLES)
+
+
+class TestIdentitySchema:
+	def test_before_the_model_sync_no_table_and_no_schema(self):
+		schema, row_fields = rules.identity_schema(lambda field: False, lambda doctype, field: None)
+		assert (schema, row_fields) == (False, {"first_day_derived": []})
+
+	def test_tables_without_the_new_field_yet(self):
+		schema, row_fields = rules.identity_schema(
+			lambda field: True, lambda doctype, field: doctype != "Company Officer"
+		)
+		assert schema is True
+		assert row_fields == {"first_day_derived": [table for table in fields.TABLES if table != "officers"]}
+
+	def test_a_missing_child_doctype_is_no_schema(self):
+		missing = fields.TABLES["tax_regimes"][0]
+		schema, row_fields = rules.identity_schema(
+			lambda field: True, lambda doctype, field: None if doctype == missing else True
+		)
+		assert schema is False and "tax_regimes" not in row_fields["first_day_derived"]
+
+	def test_everything_in_place(self):
+		schema, row_fields = rules.identity_schema(lambda field: True, lambda doctype, field: True)
+		assert (schema, row_fields["first_day_derived"]) == (True, list(fields.TABLES))

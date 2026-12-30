@@ -519,3 +519,18 @@ def small_business_on(rows: Sequence[Row], day: date) -> bool | None:
 	"""Whether the company is a small business on the day; None when no row covers the day."""
 	regime = regime_on(rows, day)
 	return None if regime is None else bool(regime.get("small_business"))
+
+
+def identity_schema(
+	company_has_field: Callable[[str], bool], child_has_field: Callable[[str, str], bool | None]
+) -> tuple[bool, dict[str, list[str]]]:
+	"""Whether the identity is complete on the site, and the tables that have each field of row_fields. child_has_field
+	answers None for a child DocType that does not exist yet, such as before the model sync."""
+	present = {
+		table: child_has_field(doctype, fields.FIRST_DAY_DERIVED)
+		for table, (doctype, _label) in fields.TABLES.items()
+	}
+	schema = all(present[table] is not None for table in fields.TABLES) and all(
+		company_has_field(table) for table in fields.TABLES
+	)
+	return schema, {fields.FIRST_DAY_DERIVED: [table for table, has in present.items() if has]}
