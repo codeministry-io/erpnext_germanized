@@ -12,7 +12,7 @@ from pathlib import Path
 from erp_germany_tools.apps import App
 from erp_germany_tools.tags import Release, parse_release
 
-APP_INIT = Path("erp_germany") / "erp_germany" / "__init__.py"
+APP_INIT = Path("erp_germany") / "__init__.py"
 APP_URL = "https://github.com/encircle360-oss/erp-germany/tree/main/erp_germany"
 CHANGELOG = Path("CHANGELOG.md")
 

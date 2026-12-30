@@ -6,7 +6,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-APP = ROOT / "erp_germany" / "erp_germany"
+APP = ROOT / "erp_germany"
 TRANSLATIONS = APP / "translations" / "de.csv"
 # Frappe serves the public folder of the app under this path.
 ASSETS = "/assets/erp_germany/"

@@ -8,6 +8,7 @@ on:
       - apps.json
       - build.sh
       - erp_germany/**
+      - pyproject.toml
       - erp_germany_tools/**
       - image/**
       - tests/site/**
@@ -20,6 +21,7 @@ on:
       - apps.json
       - build.sh
       - erp_germany/**
+      - pyproject.toml
       - erp_germany_tools/**
       - image/**
       - tests/site/**
