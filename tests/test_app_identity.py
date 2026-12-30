@@ -826,3 +826,48 @@ class TestRecordRegimeProperties:
 			again, more = rules.record_regime(found, start, end, values)
 			assert more == [] and again == found
 		assert refused > 100 and recorded > 1000
+
+
+def vat_row(number, start=START, end=None):
+	return {"kind": fields.VAT_ID, "number": number, "valid_from": start, "valid_to": end}
+
+
+class TestOwnVatId:
+	def test_a_vat_id_row_comes_before_tax_id(self):
+		rows = [registration(), vat_row("DE136695976")]
+		assert rules.vat_id_on(rows, "97/815/08154", D(2026, 5, 1)) == "DE136695976"
+		assert rules.vat_id_on(rows, "DE999999995", D(2026, 5, 1)) == "DE136695976"
+
+	def test_tax_id_is_the_fallback_where_it_has_the_form_of_a_vat_id(self):
+		rows = [vat_row("DE136695976", start=D(2027, 1, 1))]
+		assert rules.vat_id_on(rows, "DE999999995", D(2026, 5, 1)) == "DE999999995"
+		assert rules.vat_id_on(rows, "97/815/08154", D(2026, 5, 1)) == ""
+		assert rules.vat_id_on([vat_row("  ")], " ATU12345678 ", D(2026, 5, 1)) == "ATU12345678"
+
+	def test_without_a_day_the_row_that_starts_last(self):
+		rows = [vat_row("DE136695976", end=D(2026, 12, 31)), vat_row("DE999999995", start=D(2027, 1, 1))]
+		assert rules.newest_vat_id(rows, "DE111111125") == "DE999999995"
+		assert rules.newest_vat_id([], "DE111111125") == "DE111111125"
+		assert rules.newest_vat_id([], "97/815/08154") == ""
+
+	def test_tax_id_and_the_rows_must_not_name_two_vat_ids(self):
+		rows = [vat_row("DE 136 695 976")]
+		assert rules.check_vat_id_conflict("DE136695976", rows) == []
+		assert rules.check_vat_id_conflict("97/815/08154", rows) == []
+		assert rules.check_vat_id_conflict("DE999999995", []) == []
+		(problem,) = rules.check_vat_id_conflict("DE999999995", rows)
+		assert problem.args == ("DE999999995", "DE136695976") and not problem.warning
+		assert rules.check_company("DE999999995", {"tax_registrations": rows}, {})[0] == problem
+
+	def test_a_vat_id_row_is_checked_like_a_german_vat_id(self):
+		label = fields.TABLES["tax_registrations"][1]
+		assert rules.check_registrations([vat_row("DE136695976")], {}) == []
+		(form,) = rules.check_registrations([vat_row("ATU12345678")], {})
+		assert form.message == rules.MESSAGES["vat_id.form"] and form.args[:2] == (1, label)
+		(digit,) = rules.check_registrations([vat_row("DE136695975")], {})
+		assert digit.message == rules.CHECK_DIGIT and digit.warning
+
+	def test_vat_id_rows_overlap_with_each_other_only(self):
+		rows = [vat_row("DE136695976"), vat_row("DE999999995", start=D(2026, 6, 1)), registration()]
+		(problem,) = rules.check_periods({"tax_registrations": rows})
+		assert problem.args[:2] == (1, 2)

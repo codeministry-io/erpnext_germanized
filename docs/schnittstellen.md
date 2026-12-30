@@ -13,7 +13,7 @@ Die App `erp_germany` ist die deutsche Grundlage der App-Familie: Sie hält die 
 ## Regeln für Apps, die diese Schnittstellen nutzen
 
 - **Keine Abhängigkeit beim Import.** Eine App importiert `erp_germany` nie auf Modulebene. Sie liest Felder und Tabellen über den DocType `Company` und ruft Funktionen zur Laufzeit über ihren Punktnamen auf, etwa `frappe.get_attr("erp_germany.identity.officers")(company, on)`.
-- **Prüfen, ob die App da ist.** `"erp_germany" in frappe.get_installed_apps()` sagt, ob die Felder und Funktionen auf der Site sind. Ohne die App fehlen sie; eine App, die sie braucht, sagt das dem Benutzer, statt eigene Felder dafür anzulegen.
+- **Prüfen, ob die App da ist.** `"erp_germany" in frappe.get_installed_apps()` sagt, ob die App auf der Site ist; `erp_germany.identity.describe()` sagt, was eine App sich darauf verlassen darf (siehe [Beim Migrieren](#beim-migrieren)). Ohne die App fehlen Felder und Funktionen; eine App, die sie braucht, sagt das dem Benutzer, statt eigene Felder dafür anzulegen. Sie prüft mit `describe()`, statt nach einzelnen Feldern zu tasten.
 - **Datum immer übergeben.** Jede Funktion, die nach einem Stichtag fragt, bekommt ihn als Argument (`datetime.date` oder `"JJJJ-MM-TT"`); keine nimmt stillschweigend das heutige Datum. Für eine Rechnung ist der Stichtag ihr Rechnungsdatum, für eine Meldung der Stichtag des Zeitraums.
 - **Nur lesen, mit einer Ausnahme.** Die Felder und Tabellen pflegt der Benutzer am Unternehmen. Eine andere App schreibt sie nicht, außer mit einem einmaligen Patch, der Werte aus ihren eigenen alten Feldern hierher kopiert, solange das Ziel leer ist. Der einzige dokumentierte Weg, zur Laufzeit zu schreiben, ist `record_tax_regime` (siehe „Eine Tatsache der Besteuerung festhalten“ unter [Kindtabellen am Unternehmen](#kindtabellen-am-unternehmen)): Damit hält etwa Steuerbote die Dauerfristverlängerung fest, wenn der Antrag darauf abgegeben ist. Alles andere bleibt für andere Apps nur lesbar.
 
@@ -37,7 +37,7 @@ Die Identität liegt als Custom Fields und Kindtabellen am DocType `Company` von
 | `register_type` | Select | Registerart: HRA, HRB, GnR, GsR, PR, VR |
 | `register_number` | Data | Registernummer ohne Registerart |
 | `register_court` | Select oder Data | Registergericht |
-| `tax_id` | Data | **Feld von ERPNext:** die USt-IdNr. des Unternehmens; ERPNext und eu_einvoice lesen sie von dort. Sie hat keinen Zeitraum. |
+| `tax_id` | Data | **Feld von ERPNext:** die USt-IdNr. des Unternehmens; ERPNext und eu_einvoice lesen sie von dort. Sie hat keinen Zeitraum. Viele deutsche Einrichtungen führen hier die Steuernummer; dann steht die USt-IdNr. als Zeile „VAT ID“ der steuerlichen Registrierungen, die Vorrang hat (siehe unten). |
 
 Die drei Felder `register_*` sind die von erpnext_germany. Ist erpnext_germany installiert, legt `erp_germany` sie nicht an, sondern nutzt sie, wie sie sind (dort ist `register_court` eine Auswahl der Registergerichte); nur die Registerart GsR (Gesellschaftsregister der eingetragenen GbR), die dort fehlt, ergänzt `erp_germany` mit einem Property Setter. Fehlt erpnext_germany, legt `erp_germany` Felder mit denselben Namen an, `register_court` dann als Textfeld. Eine App liest also immer `company.register_type`, `company.register_number` und `company.register_court`, egal welche App das Feld angelegt hat.
 
@@ -91,7 +91,7 @@ Jede Zeile gilt von `from_date` (Pflicht) bis `to_date` (leer: unbefristet), bei
 
 | Feld | Typ | Inhalt |
 |---|---|---|
-| `kind` | Select | Tax Number (Steuernummer), Economic ID (W-IdNr.), Foreign VAT ID (USt-IdNr. eines anderen Staats) |
+| `kind` | Select | Tax Number (Steuernummer), VAT ID (die eigene deutsche USt-IdNr.), Economic ID (W-IdNr.), Foreign VAT ID (USt-IdNr. eines anderen Staats) |
 | `scope` | Select | nur bei Steuernummer: All Taxes, VAT, Income and Trade Taxes, Wage Tax |
 | `state` | Select | nur bei Steuernummer: Bundesland; nötig für die Form des Bescheids, bei der 13-stelligen Form füllt `erp_germany` es selbst |
 | `number` | Data | die Nummer, wie der Benutzer sie eingibt |
@@ -131,6 +131,7 @@ Die Prüfungen der Steuernummer und der steuerlichen Identifikationsnummer folge
 - Steuernummer: die Form des Bescheids ihres Bundeslands nach Tabelle 4-1, mit oder ohne `/` und Leerzeichen (in Hessen auch ohne die führende 0), oder die 13-stellige Form, die ihr Bundesland selbst nennt; die formalen Prüfungen aus Abschnitt 5: Bezirk nicht 000, 998 oder 999 (in Nordrhein-Westfalen nicht 0000, 0998, 0999), Bezirk ab 100 in Bayern, Brandenburg, Mecklenburg-Vorpommern, Saarland, Sachsen, Sachsen-Anhalt und Thüringen, in Bayern nicht Bezirk 999 mit Unterscheidungsnummer 9999 und Prüfziffer 9, in Nordrhein-Westfalen Unterscheidungsnummer und Prüfziffer über 0009. Die Prüfziffer nach Abschnitt 6 und 7 (11er-Verfahren, 2er-Verfahren, modifiziertes 11er-Verfahren, Berlin A und B nach Finanzamt und Bezirk) ist ein Hinweis. Ob das Finanzamt in der Liste der von ELSTER unterstützten Finanzämter steht, prüft `erp_germany` nicht, weil es diese Liste nicht mitbringt.
 - Steuerliche Identifikationsnummer: elf Ziffern; unter den ersten zehn genau eine Ziffer zwei- oder dreimal, nie dreimal hintereinander. Eine führende 0 (nur Test-Identifikationsnummern) und eine falsche Prüfziffer (ISO 7064, MOD 11,10) sind Hinweise.
 - USt-IdNr. in `tax_id`: beginnt sie mit `DE`, müssen neun Ziffern folgen; eine falsche Prüfziffer ist ein Hinweis. Andere Inhalte lässt `erp_germany` unberührt.
+- Zeile „VAT ID“ der steuerlichen Registrierungen: eine deutsche USt-IdNr. wie in `tax_id` geprüft; zwei Zeilen „VAT ID“ dürfen sich zeitlich nicht überschneiden. Hat `tax_id` die Form einer USt-IdNr. und stimmt mit keiner Zeile „VAT ID“ überein, wird das Speichern abgelehnt, statt still eine der beiden zu nehmen.
 - W-IdNr.: `DE`, neun Ziffern, optional `-` und fünf Ziffern ab `00001`; eine falsche Prüfziffer ist ein Hinweis.
 - Ausländische USt-IdNr.: das Präfix ihres Landes (Griechenland `EL`, Vereinigtes Königreich `GB` oder `XI` für Nordirland), dann zwei bis dreizehn Buchstaben oder Ziffern; die Schweiz in der Form `CHE-123.456.789 MWST` (oder `TVA`, `IVA`).
 - Amtlicher Gemeindeschlüssel: acht Ziffern.
@@ -148,14 +149,15 @@ Alle Funktionen liegen im Modul `erp_germany.identity`, nehmen den Namen des Unt
 
 | Funktion | Ergebnis |
 |---|---|
-| `legal_identity(company)` | Dictionary mit `company_name`, `legal_form`, `legal_form_other`, `registered_office`, `place_of_management`, den Feldern `filing_*`, `share_capital`, `outstanding_contributions`, `currency`, `business_purpose`, `register_type`, `register_number`, `register_court`, `vat_id`; `vat_id` nur, wenn `tax_id` die Form einer USt-IdNr. hat, sonst leer |
+| `legal_identity(company)` | Dictionary mit `company_name`, `legal_form`, `legal_form_other`, `registered_office`, `place_of_management`, den Feldern `filing_*`, `share_capital`, `outstanding_contributions`, `currency`, `business_purpose`, `register_type`, `register_number`, `register_court`, `vat_id`; `vat_id` ist die USt-IdNr. der Zeile „VAT ID“, die zuletzt beginnt, sonst `tax_id`, wenn es die Form einer USt-IdNr. hat, sonst leer; für einen Stichtag `vat_id(company, on)` |
 | `officers(company, on, roles=None)` | Liste der Funktionsträger, die am Stichtag im Amt sind, je ein Dictionary mit den Feldern der Zeile; `roles` schränkt auf diese Funktionen ein |
 | `managing_directors(company, on)` | wie `officers` mit den Funktionen Managing Director, Executive Board Chair und Executive Board Member (Vorsitz zuerst) |
 | `shareholders(company, on)` | Liste der Gesellschafter am Stichtag (Stufe 1) |
 | `officers_between(company, from_date, to_date, roles=None)` | die Funktionsträger, die an mindestens einem Tag von `from_date` bis `to_date` (beide eingeschlossen) im Amt sind, nach ihrem ersten Tag; Rechte wie bei `officers` |
 | `shareholders_between(company, from_date, to_date)` | die Gesellschafter an mindestens einem Tag des Zeitraums, nach ihrem ersten Tag (Stufe 1, `ignore_permissions` wie bei `shareholders`) |
 | `establishments(company, on)` | Liste der Betriebsstätten am Stichtag (Stufe 1) |
-| `tax_registration(company, kind, on, scope=None)` | die Registrierung dieser Art am Stichtag als Dictionary oder `None`, bei mehreren die erste der Tabelle (Stufe 1). Für `kind="VAT ID"` die USt-IdNr. aus `tax_id` (`{"kind": "VAT ID", "number": …}`), wenn sie die Form einer USt-IdNr. hat, für jeden Benutzer. Für eine Steuernummer mit `scope` die Zeile genau dieses Geltungsbereichs, sonst die mit All Taxes |
+| `tax_registration(company, kind, on, scope=None)` | die Registrierung dieser Art am Stichtag als Dictionary oder `None`, bei mehreren die erste der Tabelle (Stufe 1). Für `kind="VAT ID"` dasselbe wie `vat_id` (`{"kind": "VAT ID", "number": …}`), für jeden Benutzer. Für eine Steuernummer mit `scope` die Zeile genau dieses Geltungsbereichs, sonst die mit All Taxes |
+| `vat_id(company, on)` | die eigene USt-IdNr. am Stichtag, für jeden Benutzer, denn jede Rechnung druckt sie: die Zeile „VAT ID“ der steuerlichen Registrierungen, die an dem Tag gilt, sonst `tax_id`, wenn es die Form einer USt-IdNr. hat, sonst leer. `legal_block` und die E-Rechnung nehmen dieselbe Antwort |
 | `tax_regime(company, on)` | die Zeile der Besteuerung am Stichtag als Dictionary (`small_business`, `vat_taxation`, `permanent_extension`, `from_date`, `to_date`) oder `None`, wenn sie unbekannt ist |
 | `establishments_between(company, from_date, to_date)` | die Betriebsstätten an mindestens einem Tag des Zeitraums, nach ihrem ersten Tag (Stufe 1, `ignore_permissions` wie bei `establishments`) |
 | `tax_regimes(company, from_date, to_date)` | die Zeilen der Besteuerung, die mindestens einen Tag von `from_date` bis `to_date` (beide eingeschlossen) abdecken, nach ihrem ersten Tag, je ein Dictionary wie bei `tax_regime`; eine leere Liste, wenn keine Zeile in den Zeitraum fällt. Ein Zeitraum, der vor seinem Beginn endet, löst `frappe.ValidationError` aus |
@@ -190,7 +192,7 @@ Ist eu_einvoice installiert, schreibt `erp_germany` die rechtlichen Angaben des 
 
 Welche Felder `erp_germany` schreibt, hängt vom Profil der Rechnung ab, denn eu_einvoice prüft das XML gegen das Schema des Profils: BT-30 und BT-32 in BASIC, EN 16931, XRECHNUNG und EXTENDED, BT-33 nur in EN 16931, XRECHNUNG und EXTENDED; das Schema von BASIC hat BT-33 nicht. Ein anderes Profil bekommt nichts von `erp_germany`.
 
-Die USt-IdNr. (BT-31) schreibt weiter eu_einvoice aus `tax_id`.
+Die USt-IdNr. (BT-31) schreibt eu_einvoice aus `tax_id`; nennt das Unternehmen für den Tag der Rechnung eine Zeile „VAT ID“, ersetzt `erp_germany` sie durch diese, sodass E-Rechnung und Pflichtangaben dieselbe USt-IdNr. tragen.
 
 ### Woher die Felder kommen
 
@@ -228,6 +230,12 @@ Bewusst bei ihrer App bleiben, weil sie die Meldung oder den Druck einstellen un
 - Steuerbote: welche Meldungen in welchem Rhythmus (`period_rules`, `zm_rules`), Sondervorauszahlung (`prepayments.sondervorauszahlung`), Teilnehmernummer des BZSt, Regeln der Bestätigung von USt-IdNrn., Datenlieferant (`filer_*`), Steuerberatung (`advisor_*`), Toleranzen, Kontenrahmen und Zuordnungen, Hebesätze, Beteiligungen, Vorauszahlungen, Verlustvorträge, Größenklassen, die Angaben je Jahr außer dem Kleinunternehmer (`advisor_prepares`, `no_vat_return`, frühe Anforderungen, Feststellung, Befreiung nach § 264 Abs. 3 HGB), Rechnungslegung und Finanzbücher, ERiC und seine Zertifikate.
 - Briefbote: Layout, Briefbogen, Logo, Fußzeile und welche Bankkonten gedruckt werden, Anschrift für den Briefkopf (`company_address`), Leistungsnachweis, Lieferschein, Steuerfälle der Vorlagen.
 - Bankbote: alles außer `cash_accounting`.
+
+### Beim Migrieren
+
+`erp_germany.identity.describe()` gibt `{"app": "erp_germany", "version": …, "interface": 1, "functions": [...], "schema": True/False}` zurück: `interface` wächst nur mit einer Änderung, die ein Aufrufer kennen muss; `functions` nennt die Funktionen von `erp_germany.identity`, die er rufen darf; `schema` sagt, ob die Felder und Kindtabellen der Identität am Unternehmen schon da sind.
+
+Frappe migriert in dieser Reihenfolge: die Hooks `before_migrate` aller Apps, die Patches `pre_model_sync` aller Apps, der Modell-Sync (die DocTypes aller Apps, darunter die Kindtabellen von `erp_germany`), die Patches `post_model_sync` aller Apps, dann Fixtures und Anpassungen und zuletzt die Hooks `after_migrate`. Die Felder am Unternehmen legt `erp_germany` in `after_migrate` an, also nach den Patches anderer Apps. Ein Patch einer anderen App, der im selben `bench migrate` die Identität schreibt, etwa um Daten aus eigenen alten Feldern zu übernehmen, steht deshalb unter `[post_model_sync]` und ruft vorher `erp_germany.install.ensure_identity_schema()` auf: Sie legt die Felder an wie `after_migrate`, darf beliebig oft gerufen werden und bricht vor dem Modell-Sync mit einer Meldung ab, statt Felder ohne ihre Kindtabellen anzulegen. Danach darf sich der Patch auf die Felder und Tabellen dieser Seite verlassen; `describe()["schema"]` ist dann `True`.
 
 ## Nummernkreise
 

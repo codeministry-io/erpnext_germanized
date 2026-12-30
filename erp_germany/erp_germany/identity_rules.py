@@ -29,6 +29,7 @@ class Problem:
 MESSAGES = {
 	"check_digit": "Row {0} of {1}: the check digit of {2} does not fit; please check the number.",
 	"economic_id.form": "Row {0} of {1}: {2} is no Wirtschafts-Identifikationsnummer (DE, nine digits, optionally -00001).",
+	"vat_id.form": "Row {0} of {1}: {2} is no German VAT ID (DE and nine digits).",
 	"tax_id_number.form": "Row {0} of {1}: {2} is no steuerliche Identifikationsnummer (eleven digits, one digit twice or three times among the first ten, never three in a row).",
 	"tax_id_number.test": "Row {0} of {1}: {2} starts with 0, which only test identification numbers do.",
 	"tax_number.needs_state": "Row {0} of {1}: a Steuernummer in the form of the notice needs its federal state; the 13-digit form does not.",
@@ -188,6 +189,8 @@ def check_registrations(rows: Sequence[Row], country_codes: dict[str, str]) -> l
 		kind, value = row.get("kind"), (row.get("number") or "").strip()
 		if kind == fields.TAX_NUMBER:
 			problems += check_tax_number(value, row.get("state"), number, label)
+		elif kind == fields.VAT_ID:
+			problems += _problems(tax_ids.validate("vat_id", value), number, label)
 		elif kind == fields.ECONOMIC_ID:
 			problems += _problems(tax_ids.validate("economic_id", value), number, label)
 		elif kind == fields.FOREIGN_VAT_ID:
@@ -250,12 +253,50 @@ def check_vat_id(tax_id: str | None) -> list[Problem]:
 	return []
 
 
+def vat_id_rows(rows: Sequence[Row]) -> list[Row]:
+	return [row for row in rows if row.get("kind") == fields.VAT_ID and (row.get("number") or "").strip()]
+
+
+def vat_id_on(rows: Sequence[Row], tax_id: str | None, day: date) -> str:
+	"""The company's own VAT ID on the day: the VAT ID row of the tax registrations that holds on the day, else ERPNext's
+	field tax_id where it has the form of a VAT ID, else empty."""
+	row = registration_on(vat_id_rows(rows), fields.VAT_ID, day)
+	if row:
+		return row["number"].strip()
+	value = (tax_id or "").strip()
+	return value if looks_like_vat_id(value) else ""
+
+
+def newest_vat_id(rows: Sequence[Row], tax_id: str | None) -> str:
+	"""The company's own VAT ID without a day: that of the VAT ID row that starts last, else tax_id as vat_id_on."""
+	found = [row for row in vat_id_rows(rows) if row.get("valid_from")]
+	if found:
+		return max(found, key=lambda row: row["valid_from"])["number"].strip()
+	value = (tax_id or "").strip()
+	return value if looks_like_vat_id(value) else ""
+
+
+def check_vat_id_conflict(tax_id: str | None, rows: Sequence[Row]) -> list[Problem]:
+	"""ERPNext's field tax_id and the VAT ID rows must not name two different VAT IDs: where tax_id has the form of a VAT
+	ID and matches none of the rows, saving is refused instead of one silently winning."""
+	numbers = {_compact(row["number"]) for row in vat_id_rows(rows)}
+	if not numbers or not looks_like_vat_id(tax_id) or _compact(tax_id) in numbers:
+		return []
+	return [
+		Problem(
+			"The field Tax ID holds the VAT ID {0}, the tax registrations name {1}; enter the same number or clear Tax ID.",
+			(tax_id, ", ".join(sorted(numbers))),
+		)
+	]
+
+
 def check_company(
 	tax_id: str | None, tables: dict[str, Sequence[Row]], country_codes: dict[str, str]
 ) -> list[Problem]:
 	"""Every problem of a company's identity, in the order of the form."""
 	return [
 		*check_vat_id(tax_id),
+		*check_vat_id_conflict(tax_id, tables.get("tax_registrations") or []),
 		*check_periods(tables),
 		*check_officers(tables.get("officers") or []),
 		*check_shares(tables.get("shareholders") or []),
