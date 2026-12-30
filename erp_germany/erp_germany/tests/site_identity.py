@@ -53,6 +53,7 @@ IDENTITY = {
 		{
 			"officer_name": "Max Mustermann",
 			"role": fields.MANAGING_DIRECTOR,
+			"officer_title": "Geschäftsführer und Sprecher",
 			"from_date": "2026-07-01",
 			"is_shareholder": 1,
 		},
@@ -561,6 +562,150 @@ def check_reader() -> dict:
 	}
 
 
+def check_ranges() -> dict:
+	"""The functions for a range: rows valid on at least one day of it, by their first day, with the permissions of the
+	functions for one day; the officer's own designation comes with the officers and stays out of the legal block."""
+	found = identity.officers_between(COMPANY, "2026-06-01", "2026-07-31")
+	names = [(row["officer_name"], row["officer_title"] or None) for row in found]
+	expect(
+		names
+		== [
+			("Erika Mustermann", None),
+			("Moritz Muster", None),
+			("Max Mustermann", "Geschäftsführer und Sprecher"),
+		],
+		f"the officers of June and July 2026 are {names}",
+	)
+	directors = identity.officers_between(COMPANY, "2026-07-01", "2026-12-31", [fields.MANAGING_DIRECTOR])
+	expect([row["officer_name"] for row in directors] == ["Max Mustermann"], f"the directors are {directors}")
+	block = identity.legal_block(COMPANY, "2026-07-01", lang="de")
+	expect(not any("Sprecher" in line for line in block["lines"]), f"the legal block prints {block['lines']}")
+	expect(identity.officers_between(COMPANY, "2025-01-01", "2025-12-31") == [], "officers in 2025")
+	holders = identity.shareholders_between(COMPANY, "2025-12-01", "2026-01-31")
+	expect(
+		[row["shareholder_name"] for row in holders] == ["Muster Holding GmbH"],
+		f"the shareholders are {holders}",
+	)
+	places = identity.establishments_between(COMPANY, "2026-01-01", "2026-01-01")
+	expect([row["municipality_key"] for row in places] == ["11000000"], f"the establishments are {places}")
+	for call in (
+		lambda: identity.officers_between(COMPANY, "2026-12-31", "2026-01-01"),
+		lambda: identity.shareholders_between(COMPANY, "2026-01-01", ""),
+	):
+		try:
+			call()
+		except frappe.ValidationError:
+			continue
+		raise AssertionError("a range function accepted a range that ends before it starts or no end")
+	reader = make_user("erp-germany-range-reader@example.com", "Sales User")
+	frappe.set_user(reader)
+	try:
+		expect(identity.officers_between(COMPANY, "2026-07-01", "2026-07-31"), f"{reader} gets no officers")
+		expect(
+			all(
+				"is_shareholder" not in row
+				for row in identity.officers_between(COMPANY, "2026-01-01", "2026-12-31")
+			),
+			f"{reader} sees who is a shareholder",
+		)
+		for private in (identity.shareholders_between, identity.establishments_between):
+			try:
+				private(COMPANY, "2026-01-01", "2026-12-31")
+			except frappe.PermissionError:
+				pass
+			else:
+				raise AssertionError(f"{reader} reads {private.__name__}")
+			expect(
+				private(COMPANY, "2026-01-01", "2026-12-31", ignore_permissions=True), "ignore_permissions"
+			)
+	finally:
+		frappe.set_user("Administrator")
+	return {"officers": len(found), "shareholders": len(holders), "establishments": len(places)}
+
+
+def regime_spans(company: str) -> list[tuple]:
+	return [
+		(
+			str(row.from_date),
+			str(row.to_date) if row.to_date else None,
+			row.vat_taxation,
+			row.permanent_extension,
+		)
+		for row in frappe.get_doc("Company", company).tax_regimes
+	]
+
+
+def check_recording() -> dict:
+	"""record_tax_regime, the one way another app writes the identity: a fact from a day splits the row that covers it,
+	the same fact again changes nothing, a later row that states otherwise and days without a row refuse it with their
+	code, and the caller needs the right to write the company unless it passes ignore_permissions."""
+	reset(COMPANY, IDENTITY)
+	try:
+		first = identity.record_tax_regime(COMPANY, "2027-03-01", permanent_extension=True)
+		expect(first["changed"], f"recording the permanent extension changed nothing: {first}")
+		spans = regime_spans(COMPANY)
+		expect(
+			spans
+			== [
+				("2026-01-01", "2026-12-31", fields.AGREED, 0),
+				("2027-01-01", "2027-02-28", fields.RECEIVED, 0),
+				("2027-03-01", None, fields.RECEIVED, 1),
+			],
+			f"the tax regime after recording is {spans}",
+		)
+		expect(
+			identity.tax_regime(COMPANY, "2027-03-01")["permanent_extension"] is True, "the regime of March"
+		)
+		again = identity.record_tax_regime(COMPANY, "2027-03-01", permanent_extension=True)
+		expect(
+			not again["changed"] and regime_spans(COMPANY) == spans, f"the same fact again changed {again}"
+		)
+		codes = {}
+		for key, call in {
+			"conflict": lambda: identity.record_tax_regime(COMPANY, "2027-01-01", permanent_extension=False),
+			"unknown_days": lambda: identity.record_tax_regime(
+				COMPANY, "2025-06-01", "2025-12-31", small_business=True
+			),
+			"nothing": lambda: identity.record_tax_regime(COMPANY, "2027-01-01"),
+		}.items():
+			try:
+				call()
+			except identity.TaxRegimeRefused as refused:
+				codes[key] = refused.code
+				expect(str(refused), f"the refusal {refused.code} has no message")
+		expect(
+			codes
+			== {
+				"conflict": "tax_regime.conflict",
+				"unknown_days": "tax_regime.unknown_days",
+				"nothing": "tax_regime.nothing",
+			},
+			f"the refusals are {codes}",
+		)
+		expect(regime_spans(COMPANY) == spans, "a refused record changed the tax regime")
+		reader = make_user("erp-germany-range-reader@example.com", "Sales User")
+		frappe.set_user(reader)
+		try:
+			try:
+				identity.record_tax_regime(COMPANY, "2028-01-01", permanent_extension=False)
+			except frappe.PermissionError:
+				pass
+			else:
+				raise AssertionError(f"{reader} recorded a tax regime without the right to write the company")
+			done = identity.record_tax_regime(
+				COMPANY, "2028-01-01", permanent_extension=False, ignore_permissions=True
+			)
+		finally:
+			frappe.set_user("Administrator")
+		expect(
+			done["changed"] and regime_spans(COMPANY)[-1] == ("2028-01-01", None, fields.RECEIVED, 0), "2028"
+		)
+		frappe.db.commit()
+		return {"spans": regime_spans(COMPANY), "refused": codes}
+	finally:
+		reset(COMPANY, IDENTITY)
+
+
 def check_einvoice() -> dict:
 	"""The seller's legal data written into a drafthorse document, the one eu_einvoice hands to the hook, and read back
 	from its XML."""
@@ -607,6 +752,8 @@ def run() -> dict:
 			"fields": check_fields(),
 			"saving": check_saving(),
 			"functions": check_functions(),
+			"ranges": check_ranges(),
+			"recording": check_recording(),
 			"rules": check_rules_kept(),
 			"reader": check_reader(),
 			"einvoice": check_einvoice(),

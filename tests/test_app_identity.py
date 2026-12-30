@@ -4,6 +4,8 @@ the particulars for business letters and the fields on Company. Every date is fi
 import itertools
 from datetime import date
 
+import pytest
+
 from erp_germany import identity_fields as fields
 from erp_germany import identity_rules as rules
 from erp_germany import legal_block
@@ -526,3 +528,156 @@ class TestCompanyFields:
 			*fields.TABLES,
 		):
 			assert fieldname in own
+
+
+def regime(start, end=None, small=False, taxation=fields.AGREED, extension=False, name=None) -> dict:
+	row = {
+		"from_date": start,
+		"to_date": end,
+		"small_business": small,
+		"vat_taxation": taxation,
+		"permanent_extension": extension,
+	}
+	if name:
+		row["name"] = name
+	return row
+
+
+def spans(rows) -> list[tuple]:
+	return [
+		(row["from_date"], row["to_date"], row["permanent_extension"], row["vat_taxation"], row.get("name"))
+		for row in rows
+	]
+
+
+class TestRanges:
+	def test_officers_of_a_range_by_their_first_day_and_role(self):
+		rows = [
+			officer("B", start=D(2026, 7, 1)),
+			officer("A", end=D(2026, 1, 31)),
+			{**officer("C"), "role": fields.SUPERVISORY_CHAIR},
+		]
+		found = rules.officers_between(rows, D(2026, 1, 1), D(2026, 12, 31))
+		assert [row["officer_name"] for row in found] == ["A", "C", "B"]
+		directors = rules.officers_between(rows, D(2026, 2, 1), D(2026, 12, 31), [fields.MANAGING_DIRECTOR])
+		assert [row["officer_name"] for row in directors] == ["B"]
+
+	def test_rows_of_an_open_range(self):
+		rows = [officer("A", end=D(2026, 1, 31)), officer("B", start=D(2030, 1, 1))]
+		assert [row["officer_name"] for row in rules.rows_between(rows, D(2026, 2, 1), None)] == ["B"]
+
+
+class TestRecordRegime:
+	def test_a_fact_from_a_day_splits_the_row_that_covers_it(self):
+		rows = [regime(D(2026, 1, 1), name="r1")]
+		found, changed = rules.record_regime(rows, D(2027, 1, 1), None, {"permanent_extension": True})
+		assert changed
+		assert spans(found) == [
+			(D(2026, 1, 1), D(2026, 12, 31), False, fields.AGREED, "r1"),
+			(D(2027, 1, 1), None, True, fields.AGREED, None),
+		]
+		assert rows == [regime(D(2026, 1, 1), name="r1")]
+
+	def test_a_fact_for_a_stretch_keeps_the_days_after_it(self):
+		rows = [regime(D(2026, 1, 1), name="r1")]
+		found, _ = rules.record_regime(rows, D(2026, 3, 1), D(2026, 6, 30), {"permanent_extension": True})
+		assert spans(found) == [
+			(D(2026, 1, 1), D(2026, 2, 28), False, fields.AGREED, "r1"),
+			(D(2026, 3, 1), D(2026, 6, 30), True, fields.AGREED, None),
+			(D(2026, 7, 1), None, False, fields.AGREED, None),
+		]
+
+	def test_a_row_that_starts_on_the_day_takes_the_fact_in_place(self):
+		rows = [regime(D(2026, 1, 1), D(2026, 12, 31), taxation="", name="r1")]
+		found, changed = rules.record_regime(
+			rows, D(2026, 1, 1), D(2026, 12, 31), {"vat_taxation": fields.RECEIVED}
+		)
+		assert changed
+		assert spans(found) == [(D(2026, 1, 1), D(2026, 12, 31), False, fields.RECEIVED, "r1")]
+
+	def test_what_is_already_recorded_changes_nothing(self):
+		rows = [regime(D(2026, 1, 1), extension=True, name="r1")]
+		found, changed = rules.record_regime(rows, D(2027, 1, 1), None, {"permanent_extension": 1})
+		assert not changed
+		assert found == rows and found[0] is not rows[0]
+
+	def test_a_later_row_that_states_otherwise_refuses_the_record(self):
+		rows = [regime(D(2026, 1, 1), D(2026, 12, 31), name="r1"), regime(D(2027, 1, 1), name="r2")]
+		with pytest.raises(rules.RegimeRefused) as refused:
+			rules.record_regime(rows, D(2026, 6, 1), None, {"vat_taxation": fields.RECEIVED})
+		assert refused.value.code == "tax_regime.conflict"
+		assert refused.value.args_of_message == (D(2027, 1, 1), "vat_taxation")
+
+	def test_days_without_a_row_need_all_three_attributes(self):
+		rows = [regime(D(2026, 1, 1), D(2026, 12, 31), name="r1")]
+		with pytest.raises(rules.RegimeRefused) as refused:
+			rules.record_regime(rows, D(2026, 6, 1), None, {"permanent_extension": True})
+		assert (refused.value.code, refused.value.args_of_message) == (
+			"tax_regime.unknown_days",
+			(D(2027, 1, 1),),
+		)
+		every = {"small_business": False, "vat_taxation": fields.AGREED, "permanent_extension": True}
+		found, _ = rules.record_regime(rows, D(2026, 6, 1), None, every)
+		assert spans(found) == [
+			(D(2026, 1, 1), D(2026, 5, 31), False, fields.AGREED, "r1"),
+			(D(2026, 6, 1), None, True, fields.AGREED, None),
+		]
+
+	def test_a_gap_between_rows_gets_a_row_of_its_own(self):
+		rows = [
+			regime(D(2026, 1, 1), D(2026, 3, 31), name="r1"),
+			regime(D(2026, 7, 1), D(2026, 12, 31), name="r2"),
+		]
+		every = {"small_business": True, "vat_taxation": fields.AGREED, "permanent_extension": False}
+		found, _ = rules.record_regime(rows, D(2026, 5, 1), D(2026, 5, 31), every)
+		assert [(row["from_date"], row["to_date"], row["small_business"]) for row in found] == [
+			(D(2026, 1, 1), D(2026, 3, 31), False),
+			(D(2026, 5, 1), D(2026, 5, 31), True),
+			(D(2026, 7, 1), D(2026, 12, 31), False),
+		]
+		found, _ = rules.record_regime([], D(2026, 1, 1), None, every)
+		assert [(row["from_date"], row["to_date"]) for row in found] == [(D(2026, 1, 1), None)]
+
+	def test_days_before_the_first_row_join_it_when_they_state_the_same(self):
+		rows = [regime(D(2026, 1, 1), name="r1")]
+		every = {"small_business": False, "vat_taxation": fields.AGREED, "permanent_extension": False}
+		found, changed = rules.record_regime(rows, D(2025, 7, 1), D(2026, 6, 30), every)
+		assert changed
+		assert [(row["from_date"], row["to_date"], row.get("name")) for row in found] == [
+			(D(2025, 7, 1), None, "r1")
+		]
+
+	def test_a_new_stretch_joins_the_row_before_it_that_states_the_same(self):
+		rows = [regime(D(2026, 1, 1), D(2026, 6, 30), extension=True, name="r1")]
+		every = {"small_business": False, "vat_taxation": fields.AGREED, "permanent_extension": True}
+		found, _ = rules.record_regime(rows, D(2026, 7, 1), D(2026, 12, 31), every)
+		assert spans(found) == [(D(2026, 1, 1), D(2026, 12, 31), True, fields.AGREED, "r1")]
+
+	def test_a_row_that_starts_on_the_day_and_states_otherwise_refuses_the_record(self):
+		rows = [regime(D(2026, 1, 1), D(2026, 6, 30), name="r1"), regime(D(2026, 7, 1), name="r2")]
+		with pytest.raises(rules.RegimeRefused) as refused:
+			rules.record_regime(rows, D(2026, 7, 1), None, {"permanent_extension": True})
+		assert refused.value.code == "tax_regime.conflict"
+
+	def test_rows_the_record_does_not_touch_stay_apart(self):
+		rows = [regime(D(2025, 1, 1), D(2025, 12, 31), name="r0"), regime(D(2026, 1, 1), name="r1")]
+		found, _ = rules.record_regime(rows, D(2027, 1, 1), None, {"permanent_extension": True})
+		assert [row.get("name") for row in found] == ["r0", "r1", None]
+
+	@pytest.mark.parametrize(
+		("start", "end", "values", "code"),
+		[
+			(D(2026, 1, 1), None, {}, "tax_regime.nothing"),
+			(D(2026, 1, 1), None, {"permanent_extension": None}, "tax_regime.nothing"),
+			(D(2026, 2, 1), D(2026, 1, 1), {"permanent_extension": True}, "tax_regime.range"),
+			(D(2026, 1, 1), None, {"vat_taxation": "Soll"}, "tax_regime.value"),
+		],
+	)
+	def test_refused_records(self, start, end, values, code):
+		with pytest.raises(rules.RegimeRefused) as refused:
+			rules.record_regime([regime(D(2026, 1, 1))], start, end, values)
+		assert refused.value.code == code
+
+	def test_an_unknown_attribute_is_a_programming_error(self):
+		with pytest.raises(ValueError, match="no attribute"):
+			rules.record_regime([regime(D(2026, 1, 1))], D(2026, 1, 1), None, {"tax_office": "x"})
