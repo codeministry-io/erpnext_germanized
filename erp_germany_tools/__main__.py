@@ -16,6 +16,7 @@ from erp_germany_tools.apps import (
 	OWN_APPS,
 	App,
 	frappe_app,
+	is_branch,
 	is_fork_tag,
 	load_apps,
 	pin_note,
@@ -191,7 +192,10 @@ def _pin_previous(args: argparse.Namespace) -> int:
 	if not matches or matches[0].url not in OWN_APPS:
 		raise ValueError(f"{args.app} is no app of OWN_APPS in apps.json")
 	app = matches[0]
-	previous = versions.previous_release(app.owner_repo, app.tag)
+	if is_branch(app.tag):
+		previous = versions.latest_release(app.owner_repo, None)
+	else:
+		previous = versions.previous_release(app.owner_repo, app.tag)
 	if previous is None:
 		raise ValueError(f"{app.owner_repo} has no release before {app.tag}")
 	versions.write_apps(APPS_JSON, [App(a.url, previous) if a == app else a for a in apps])
