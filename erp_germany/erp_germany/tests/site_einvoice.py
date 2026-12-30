@@ -91,6 +91,12 @@ def test_invoice():
 	scaffold.ensure_embed_test_customer()
 	scaffold.ensure_embed_test_item()
 	scaffold.ensure_embed_test_addresses()
+	currency = frappe.db.get_value("Company", company, "default_currency")
+	price_list = "E-Invoice Selling"
+	if not frappe.db.exists("Price List", price_list):
+		frappe.get_doc(
+			{"doctype": "Price List", "price_list_name": price_list, "selling": 1, "currency": currency}
+		).insert(ignore_permissions=True)
 	invoice = frappe.new_doc("Sales Invoice")
 	invoice.update(
 		{
@@ -100,8 +106,12 @@ def test_invoice():
 			"customer_address": scaffold.embed_test_customer_address(),
 			"posting_date": frappe.utils.nowdate(),
 			"due_date": frappe.utils.nowdate(),
-			"currency": frappe.db.get_value("Company", company, "default_currency"),
+			"currency": currency,
 			"debit_to": frappe.get_cached_value("Company", company, "default_receivable_account"),
+			"selling_price_list": price_list,
+			"price_list_currency": currency,
+			"plc_conversion_rate": 1,
+			"conversion_rate": 1,
 			"einvoice_profile": "EN 16931",
 			"company_tax_id": scaffold.COMPANY_TAX_ID,
 			"tax_id": scaffold.CUSTOMER_TAX_ID,
