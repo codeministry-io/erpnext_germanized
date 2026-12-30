@@ -325,21 +325,24 @@ class RegimeRefused(ValueError):
 		self.args_of_message = args
 
 
+@dataclass(frozen=True)
+class RegimeChange:
+	"""A stretch of days on which an attribute of the tax regime changed: from its first to its last day (None: without
+	limit), the old value (None: no row covered those days) and the new one."""
+
+	from_date: date
+	to_date: date | None
+	attribute: str
+	old: object
+	new: object
+
+
 def _day_before(day: date) -> date:
 	return day - timedelta(days=1)
 
 
 def _day_after(day: date) -> date:
 	return day + timedelta(days=1)
-
-
-def _says_otherwise(row: Row, values: dict) -> list[str]:
-	"""The attributes on which the row states something else than the values; an empty VAT taxation states nothing."""
-	return [
-		name
-		for name, value in values.items()
-		if (row.get(name) not in (None, "") or name != "vat_taxation") and row.get(name) != value
-	]
 
 
 def _gaps(rows: Sequence[Row], start: date, end: date | None) -> list[tuple[date, date | None]]:
@@ -361,35 +364,28 @@ def _same_regime(first: Row, second: Row) -> bool:
 	return all(first.get(name) == second.get(name) for name in REGIME_ATTRIBUTES)
 
 
-def _merge(rows: list[Row], touched: set[int]) -> list[Row]:
-	"""Rows in order of their first day, with a touched row joined to its neighbour where one ends the day before the
-	other starts and both state the same; the joined row keeps the name of an existing row, which is extended."""
+def _merge(rows: list[Row], made: set[int]) -> list[Row]:
+	"""Rows in order of their first day, with two rows that this record made (created, or split off a row) joined where
+	one ends the day before the other starts and both state the same; a row the record did not make is never joined,
+	so a row the user entered on its own stays. The joined row is the earlier one, with its name if it has one."""
 	merged: list[Row] = []
 	for row in rows:
 		previous = merged[-1] if merged else None
 		if (
 			previous is not None
-			and (id(previous) in touched or id(row) in touched)
+			and id(previous) in made
+			and id(row) in made
 			and previous.get("to_date") is not None
 			and _day_after(previous["to_date"]) == row["from_date"]
 			and _same_regime(previous, row)
 		):
 			previous["to_date"] = row.get("to_date")
-			if not previous.get("name") and row.get("name"):
-				previous["name"] = row["name"]
-			touched.add(id(previous))
 			continue
 		merged.append(row)
 	return merged
 
 
-def record_regime(rows: Sequence[Row], start: date, end: date | None, values: dict) -> tuple[list[Row], bool]:
-	"""The tax regime rows after recording that the values hold from start to end (no end: from start on), and whether
-	anything changed. A row that began before start keeps its values for the days before and takes the values from
-	start; a row that begins on start or later is the user's own statement about those days, so one that states
-	something else refuses the record (tax_regime.conflict) instead of being overwritten. Days that no row covers get a
-	new row only when all three attributes are given (else tax_regime.unknown_days). A row keeps its name where it keeps
-	its first day; rows without a name are new."""
+def _refuse_wrong(start: date, end: date | None, values: dict) -> dict:
 	values = {name: value for name, value in values.items() if value is not None}
 	if not values:
 		raise RegimeRefused("tax_regime.nothing")
@@ -399,45 +395,65 @@ def record_regime(rows: Sequence[Row], start: date, end: date | None, values: di
 		raise ValueError(f"no attribute of the tax regime: {sorted(set(values) - set(REGIME_ATTRIBUTES))}")
 	if "vat_taxation" in values and values["vat_taxation"] not in fields.VAT_TAXATION:
 		raise RegimeRefused("tax_regime.value", values["vat_taxation"])
-	values = {name: bool(value) if name != "vat_taxation" else value for name, value in values.items()}
-	affected = rows_between(rows, start, end)
-	for row in affected:
-		if row["from_date"] >= start and (differing := _says_otherwise(row, values)):
-			raise RegimeRefused("tax_regime.conflict", row["from_date"], ", ".join(differing))
+	return {name: bool(value) if name != "vat_taxation" else value for name, value in values.items()}
+
+
+def record_regime(
+	rows: Sequence[Row], start: date, end: date | None, values: dict
+) -> tuple[list[Row], list[RegimeChange]]:
+	"""The tax regime rows after recording that the values hold from start to end (no end: from start on), and every
+	stretch of days whose value changed. The record applies to its range for the attributes it names, whatever the rows
+	stated before: a row that reaches into the range from before or beyond it is split at its edge and keeps its values
+	outside; a row inside takes the values; days no row covers get a new row, which needs all three attributes
+	(tax_regime.unknown_days otherwise), since nothing can be invented. Attributes not named and days outside the range
+	keep what they were. A row keeps its name where it keeps its first day; rows without a name are new. Nothing changed
+	when the list of changes is empty."""
+	values = _refuse_wrong(start, end, values)
 	gaps = _gaps(rows, start, end)
 	if gaps and set(values) != set(REGIME_ATTRIBUTES):
 		raise RegimeRefused("tax_regime.unknown_days", gaps[0][0])
-	if not gaps and all(row.get(name) == value for row in affected for name, value in values.items()):
-		return [dict(row) for row in rows], False
-	result: list[Row] = []
-	touched: set[int] = set()
+	affected = rows_between(rows, start, end)
 	affected_ids = {id(row) for row in affected}
+	result: list[Row] = []
+	made: set[int] = set()
+	changes: list[RegimeChange] = []
 	for row in rows:
 		if id(row) not in affected_ids:
 			result.append(dict(row))
 			continue
-		first = dict(row)
+		inside = dict(row)
+		pieces = []
 		if row["from_date"] < start:
-			first["to_date"] = _day_before(start)
-			result.append(first)
+			before = dict(row)
+			before["to_date"] = _day_before(start)
+			pieces.append(before)
 			inside = {key: value for key, value in row.items() if key != "name"}
 			inside["from_date"] = start
-		else:
-			inside = first
-		inside.update(values)
 		if end is not None and (row.get("to_date") is None or row["to_date"] > end):
 			inside["to_date"] = end
 			after = {key: value for key, value in row.items() if key != "name"}
 			after["from_date"] = _day_after(end)
-			result.append(after)
-		result.append(inside)
-		touched.add(id(inside))
+			pieces.append(after)
+		for name, value in values.items():
+			if row.get(name) != value:
+				changes.append(
+					RegimeChange(inside["from_date"], inside.get("to_date"), name, row.get(name), value)
+				)
+		inside.update(values)
+		pieces.append(inside)
+		result.extend(pieces)
+		if len(pieces) > 1:
+			made.update(id(piece) for piece in pieces)
 	for first_day, last_day in gaps:
 		new = {"from_date": first_day, "to_date": last_day, **values}
 		result.append(new)
-		touched.add(id(new))
+		made.add(id(new))
+		changes.extend(RegimeChange(first_day, last_day, name, None, value) for name, value in values.items())
+	if not changes:
+		return [dict(row) for row in rows], []
 	result.sort(key=lambda row: row["from_date"])
-	return _merge(result, touched), True
+	changes.sort(key=lambda change: (change.from_date, REGIME_ATTRIBUTES.index(change.attribute)))
+	return _merge(result, made), changes
 
 
 def small_business_on(rows: Sequence[Row], day: date) -> bool | None:
