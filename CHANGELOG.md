@@ -2,11 +2,13 @@
 
 Alle nennenswerten Änderungen an ERP-Germany stehen in dieser Datei. Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), die Versionen dem Schema `v<ERPNext-Version>-<Revision>` aus [Versionierung](docs/versionierung.md). Ein Release bekommt einen Abschnitt `## [16.60.0-1] - JJJJ-MM-TT`; der Workflow Release übernimmt ihn in die Release-Notes.
 
-## Unveröffentlicht
+## [16.64.1-6] - 2026-12-30
 
 ### Geändert
 
+- [Versandbote v0.1.1](https://github.com/encircle360-oss/versandbote/releases/tag/v0.1.1) (vorher v0.1.0): Der E-Mail-Dialog eines Entwurfs oder eines Dokuments, dessen gespeichertes PDF fehlt oder sich geändert hat, schließt sich nach seiner Meldung auch dann, wenn der Server antwortet, während Frappe den Dialog noch zeigt. Nach dem Update genügt `bench --site <site> clear-cache`.
 - Die Übersicht im Arbeitsbereich ERP-Germany führt auch zu den Arbeitsbereichen „Forderungsbote“ und „Versandbote“, jeweils nur, wenn die App auf der Site installiert ist und der Benutzer den Arbeitsbereich öffnen darf. Ein Test prüft, dass jede App der Familie im Image, die in `OWN_APPS` steht, dort einen Eintrag hat.
+- Alles andere wie in 16.64.1-5. Die App `erp_germany` trägt die Version `16.64.1.6`.
 
 ## [16.64.1-5] - 2026-12-30
 
