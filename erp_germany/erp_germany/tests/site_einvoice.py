@@ -9,8 +9,9 @@ and BT-32 and, in the profiles that have it, BT-33. An intra-community supply (c
 not subject to VAT (O) carries none and does not break BR-O-02.
 
 The invoices are built from the masters of eu_einvoice's test scaffold on the records ERPNext's setup creates (groups,
-units, warehouse types), a fiscal year, a tax account, contacts, addresses with postal codes, a buyer reference and a
-bank account behind the mode of payment; ERPNext's own test records, which eu_einvoice's helper would build first,
+units, warehouse types), a fiscal year, a tax account, contacts, addresses with postal codes, a buyer reference, a
+bank account behind the mode of payment and the seller's number at the buyer (BT-29), without which the baseline would
+break BR-CO-26 for want of any seller identifier; ERPNext's own test records, which eu_einvoice's helper would build first,
 need an empty test site."""
 
 from xml.etree import ElementTree
@@ -235,6 +236,10 @@ def masters() -> dict:
 		},
 	)
 	map_code(payment_means_codes, "58", "Mode of Payment", mode)
+	customer = frappe.get_doc("Customer", scaffold.CUSTOMER_NAME)
+	if not any(row.company == company for row in customer.get("supplier_numbers") or []):
+		customer.append("supplier_numbers", {"company": company, "supplier_number": "L-4711"})
+		customer.save(ignore_permissions=True)
 	categories = {}
 	for code in ("K", "AE", "O"):
 		name = ensure("Tax Category", f"{PREFIX} {code}", {"title": f"{PREFIX} {code}"})
