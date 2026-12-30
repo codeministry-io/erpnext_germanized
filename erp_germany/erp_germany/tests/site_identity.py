@@ -551,7 +551,9 @@ def check_einvoice() -> dict:
 	vat = registrations.empty_element()
 	vat.id = ("VA", "DE136695976")
 	registrations.add(vat)
-	invoice = frappe._dict(company=COMPANY, posting_date="2026-07-01", language="de")
+	invoice = frappe._dict(
+		company=COMPANY, posting_date="2026-07-01", language="de", einvoice_profile="EN 16931"
+	)
 	einvoice.write_seller(invoice, "after_einvoice_generation", document)
 	seller = document.trade.agreement.seller.to_etree()
 	schemes = [(node.get("schemeID"), node.text) for node in seller.iter(f"{ram}ID") if node.get("schemeID")]
