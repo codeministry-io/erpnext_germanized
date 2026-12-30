@@ -19,7 +19,13 @@ from erp_germany import identity_rules as rules
 from erp_germany import legal_block as block
 
 DATE_FIELDS = {"from_date", "to_date", "valid_from", "valid_to"}
-CHECK_FIELDS = {"is_shareholder", "signs_annual_accounts", "small_business", "permanent_extension"}
+CHECK_FIELDS = {
+	"is_shareholder",
+	"signs_annual_accounts",
+	"small_business",
+	"permanent_extension",
+	"first_day_derived",
+}
 
 
 def _plain(row, table: str) -> dict:
@@ -79,17 +85,28 @@ FUNCTIONS = (
 
 def describe() -> dict:
 	"""What another app may rely on: the interface number, which grows only with a change a caller must know about, the
-	functions of this module it offers, and whether the fields and child tables of the identity exist on Company (they
-	come in after_migrate, or earlier with install.ensure_identity_schema)."""
+	functions of this module it offers, whether the fields and child tables of the identity exist on Company (they come
+	in after_migrate, or earlier with install.ensure_identity_schema) and which tables have the fields of row_fields. It
+	never raises, at any point of an install or migrate: before the model sync, or on a half-migrated site, the schema is
+	False and a table whose DocType or field is not there yet is left out."""
 	from erp_germany import __version__
 
-	meta = frappe.get_meta(fields.COMPANY)
+	def child_field(doctype: str, fieldname: str) -> bool | None:
+		if not frappe.db.exists("DocType", doctype):
+			return None
+		return frappe.get_meta(doctype).has_field(fieldname)
+
+	try:
+		schema, row_fields = rules.identity_schema(frappe.get_meta(fields.COMPANY).has_field, child_field)
+	except Exception:
+		schema, row_fields = False, {fields.FIRST_DAY_DERIVED: []}
 	return {
 		"app": "erp_germany",
 		"version": __version__,
 		"interface": INTERFACE,
 		"functions": list(FUNCTIONS),
-		"schema": all(meta.has_field(table) for table in fields.TABLES),
+		"schema": schema,
+		"row_fields": row_fields,
 	}
 
 
@@ -118,11 +135,25 @@ def _text(problem: rules.Problem) -> str:
 	return display.message(problem.message, problem.args)
 
 
+def _clear_changed_first_days(doc) -> None:
+	before = doc.get_doc_before_save()
+	if before is None:
+		return
+	for table in fields.FIRST_DAY:
+		old = {row.name: _plain(row, table) for row in before.get(table) or []}
+		for row in doc.get(table) or []:
+			if row.get(fields.FIRST_DAY_DERIVED) and rules.first_day_changed(
+				old.get(row.name), _plain(row, table), table
+			):
+				row.set(fields.FIRST_DAY_DERIVED, 0)
+
+
 def validate_company(doc, method=None):
 	"""doc_events: Company.validate. Fills the ELSTER form of each Steuernummer and refuses an identity that breaks
-	the rules of identity_rules."""
+	the rules of identity_rules. A row whose first day a person changed loses its marker First Day Derived."""
 	for row in doc.get("tax_registrations") or []:
 		row.update(rules.derive_registration(_plain(row, "tax_registrations")))
+	_clear_changed_first_days(doc)
 	countries = {row.get("country") for row in doc.get("tax_registrations") or [] if row.get("country")}
 	codes = {name: (frappe.db.get_value("Country", name, "code") or "").upper() for name in sorted(countries)}
 	found = rules.check_company(doc.get("tax_id"), _tables(doc), codes)

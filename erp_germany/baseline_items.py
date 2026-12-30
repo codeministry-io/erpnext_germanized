@@ -6,6 +6,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date
 
+from erp_germany import identity_fields as fields
 from erp_germany.terms import Term
 
 ROLE = "Voucher Deleter"
@@ -66,6 +67,11 @@ ITEMS = (
 		"private_rights",
 		"Rights on personal and tax data",
 		"Shareholders, establishments and tax registrations of a company lie on permission level 1 of Company; where no role may read that level, Accounts Manager and System Manager get read and write on it.",
+	),
+	Item(
+		"derived_first_days",
+		"Derived first days",
+		"Rows of the legal and tax identity whose first day an app derived when it took values over. A person confirms each on the company by unticking First Day Derived, or corrects the first day. Nothing is applied here.",
 	),
 )
 KEYS = tuple(item.key for item in ITEMS)
@@ -334,6 +340,39 @@ PRIVATE_ROLES = ("Accounts Manager", "System Manager")
 NOBODY_PRIVATE = (
 	"No role may read level 1 of Company, where shareholders, establishments and tax registrations lie."
 )
+
+
+DERIVED_NOTE = "{0}: {1}, {2}, from {3}: the first day was derived; confirm it on the company by unticking First Day Derived."
+
+
+def describe_row(table: str, row: Mapping) -> str:
+	"""A row by its content, without the name of a person: what it is and nothing that identifies who."""
+	match table:
+		case "officers":
+			return Term(row.get("role") or "")
+		case "shareholders":
+			return Term(row.get("kind") or "")
+		case "establishments":
+			return row.get("municipality_key") or ""
+		case "tax_registrations":
+			return Term(row.get("kind") or "")
+	return Term("Tax Regime")
+
+
+def plan_derived_first_days(rows: Iterable[tuple[str, str, Mapping]]) -> Plan:
+	"""rows are (company, table, row) of every row whose first day an app derived; each becomes a note, in that order."""
+	plan = Plan("derived_first_days")
+	for company, table, row in rows:
+		first_day = row.get(fields.FIRST_DAY[table])
+		plan.changes.append(
+			Change(
+				"note",
+				(company, table),
+				DERIVED_NOTE,
+				(company, fields.TABLES[table][1], describe_row(table, row), first_day),
+			)
+		)
+	return plan
 
 
 def plan_private_rights(holders: Iterable[str]) -> Plan:

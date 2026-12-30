@@ -50,6 +50,16 @@ PRIVATE_LEVEL = 1
 PRIVATE_ROLES = ("Accounts Manager", "System Manager")
 PRIVATE_TABLES = ("shareholders", "establishments", "tax_registrations")
 PRIVATE_OFFICER_FIELDS = ("is_shareholder",)
+# The marker of a row whose first day an app derived when it took values over; a person confirms it by unticking it.
+FIRST_DAY_DERIVED = "first_day_derived"
+# The field that holds the first day of a row of each table.
+FIRST_DAY = {
+	"officers": "from_date",
+	"shareholders": "from_date",
+	"establishments": "from_date",
+	"tax_registrations": "valid_from",
+	"tax_regimes": "from_date",
+}
 
 MANAGING_DIRECTOR = "Managing Director"
 BOARD_CHAIR = "Executive Board Chair"
@@ -111,6 +121,7 @@ ROW_FIELDS = {
 		"firm_managing_directors",
 		"from_date",
 		"to_date",
+		"first_day_derived",
 	),
 	"shareholders": (
 		"shareholder_name",
@@ -128,6 +139,7 @@ ROW_FIELDS = {
 		"foreign_tax_id",
 		"from_date",
 		"to_date",
+		"first_day_derived",
 	),
 	"establishments": (
 		"establishment_name",
@@ -138,6 +150,7 @@ ROW_FIELDS = {
 		"address",
 		"from_date",
 		"to_date",
+		"first_day_derived",
 	),
 	"tax_registrations": (
 		"kind",
@@ -150,8 +163,16 @@ ROW_FIELDS = {
 		"country",
 		"valid_from",
 		"valid_to",
+		"first_day_derived",
 	),
-	"tax_regimes": ("small_business", "vat_taxation", "permanent_extension", "from_date", "to_date"),
+	"tax_regimes": (
+		"small_business",
+		"vat_taxation",
+		"permanent_extension",
+		"from_date",
+		"to_date",
+		"first_day_derived",
+	),
 }
 # The Company form ends its first tab with hidden fields of the tree; the new tab follows them.
 TAB_AFTER = "old_parent"

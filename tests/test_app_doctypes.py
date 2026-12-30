@@ -169,3 +169,19 @@ class TestGerman:
 		found = messages()
 		assert len(found) > 20
 		assert sorted(found - translations().keys()) == []
+
+
+class TestFirstDayDerived:
+	def test_every_table_with_a_validity_has_the_marker_on_its_own_level(self):
+		for table, (name, _label) in fields.TABLES.items():
+			definition = doctype(name)
+			by_name = {field["fieldname"]: field for field in definition["fields"]}
+			marker, first_day = by_name["first_day_derived"], by_name[fields.FIRST_DAY[table]]
+			assert (marker["fieldtype"], marker["label"], marker.get("default")) == (
+				"Check",
+				"First Day Derived",
+				"0",
+			)
+			assert marker.get("permlevel", 0) == first_day.get("permlevel", 0), name
+			assert not marker.get("read_only"), name
+			assert "first_day_derived" in fields.ROW_FIELDS[table]

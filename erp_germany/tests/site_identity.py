@@ -938,6 +938,47 @@ def check_own_vat_id() -> dict:
 		reset(COMPANY, IDENTITY)
 
 
+def check_first_day_derived() -> dict:
+	"""The marker First Day Derived: the readers of rows carry it, a person confirms it by unticking it, changing the first
+	day clears it, and the German Baseline lists every derived row by its content, without names."""
+	from erp_germany import baseline
+
+	reset(COMPANY, IDENTITY)
+	try:
+		company = frappe.get_doc("Company", COMPANY)
+		company.officers[0].first_day_derived = 1
+		company.tax_regimes[0].first_day_derived = 1
+		company.save(ignore_permissions=True)
+		officers = identity.officers(COMPANY, "2026-03-01")
+		expect(officers[0]["first_day_derived"] is True, f"officers do not carry the marker: {officers}")
+		regimes = identity.tax_regimes(COMPANY, "2026-01-01", "2026-12-31")
+		expect(
+			regimes[0]["first_day_derived"] is True, f"the tax regime does not carry the marker: {regimes}"
+		)
+		notes = [
+			text
+			for report in baseline.preview("2026-07-01")["items"]
+			if report["item"] == "derived_first_days"
+			for text in report["changes"]
+		]
+		mine = [text for text in notes if text.startswith(COMPANY)]
+		expect(len(mine) == 2, f"the German Baseline lists {notes}")
+		expect(
+			any("Managing Director" in text for text in mine), f"the officer is not named by its role: {mine}"
+		)
+		expect(not any("Erika" in text for text in mine), f"the German Baseline names a person: {mine}")
+		company.reload()
+		company.tax_regimes[0].first_day_derived = 0
+		company.officers[0].from_date = "2026-01-02"
+		company.save(ignore_permissions=True)
+		company.reload()
+		cleared = (company.officers[0].first_day_derived, company.tax_regimes[0].first_day_derived)
+		expect(cleared == (0, 0), f"unticking and changing the first day left the markers {cleared}")
+		return {"notes": len(mine), "cleared": cleared}
+	finally:
+		reset(COMPANY, IDENTITY)
+
+
 def check_schema() -> dict:
 	"""describe() tells another app what it may rely on, and ensure_identity_schema() may be called again and again."""
 	from erp_germany import install
@@ -945,6 +986,10 @@ def check_schema() -> dict:
 	described = identity.describe()
 	expect(
 		described["interface"] == identity.INTERFACE and described["schema"], f"describe() gives {described}"
+	)
+	expect(
+		described["row_fields"] == {"first_day_derived": list(fields.TABLES)},
+		f"describe() names the marker for {described['row_fields']}",
 	)
 	missing = [name for name in described["functions"] if not callable(getattr(identity, name, None))]
 	expect(not missing, f"describe() names functions that do not exist: {missing}")
@@ -1004,6 +1049,7 @@ def run() -> dict:
 			"ranges": check_ranges(),
 			"recording": check_recording(),
 			"own_vat_id": check_own_vat_id(),
+			"first_day_derived": check_first_day_derived(),
 			"schema": check_schema(),
 			"rules": check_rules_kept(),
 			"reader": check_reader(),

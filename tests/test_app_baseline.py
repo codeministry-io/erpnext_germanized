@@ -44,12 +44,13 @@ class TestItems:
 			"protect_attachments",
 			"delete_rights",
 			"private_rights",
+			"derived_first_days",
 		)
 
 	def test_rows_keep_their_switches_and_follow_the_items(self):
 		rows = items.rows_for([{"item": "fiscal_years", "enabled": 0}, {"item": "gone", "enabled": 1}])
 		assert [row["item"] for row in rows] == list(items.KEYS)
-		assert [row["enabled"] for row in rows] == [1, 1, 0, 1, 1, 1, 1, 1]
+		assert [row["enabled"] for row in rows] == [1, 1, 0, 1, 1, 1, 1, 1, 1]
 		assert rows[0]["title"] == "Commercial rounding"
 
 	def test_an_item_without_a_row_is_switched_on(self):
@@ -245,3 +246,49 @@ class TestPageInGerman:
 		texts = page_texts()
 		assert {"Commercial rounding", "Rights on personal and tax data"} <= texts and len(texts) > 25
 		assert sorted(texts - translations().keys()) == []
+
+
+class TestDerivedFirstDays:
+	def test_each_derived_row_is_a_note_without_names(self):
+		rows = [
+			(
+				"Muster GmbH",
+				"officers",
+				{
+					"officer_name": "Erika Mustermann",
+					"role": "Managing Director",
+					"from_date": date(2026, 1, 1),
+				},
+			),
+			(
+				"Muster GmbH",
+				"tax_registrations",
+				{"kind": "Tax Number", "number": "97/815/08154", "valid_from": date(2020, 1, 1)},
+			),
+			(
+				"Muster GmbH",
+				"establishments",
+				{"municipality_key": "11000000", "from_date": date(2020, 1, 1)},
+			),
+			(
+				"Muster GmbH",
+				"shareholders",
+				{"shareholder_name": "Muster Holding", "kind": "Corporation", "from_date": date(2020, 1, 1)},
+			),
+			("Muster GmbH", "tax_regimes", {"from_date": date(2020, 1, 1)}),
+		]
+		plan = items.plan_derived_first_days(rows)
+		assert plan.key == "derived_first_days" and all(change.action == "note" for change in plan.changes)
+		assert [change.args[2] for change in plan.changes] == [
+			"Managing Director",
+			"Tax Number",
+			"11000000",
+			"Corporation",
+			"Tax Regime",
+		]
+		assert plan.changes[0].args[3] == date(2026, 1, 1) and plan.changes[1].args[3] == date(2020, 1, 1)
+		texts = repr([change.args for change in plan.changes])
+		assert "Erika" not in texts and "Muster Holding" not in texts and "97/815" not in texts
+
+	def test_no_derived_rows_no_notes(self):
+		assert items.plan_derived_first_days([]).changes == []

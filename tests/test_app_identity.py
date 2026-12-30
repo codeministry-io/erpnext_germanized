@@ -876,3 +876,54 @@ class TestOwnVatId:
 		rows = [vat_row("DE136695976"), vat_row("DE999999995", start=D(2026, 6, 1)), registration()]
 		(problem,) = rules.check_periods({"tax_registrations": rows})
 		assert problem.args[:2] == (1, 2)
+
+
+class TestFirstDayDerived:
+	def test_a_piece_whose_first_day_the_record_sets_is_not_derived(self):
+		rows = [{**regime(D(2026, 1, 1), name="r1"), "first_day_derived": True}]
+		found, _ = rules.record_regime(rows, D(2026, 3, 1), D(2026, 6, 30), {"permanent_extension": True})
+		assert [(row["from_date"], row["first_day_derived"]) for row in found] == [
+			(D(2026, 1, 1), True),
+			(D(2026, 3, 1), False),
+			(D(2026, 7, 1), False),
+		]
+
+	def test_rows_without_the_marker_stay_without_it(self):
+		found, _ = rules.record_regime(
+			[regime(D(2026, 1, 1))], D(2026, 3, 1), None, {"permanent_extension": True}
+		)
+		assert all("first_day_derived" not in row for row in found)
+
+	def test_a_changed_first_day(self):
+		assert rules.first_day_changed(
+			{"valid_from": D(2026, 1, 1)}, {"valid_from": D(2026, 2, 1)}, "tax_registrations"
+		)
+		assert not rules.first_day_changed(
+			{"from_date": D(2026, 1, 1)}, {"from_date": D(2026, 1, 1)}, "officers"
+		)
+		assert not rules.first_day_changed(None, {"from_date": D(2026, 1, 1)}, "officers")
+		assert set(fields.FIRST_DAY) == set(fields.TABLES)
+
+
+class TestIdentitySchema:
+	def test_before_the_model_sync_no_table_and_no_schema(self):
+		schema, row_fields = rules.identity_schema(lambda field: False, lambda doctype, field: None)
+		assert (schema, row_fields) == (False, {"first_day_derived": []})
+
+	def test_tables_without_the_new_field_yet(self):
+		schema, row_fields = rules.identity_schema(
+			lambda field: True, lambda doctype, field: doctype != "Company Officer"
+		)
+		assert schema is True
+		assert row_fields == {"first_day_derived": [table for table in fields.TABLES if table != "officers"]}
+
+	def test_a_missing_child_doctype_is_no_schema(self):
+		missing = fields.TABLES["tax_regimes"][0]
+		schema, row_fields = rules.identity_schema(
+			lambda field: True, lambda doctype, field: None if doctype == missing else True
+		)
+		assert schema is False and "tax_regimes" not in row_fields["first_day_derived"]
+
+	def test_everything_in_place(self):
+		schema, row_fields = rules.identity_schema(lambda field: True, lambda doctype, field: True)
+		assert (schema, row_fields["first_day_derived"]) == (True, list(fields.TABLES))

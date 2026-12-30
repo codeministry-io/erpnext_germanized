@@ -430,6 +430,18 @@ def _merge(rows: list[Row], made: set[int]) -> list[Row]:
 	return merged
 
 
+def _first_day_set(row: Row) -> None:
+	"""A piece whose first day the record set: that day is no derived one."""
+	if fields.FIRST_DAY_DERIVED in row:
+		row[fields.FIRST_DAY_DERIVED] = False
+
+
+def first_day_changed(before: Row | None, after: Row, table: str) -> bool:
+	"""Whether a person changed the first day of an existing row, which clears its marker First Day Derived."""
+	field = fields.FIRST_DAY[table]
+	return before is not None and before.get(field) != after.get(field)
+
+
 def _refuse_wrong(start: date, end: date | None, values: dict) -> dict:
 	values = {name: value for name, value in values.items() if value is not None}
 	if not values:
@@ -474,10 +486,12 @@ def record_regime(
 			pieces.append(before)
 			inside = {key: value for key, value in row.items() if key != "name"}
 			inside["from_date"] = start
+			_first_day_set(inside)
 		if end is not None and (row.get("to_date") is None or row["to_date"] > end):
 			inside["to_date"] = end
 			after = {key: value for key, value in row.items() if key != "name"}
 			after["from_date"] = _day_after(end)
+			_first_day_set(after)
 			pieces.append(after)
 		for name, value in values.items():
 			if row.get(name) != value:
@@ -505,3 +519,18 @@ def small_business_on(rows: Sequence[Row], day: date) -> bool | None:
 	"""Whether the company is a small business on the day; None when no row covers the day."""
 	regime = regime_on(rows, day)
 	return None if regime is None else bool(regime.get("small_business"))
+
+
+def identity_schema(
+	company_has_field: Callable[[str], bool], child_has_field: Callable[[str, str], bool | None]
+) -> tuple[bool, dict[str, list[str]]]:
+	"""Whether the identity is complete on the site, and the tables that have each field of row_fields. child_has_field
+	answers None for a child DocType that does not exist yet, such as before the model sync."""
+	present = {
+		table: child_has_field(doctype, fields.FIRST_DAY_DERIVED)
+		for table, (doctype, _label) in fields.TABLES.items()
+	}
+	schema = all(present[table] is not None for table in fields.TABLES) and all(
+		company_has_field(table) for table in fields.TABLES
+	)
+	return schema, {fields.FIRST_DAY_DERIVED: [table for table, has in present.items() if has]}
