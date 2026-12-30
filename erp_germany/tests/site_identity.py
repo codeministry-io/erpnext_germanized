@@ -233,7 +233,52 @@ def check_saving() -> dict:
 	)
 	district = refused(company, lambda doc: doc.tax_registrations[0].set("number", "97/000/08154"))
 	expect("district" in district, f"a forbidden district was refused with: {district}")
-	return {"elster": elster, "refused": 5}
+	wrong_digit = {"kind": fields.ECONOMIC_ID, "number": "DE136695975", "valid_from": "2026-01-01"}
+
+	def overlap_and_hint(doc) -> None:
+		doc.append(
+			"officers",
+			{"officer_name": "Max Mustermann", "role": fields.MANAGING_DIRECTOR, "from_date": "2026-12-01"},
+		)
+		doc.append("tax_registrations", wrong_digit)
+
+	together = refused(company, overlap_and_hint)
+	expect(
+		"overlap" in together and "check digit" in together and "Please also check" in together,
+		f"an overlap and a check digit were not reported together: {together}",
+	)
+	# The day in a message follows the date format of the user; the test site has none and would show the ISO form.
+	frappe.local.user_date_format = "dd.mm.yyyy"
+	try:
+		shares = refused(
+			company,
+			lambda doc: doc.append(
+				"shareholders",
+				{
+					"shareholder_name": "Zweite Holding",
+					"kind": "Corporation",
+					"percent": 30,
+					"from_date": "2026-01-01",
+				},
+			),
+		)
+	finally:
+		frappe.local.user_date_format = None
+	expect(
+		"01.01.2026" in shares and " 130 " in shares and "130.0" not in shares,
+		f"the shares were refused without the day and number in the user's format: {shares}",
+	)
+	frappe.clear_messages()
+	company.append("tax_registrations", wrong_digit)
+	company.save(ignore_permissions=True)
+	hint = frappe.local.message_log[-1] if frappe.local.message_log else ""
+	expect(
+		"The company is saved" in str(hint) and "Saved, please check" in str(hint) and "orange" in str(hint),
+		f"a check digit that does not fit was not shown as a hint of a saved company: {hint}",
+	)
+	frappe.clear_messages()
+	reset(COMPANY, IDENTITY)
+	return {"elster": elster, "refused": 7, "shares": shares[:90]}
 
 
 def check_functions() -> dict:
@@ -536,9 +581,27 @@ def check_reader() -> dict:
 		expect(doc.has_permlevel_access_to("registered_office"), f"{user} may not read the registered office")
 	finally:
 		frappe.set_user("Administrator")
+	# Accounts User reads level 0 (officers, tax regime) and may change nothing; Accounts Manager changes everything,
+	# level 1 included.
+	accountant = desk["Accounts User"]["user"]
+	frappe.set_user(accountant)
+	try:
+		doc = frappe.get_doc("Company", COMPANY)
+		expect(doc.has_permlevel_access_to("officers"), f"{accountant} may not read the officers")
+		expect(doc.has_permlevel_access_to("tax_regimes"), f"{accountant} may not read the tax regime")
+		expect(not doc.has_permission("write"), f"{accountant} may change the company")
+		expect(not identity.may_read_private(), f"{accountant} may read level 1")
+	finally:
+		frappe.set_user("Administrator")
 	manager = desk["Accounts Manager"]["user"]
 	frappe.set_user(manager)
 	try:
+		doc = frappe.get_doc("Company", COMPANY)
+		expect(doc.has_permission("write"), f"{manager} may not change the company")
+		expect(
+			doc.has_permlevel_access_to("shareholders", permission_type="write"),
+			f"{manager} may not change the shareholders",
+		)
 		# The queries on the child tables are recorded for a reader, not required: the private data reach a reader
 		# through the Company and the functions.
 		answers: dict = {}

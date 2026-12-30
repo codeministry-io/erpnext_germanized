@@ -67,6 +67,9 @@ ITEMS = (
 	),
 )
 KEYS = tuple(item.key for item in ITEMS)
+# Who may open the page and its preview, and who may apply it.
+READERS = ("System Manager", "Accounts Manager")
+APPLIERS = ("System Manager",)
 
 # Single settings and the value each settings item sets.
 SETTINGS = {

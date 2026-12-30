@@ -13,10 +13,10 @@ Die App `erp_germany` ist die deutsche Grundlage der App-Familie: Sie hält die 
 ## Regeln für Apps, die diese Schnittstellen nutzen
 
 - **Keine Abhängigkeit beim Import.** Eine App importiert `erp_germany` nie auf Modulebene. Sie liest Felder und Tabellen über den DocType `Company` und ruft Funktionen zur Laufzeit über ihren Punktnamen auf, etwa `frappe.get_attr("erp_germany.identity.officers")(company, on)`.
-- **Als Voraussetzung erklären.** Eine App, die ohne `erp_germany` nicht arbeiten kann, schreibt `required_apps = ["erp_germany"]` in ihre `hooks.py`. Frappe installiert `erp_germany` dann vor ihr auf der Site. Auf die Bench holen muss man `erp_germany` vorher selbst mit `bench get-app https://github.com/encircle360-oss/erp-germany`, denn bench sucht einen bloßen Namen nur unter den Organisationen `frappe` und `erpnext`, siehe [Apps](apps.md#erp-germany).
+- **Als Voraussetzung erklären.** Eine App, die ohne `erp_germany` nicht arbeiten kann, schreibt `required_apps = ["erp_germany"]` in ihre `hooks.py`. Frappe installiert `erp_germany` dann vor ihr auf der Site. Auf die Bench holen muss man `erp_germany` vorher selbst mit `bench get-app https://github.com/encircle360-oss/erp-germany`, denn bench sucht einen bloßen Namen nur unter den Organisationen `frappe` und `erpnext`, siehe [Apps](apps.md#erp-germany). `bench get-app --resolve-deps` hilft dabei nicht: Es liest die `required_apps` der anderen App und legt für jeden Eintrag eine App an (bench v5.32.0, `bench/app.py`, `make_resolution_plan`); ist `erp_germany` schon unter `apps/` der Bench, nimmt bench diese (`AppMeta.setup_details`), sonst sucht es den bloßen Namen nur unter den GitHub-Organisationen `frappe` und `erpnext` und bricht mit „erp_germany not found under frappe or erpnext GitHub accounts“ ab (`bench/utils/__init__.py`, `find_org`).
 - **Prüfen, ob die App da ist.** `"erp_germany" in frappe.get_installed_apps()` sagt, ob die App auf der Site ist; `erp_germany.identity.describe()` sagt, was eine App sich darauf verlassen darf (siehe [Beim Migrieren](#beim-migrieren)). Ohne die App fehlen Felder und Funktionen; eine App, die sie braucht, sagt das dem Benutzer, statt eigene Felder dafür anzulegen. Sie prüft mit `describe()`, statt nach einzelnen Feldern zu tasten.
 - **Datum immer übergeben.** Jede Funktion, die nach einem Stichtag fragt, bekommt ihn als Argument (`datetime.date` oder `"JJJJ-MM-TT"`); keine nimmt stillschweigend das heutige Datum. Für eine Rechnung ist der Stichtag ihr Rechnungsdatum, für eine Meldung der Stichtag des Zeitraums.
-- **Nur lesen, mit einer Ausnahme.** Die Felder und Tabellen pflegt der Benutzer am Unternehmen. Eine andere App schreibt sie nicht, außer mit einem einmaligen Patch, der Werte aus ihren eigenen alten Feldern hierher kopiert, solange das Ziel leer ist. Der einzige dokumentierte Weg, zur Laufzeit zu schreiben, ist `record_tax_regime` (siehe „Eine Tatsache der Besteuerung festhalten“ unter [Kindtabellen am Unternehmen](#kindtabellen-am-unternehmen)): Damit hält etwa Steuerbote die Dauerfristverlängerung fest, wenn der Antrag darauf abgegeben ist. Alles andere bleibt für andere Apps nur lesbar.
+- **Nur lesen, mit einer Ausnahme.** Die Felder und Tabellen pflegt der Benutzer am Unternehmen. Eine andere App schreibt sie nicht, außer mit einem einmaligen Patch, der Werte aus ihren eigenen alten Feldern hierher kopiert, solange das Ziel leer ist (siehe „Werte einer anderen App einmalig übernehmen“ unter [Beim Migrieren](#beim-migrieren)). Der einzige dokumentierte Weg, zur Laufzeit zu schreiben, ist `record_tax_regime` (siehe „Eine Tatsache der Besteuerung festhalten“ unter [Kindtabellen am Unternehmen](#kindtabellen-am-unternehmen)): Damit hält etwa Steuerbote die Dauerfristverlängerung fest, wenn der Antrag darauf abgegeben ist. Alles andere bleibt für andere Apps nur lesbar.
 
 ## Identität des Unternehmens
 
@@ -121,6 +121,14 @@ Ein Tag ohne Zeile heißt **unbekannt**, nicht „kein Kleinunternehmer“: Die 
 
 ### Berechtigungen
 
+| Rolle | Stufe 0 (Felder am Unternehmen, Organe, Besteuerung) | Stufe 1 (Gesellschafter, Betriebsstätten, steuerliche Registrierungen, „zugleich Gesellschafter“) |
+|---|---|---|
+| Accounts User und die übrigen Rollen, die ERPNext `Company` lesen lässt (etwa Sales User, Purchase User) | lesen | nicht sichtbar |
+| HR Manager | lesen und ändern | nicht sichtbar |
+| Accounts Manager, System Manager | lesen und ändern | lesen und ändern |
+
+Das ist so gewollt: Stufe 0 regelt ERPNext selbst, Stufe 1 gibt `erp_germany` bei der Installation nur Accounts Manager und System Manager. Der Site-Test prüft beides für Accounts User und Accounts Manager.
+
 Gesellschafter, Betriebsstätten, steuerliche Registrierungen und das Kennzeichen „zugleich Gesellschafter“ der Organe enthalten personenbezogene und steuerliche Daten. Sie liegen auf der Berechtigungsstufe 1 des DocTypes `Company`: die Tabellenfelder am Unternehmen und jedes Feld der Kindtabellen Company Shareholder, Company Establishment und Company Tax Registration, damit auch Listen-, Berichts- und Wertabfragen auf die Kindtabellen nichts davon zeigen. `erp_germany` gibt bei der Installation den Rollen Accounts Manager und System Manager Lesen und Schreiben auf dieser Stufe; danach lässt die App diese Rechte in Ruhe, auch bei `bench migrate`, sodass ein Administrator sie ändern kann. Wer `Company` nur auf Stufe 0 lesen darf, etwa mit der Rolle Sales User, sieht diese Felder im Formular nicht. Wer Stufe 1 lesen darf, bekommt die privaten Zeilen über das Dokument `Company` und die Funktionen unten; Listen-, Berichts- und Wertabfragen auf die Kindtabellen (`frappe.get_list`, `frappe.client.get_list`, die Berichtsansicht, `frappe.client.get_value`) geben auch ihm nur die Namen der Zeilen zurück. Das zeigt der Site-Test, die Ursache in Frappe ist nicht geklärt; andere Apps bauen deshalb weder auf solche Abfragen noch auf einen Export der Kindtabellen. Frappe führt die Berechtigungen von `Company` ab dann als eigene Regeln der Site (Custom DocPerm), mit jeder Standardregel unverändert und nur den Regeln auf Stufe 1 dazu; spätere Änderungen von ERPNext an den Standardrechten von `Company` übernimmt die Site dann nicht mehr von selbst.
 
 Die Funktionen unten halten sich daran: `shareholders`, `establishments` und `tax_registration` (außer für die USt-IdNr.) lösen für einen Benutzer ohne Stufe 1 `frappe.PermissionError` aus, statt leer zu antworten, damit etwa eine Meldung nicht still ohne Steuernummer entsteht. Serverseitiger Code einer anderen App, der den Wert für einen eigenen Zweck braucht, übergibt ausdrücklich `ignore_permissions=True`; der Aufrufer entscheidet dann selbst, wer das Ergebnis zu sehen bekommt. `officers` und `managing_directors` geben die Organe ohne `is_shareholder` zurück. `legal_block` gibt jedem Benutzer die Pflichtangaben einschließlich der Steuernummer für die Umsatzsteuer, denn sie stehen ohnehin auf jedem Geschäftsbrief und jeder Rechnung; so druckt auch ein Benutzer ohne Stufe 1 eine Rechnung vollständig.
@@ -133,6 +141,8 @@ Die Prüfungen der Steuernummer und der steuerlichen Identifikationsnummer folge
 - Steuerliche Identifikationsnummer: elf Ziffern; unter den ersten zehn genau eine Ziffer zwei- oder dreimal, nie dreimal hintereinander. Eine führende 0 (nur Test-Identifikationsnummern) und eine falsche Prüfziffer (ISO 7064, MOD 11,10) sind Hinweise.
 - USt-IdNr. in `tax_id`: beginnt sie mit `DE`, müssen neun Ziffern folgen; eine falsche Prüfziffer ist ein Hinweis. Andere Inhalte lässt `erp_germany` unberührt.
 - Zeile „VAT ID“ der steuerlichen Registrierungen: eine deutsche USt-IdNr. wie in `tax_id` geprüft; zwei Zeilen „VAT ID“ dürfen sich zeitlich nicht überschneiden. Hat `tax_id` die Form einer USt-IdNr. und stimmt mit keiner Zeile „VAT ID“ überein, wird das Speichern abgelehnt, statt still eine der beiden zu nehmen.
+
+Ein Fehler lehnt das Speichern ab; die Meldung „Recht und Steuern: nicht gespeichert“ nennt alle Fehler und darunter, nach „Bitte prüfen Sie außerdem:“, alle Hinweise desselben Speicherns. Ein Hinweis allein, etwa eine Prüfziffer, die nicht passt, lässt das Speichern zu und erscheint orange als „Gespeichert, bitte prüfen“. Tage und Zahlen in den Meldungen stehen im Format des Benutzers.
 - W-IdNr.: `DE`, neun Ziffern, optional `-` und fünf Ziffern ab `00001`; eine falsche Prüfziffer ist ein Hinweis.
 - Ausländische USt-IdNr.: das Präfix ihres Landes (Griechenland `EL`, Vereinigtes Königreich `GB` oder `XI` für Nordirland), dann zwei bis dreizehn Buchstaben oder Ziffern; die Schweiz in der Form `CHE-123.456.789 MWST` (oder `TVA`, `IVA`).
 - Amtlicher Gemeindeschlüssel: acht Ziffern.
@@ -238,6 +248,40 @@ Bewusst bei ihrer App bleiben, weil sie die Meldung oder den Druck einstellen un
 
 Frappe migriert in dieser Reihenfolge: die Hooks `before_migrate` aller Apps, die Patches `pre_model_sync` aller Apps, der Modell-Sync (die DocTypes aller Apps, darunter die Kindtabellen von `erp_germany`), die Patches `post_model_sync` aller Apps, dann Fixtures und Anpassungen und zuletzt die Hooks `after_migrate`. Die Felder am Unternehmen legt `erp_germany` in `after_migrate` an, also nach den Patches anderer Apps. Ein Patch einer anderen App, der im selben `bench migrate` die Identität schreibt, etwa um Daten aus eigenen alten Feldern zu übernehmen, steht deshalb unter `[post_model_sync]` und ruft vorher `erp_germany.install.ensure_identity_schema()` auf: Sie legt die Felder an wie `after_migrate`, darf beliebig oft gerufen werden und bricht vor dem Modell-Sync mit einer Meldung ab, statt Felder ohne ihre Kindtabellen anzulegen. Danach darf sich der Patch auf die Felder und Tabellen dieser Seite verlassen; `describe()["schema"]` ist dann `True`.
 
+**Werte einer anderen App einmalig übernehmen.** Zieht eine andere App ihre bisherigen Felder hierher um, etwa Rechtsform, Sitz, Stammkapital, Organe, Gesellschafter oder Betriebsstätten, schreibt sie über das gewöhnliche Speichern des Unternehmens, in einem eigenen Patch unter `[post_model_sync]`:
+
+1. `erp_germany.install.ensure_identity_schema()` aufrufen.
+2. Für jedes Unternehmen einen Savepoint setzen, `frappe.get_doc("Company", name)` laden und nur dort Werte setzen, wo das Ziel leer ist: ein Feld ohne Wert, eine Kindtabelle ohne Zeilen. Vorhandene Werte bleiben, auch wenn sie anders lauten.
+3. `doc.save(ignore_permissions=True)`; das Speichern läuft mit allen Prüfungen.
+4. Lehnt eine Prüfung das Unternehmen ab, auf den Savepoint zurücksetzen, den Fall mit Unternehmen und Meldung ins Fehlerprotokoll schreiben (`frappe.log_error`) und mit dem nächsten Unternehmen weitermachen; der Benutzer trägt die Werte dann am Unternehmen nach.
+
+Ein Beispiel:
+
+```python
+import frappe
+
+
+def execute():
+	from erp_germany import install
+
+	install.ensure_identity_schema()
+	for name in frappe.get_all("Company", pluck="name"):
+		frappe.db.savepoint("move_identity")
+		try:
+			doc = frappe.get_doc("Company", name)
+			if not doc.get("registered_office"):
+				doc.registered_office = old_registered_office(name)
+			if not doc.get("officers"):
+				for row in old_managing_directors(name):
+					doc.append("officers", row)
+			doc.save(ignore_permissions=True)
+		except frappe.ValidationError:
+			frappe.db.rollback(save_point="move_identity")
+			frappe.log_error(title=f"Identität von {name} nicht übernommen")
+```
+
+Das ist neben `record_tax_regime` der einzige vorgesehene Weg, auf dem eine andere App die Identität schreibt, und er gilt nur für diese einmalige Übernahme.
+
 ## Nummernkreise
 
 
@@ -272,7 +316,7 @@ Die Nummer vergibt der Hook `autoname` an Customer und Supplier nach dem eigenen
 ## Grundeinstellungen
 
 
-Der Single-DocType „German Baseline“ (Deutsche Grundeinstellungen, nur System Manager) zeigt die Grundeinstellungen als Liste, jede einzeln abschaltbar, mit einer Vorschau dessen, was sich ändern würde, und einer Aktion „Anwenden“, die erst nach einer Vorschau geht. Nichts davon geschieht beim Installieren oder bei `bench migrate`; ein zweites Anwenden ändert nur, was inzwischen abweicht.
+Der Single-DocType „German Baseline“ (Deutsche Grundeinstellungen; ändern und anwenden darf nur System Manager, Accounts Manager darf die Seite und ihre Vorschau lesen, ohne etwas anzuwenden) zeigt die Grundeinstellungen als Liste, jede einzeln abschaltbar, mit einer Vorschau dessen, was sich ändern würde, und einer Aktion „Anwenden“, die erst nach einer Vorschau geht. Nichts davon geschieht beim Installieren oder bei `bench migrate`; ein zweites Anwenden ändert nur, was inzwischen abweicht.
 
 | Schlüssel | Inhalt |
 |---|---|
@@ -297,4 +341,4 @@ Nur buchbare (submittable) DocTypes zählen; was der Hook sonst nennt, bleibt au
 
 ### Funktionen
 
-`erp_germany.baseline.preview(as_of=None)` (GET) gibt `{"as_of": "JJJJ-MM-TT", "items": [...]}` zurück: den Tag, ab dem die Geschäftsjahre gezählt werden (ohne Angabe heute), und je Punkt ein Dictionary mit `item`, `title`, `description`, `enabled`, `available`, `reason` und der Liste `changes` der Änderungen und Hinweise als Text. `erp_germany.baseline.apply(as_of)` (POST) verlangt diesen Tag, wendet die eingeschalteten und möglichen Punkte an und gibt dasselbe für die angewendeten zurück. Beide verlangen die Rolle System Manager.
+`erp_germany.baseline.preview(as_of=None)` (GET) gibt `{"as_of": "JJJJ-MM-TT", "items": [...]}` zurück: den Tag, ab dem die Geschäftsjahre gezählt werden (ohne Angabe heute), und je Punkt ein Dictionary mit `item`, `title`, `description`, `enabled`, `available`, `reason` und der Liste `changes` der Änderungen und Hinweise als Text. `erp_germany.baseline.apply(as_of)` (POST) verlangt diesen Tag, wendet die eingeschalteten und möglichen Punkte an und gibt dasselbe für die angewendeten zurück. `preview` verlangt System Manager oder Accounts Manager, `apply` System Manager; sonst lehnen beide mit einem Satz ab, der die Rolle nennt (`frappe.PermissionError`). Wer die Einstellungen nicht lesen darf, landet unter derselben Adresse auf einer Seite „German Baseline“, die sagt, welche Rollen sie öffnen dürfen, statt auf der allgemeinen Meldung von Frappe.

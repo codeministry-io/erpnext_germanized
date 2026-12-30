@@ -14,73 +14,26 @@ Repository = "https://github.com/encircle360-oss/erp-germany.git"
 Documentation = "https://github.com/encircle360-oss/erp-germany/blob/main/docs/apps.md#erp-germany"
 Issues = "https://github.com/encircle360-oss/erp-germany/issues"
 
+# setuptools, because its editable install exposes only the package erp_germany: with package-dir naming the package,
+# it imports through a finder instead of putting the repository root on sys.path, so the tools, tests and docs next to
+# the package are no importable names on a bench that installed the app with bench get-app. flit_core's editable
+# install would put the root on sys.path.
 [build-system]
-requires = ["flit_core >=3.12,<5"]
-build-backend = "flit_core.buildapi"
+requires = ["setuptools >=77"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+package-dir = { erp_germany = "erp_germany" }
+
+[tool.setuptools.packages.find]
+include = ["erp_germany", "erp_germany.*"]
+
+[tool.setuptools.package-data]
+erp_germany = ["**/*"]
+
+[tool.setuptools.dynamic]
+version = { attr = "erp_germany.__version__" }
 
 [tool.bench.frappe-dependencies]
 frappe = ">=16.0.0,<17.0.0"
 erpnext = ">=16.0.0,<17.0.0"
-
-# The tools in erp_germany_tools are no package of their own: they run from the repository root with the standard
-# library only, and requirements-dev.txt pins the tools that check them. The settings below are for both.
-[tool.ruff]
-line-length = 110
-target-version = "py314"
-# The tests import their helpers from tests.
-src = [".", "tests"]
-
-[tool.ruff.lint]
-select = [
-  "F",   # pyflakes
-  "E",   # pycodestyle errors
-  "W",   # pycodestyle warnings
-  "I",   # import order
-  "UP",  # modern syntax
-  "B",   # bugbear
-  "RUF", # ruff's own rules
-  "S",   # bandit security checks
-  "SIM", # simplifications
-  "C4",  # comprehensions
-  "T20", # no print statements in library code
-]
-ignore = [
-  "E101", # indentation contains mixed spaces and tabs (the code uses tabs, like Frappe)
-  "W191", # indentation contains tabs
-  "E501", # line length is enforced by the formatter
-]
-
-[tool.ruff.lint.per-file-ignores]
-"erp_germany_tools/__main__.py" = ["T201"] # the command line prints its results
-"tests/*.py" = ["S101", "S314"] # assert is fine in tests, and they parse the app's own SVG
-
-[tool.ruff.format]
-quote-style = "double"
-indent-style = "tab"
-docstring-code-format = true
-
-[tool.pytest.ini_options]
-testpaths = ["tests"]
-# The tools and the app erp_germany are not installed; the tests import them from the repository root.
-pythonpath = ["."]
-addopts = "--strict-markers --cov --cov-fail-under=100"
-
-[tool.coverage.run]
-branch = true
-# The tools and the modules of the app without Frappe; the endpoints, the removal of the app and the checks the site
-# test runs import Frappe and are proven by the site test.
-source = ["erp_germany_tools", "erp_germany"]
-omit = [
-  "erp_germany/about_block.py",
-  "erp_germany/overview_block.py",
-  "erp_germany/install.py",
-  "erp_germany/identity.py",
-  "erp_germany/einvoice.py",
-  "erp_germany/numbering.py",
-  "erp_germany/baseline.py",
-  "erp_germany/erp_germany/doctype/*",
-  "erp_germany/tests/*",
-]
-
-[tool.coverage.report]
-show_missing = true

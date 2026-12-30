@@ -396,7 +396,8 @@ RUN --mount=type=bind,from=app-lists,source=/opt/app-lists/own.json,target=/opt/
 # pyproject.toml and its package erp_germany go into the folder apps/erp_germany, none of the tools, tests, docs or
 # workflows of the repository. It is installed the way bench get-app installs an app: the folder under apps, its
 # package in editable mode in the environment of the bench, its line in sites/apps.txt and its entry in the manifest
-# sites/apps.json, without a branch because the folder is no git repository, then its assets.
+# sites/apps.json, without a branch because the folder is no git repository, then its assets. The metadata setuptools
+# leaves next to the package while installing it goes; the installed metadata is in the environment.
 # The jq program reads $version from --arg, not from the shell.
 # hadolint ignore=SC2016
 RUN --mount=type=bind,source=pyproject.toml,target=/opt/erp_germany/pyproject.toml \
@@ -405,6 +406,7 @@ RUN --mount=type=bind,source=pyproject.toml,target=/opt/erp_germany/pyproject.to
   cp -r /opt/erp_germany apps/erp_germany && \
   find apps/erp_germany -name __pycache__ -prune -exec rm -rf {} + && \
   uv pip install --quiet --no-cache --editable apps/erp_germany --python env/bin/python && \
+  rm -rf apps/erp_germany/erp_germany.egg-info && \
   if [ -n "$(tail -c 1 sites/apps.txt)" ]; then echo >> sites/apps.txt; fi && \
   echo erp_germany >> sites/apps.txt && \
   version=$(env/bin/python -c "import erp_germany; print(erp_germany.__version__)") && \

@@ -793,7 +793,7 @@ fi
 
 # bench get-app installs the app from the root of this repository, as on a bench of one's own: in a container of the
 # image with a sites folder of its own, the image's own copy of erp_germany goes, bench get-app takes a git clone of
-# the checkout, a new site gets ERPNext only, and installing a stand-in for a sister app that declares
+# the checkout and its package is the one Python imports, while the tools and tests next to it are no importable names, a new site gets ERPNext only, and installing a stand-in for a sister app that declares
 # required_apps = ["erp_germany"] installs erp_germany first; the identity and numbering checks of the app then run on
 # that site.
 # shellcheck disable=SC2016
@@ -811,7 +811,17 @@ git clone --quiet /mnt/checkout/erp-germany /tmp/repos/erp-germany
 bench get-app --skip-assets /tmp/repos/erp-germany
 (cd apps/erp_germany && test -f pyproject.toml && test -f erp_germany/hooks.py)
 grep -qx erp_germany sites/apps.txt
-env/bin/python -c "import erp_germany; print(\"fetched erp_germany\", erp_germany.__version__, erp_germany.__file__)"
+env/bin/python - <<"PY"
+import importlib.util
+import erp_germany
+assert erp_germany.__file__.startswith("/home/frappe/frappe-bench/apps/erp_germany/erp_germany/"), erp_germany.__file__
+print("fetched erp_germany", erp_germany.__version__, erp_germany.__file__)
+for name in ("erp_germany_tools", "tests", "docs", "examples", "image"):
+	spec = importlib.util.find_spec(name)
+	origin = (spec.origin or str(list(spec.submodule_search_locations or []))) if spec else ""
+	assert "/apps/erp_germany/" not in origin, f"{name} resolves to the repository: {origin}"
+print("not importable from the repository: erp_germany_tools, tests, docs, examples, image")
+PY
 mkdir -p apps/stand_in/stand_in/stand_in
 printf "[project]\nname = \"stand_in\"\nversion = \"0.0.1\"\n" >apps/stand_in/pyproject.toml
 printf "__version__ = \"0.0.1\"\n" >apps/stand_in/stand_in/__init__.py
@@ -835,5 +845,5 @@ bench --site plain.localhost execute erp_germany.tests.site_numbering.run | tail
 step "ERP-Germany: bench get-app installs the app from the repository root, and a sister app requires it"
 plain=$("${compose[@]}" run --rm --no-deps --quiet-pull -T plain bash -c "$plain_script" 2>&1) ||
 	fail "bench get-app of the repository root on a bench without erp_germany failed: $plain"
-grep -E "^(fetched erp_germany|apps on plain.localhost)" <<<"$plain"
+grep -E "^(fetched erp_germany|not importable from the repository|apps on plain.localhost)" <<<"$plain"
 tail -n 2 <<<"$plain"

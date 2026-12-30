@@ -2,6 +2,13 @@
 // counted from (erp_germany.baseline.preview); Apply is offered only after a preview, asks once more and applies the
 // items switched on with that same day (erp_germany.baseline.apply). Both work on the saved switches.
 frappe.ui.form.on("German Baseline", {
+	// The rows of the items keep the English title the app writes; the table shows it in the user's language.
+	setup() {
+		const title = frappe.meta.docfield_map["German Baseline Item"]?.title;
+		if (title) {
+			title.formatter = (value) => frappe.utils.escape_html(__(value || ""));
+		}
+	},
 	refresh(frm) {
 		const saved = () => {
 			if (frm.is_dirty()) {
@@ -38,26 +45,29 @@ frappe.ui.form.on("German Baseline", {
 				});
 			});
 		});
-		frm.add_custom_button(__("Apply"), () => {
-			if (!saved()) {
-				return;
-			}
-			if (!frm.baseline_as_of) {
-				frappe.msgprint(__("Show the preview first; applying takes the day the preview counted the fiscal years from."));
-				return;
-			}
-			frappe.confirm(__("Apply the settings switched on now?"), () =>
-				frappe
-					.call({ method: "erp_germany.baseline.apply", args: { as_of: frm.baseline_as_of }, freeze: true })
-					.then(({ message }) =>
-						frappe.msgprint({
-							title: __("Applied"),
-							message: render(message, __("Nothing changed.")),
-							wide: true,
-							indicator: "green",
-						}),
-					),
-			);
-		});
+		// Accounts Manager reads the page and its preview; applying is for System Manager.
+		if (frappe.user.has_role("System Manager")) {
+			frm.add_custom_button(__("Apply"), () => {
+				if (!saved()) {
+					return;
+				}
+				if (!frm.baseline_as_of) {
+					frappe.msgprint(__("Show the preview first; applying takes the day the preview counted the fiscal years from."));
+					return;
+				}
+				frappe.confirm(__("Apply the settings switched on now?"), () =>
+					frappe
+						.call({ method: "erp_germany.baseline.apply", args: { as_of: frm.baseline_as_of }, freeze: true })
+						.then(({ message }) =>
+							frappe.msgprint({
+								title: __("Applied"),
+								message: render(message, __("Nothing changed.")),
+								wide: true,
+								indicator: "green",
+							}),
+						),
+				);
+			});
+		}
 	},
 });

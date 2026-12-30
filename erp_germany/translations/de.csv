@@ -272,3 +272,11 @@ open end,offenes Ende
 "The DocTypes {0} of ERP-Germany do not exist yet; call ensure_identity_schema in a post_model_sync patch.","Die DocTypes {0} von ERP-Germany gibt es noch nicht; rufen Sie ensure_identity_schema in einem Patch nach dem Modell-Sync (post_model_sync) auf."
 "The field Tax ID holds the VAT ID {0}, the tax registrations name {1}; enter the same number or clear Tax ID.","Das Feld Steuernummer (Tax ID) enthält die USt-IdNr. {0}, die steuerlichen Registrierungen nennen {1}; tragen Sie dieselbe Nummer ein oder leeren Sie das Feld."
 "Row {0} of {1}: {2} is no German VAT ID (DE and nine digits).","Zeile {0} von {1}: {2} ist keine deutsche USt-IdNr. (DE und neun Ziffern)."
+Legal and Tax: not saved,Recht und Steuern: nicht gespeichert
+Please also check:,Bitte prüfen Sie außerdem:
+The company is saved. Please check:,Das Unternehmen ist gespeichert. Bitte prüfen Sie:
+"Saved, please check","Gespeichert, bitte prüfen"
+Not permitted,Nicht gestattet
+The German Baseline is open to the roles System Manager and Accounts Manager.,Die Deutschen Grundeinstellungen sind für die Rollen System Manager und Accounts Manager geöffnet.
+Only the role System Manager may apply the German Baseline.,Nur die Rolle System Manager darf die Deutschen Grundeinstellungen anwenden.
+The page German Baseline is open to the roles System Manager and Accounts Manager; only System Manager may apply it.,Die Seite Deutsche Grundeinstellungen ist für die Rollen System Manager und Accounts Manager geöffnet; anwenden darf sie nur System Manager.

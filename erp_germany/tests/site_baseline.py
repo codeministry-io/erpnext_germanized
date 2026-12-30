@@ -186,6 +186,49 @@ def check_again() -> dict:
 	return {"unit_codes_available": after["unit_codes"]["available"]}
 
 
+def check_roles() -> dict:
+	"""System Manager opens and applies the page; Accounts Manager opens it and its preview but may not apply; any other
+	role cannot open the settings and reaches the page german-baseline, which names the roles."""
+	from frappe.desk.desk_page import get as get_page
+
+	manager = user("erp-germany-baseline-manager@example.com", ["Accounts Manager"])
+	clerk = user("erp-germany-baseline-clerk@example.com", ["Accounts User"])
+	found = {}
+	frappe.set_user(manager)
+	try:
+		found["manager reads"] = bool(frappe.has_permission("German Baseline", "read"))
+		found["manager writes"] = bool(frappe.has_permission("German Baseline", "write"))
+		found["manager previews"] = bool(baseline.preview(AS_OF)["items"])
+		try:
+			baseline.apply(AS_OF)
+		except frappe.PermissionError as error:
+			found["manager applies"] = str(error)
+	finally:
+		frappe.set_user("Administrator")
+		frappe.clear_messages()
+	frappe.set_user(clerk)
+	try:
+		found["clerk reads"] = bool(frappe.has_permission("German Baseline", "read"))
+		try:
+			baseline.preview(AS_OF)
+		except frappe.PermissionError as error:
+			found["clerk previews"] = str(error)
+		found["clerk reaches the page"] = get_page("german-baseline").get("title")
+	finally:
+		frappe.set_user("Administrator")
+		frappe.clear_messages()
+	expect(found["manager reads"] and not found["manager writes"] and found["manager previews"], f"{found}")
+	expect("System Manager" in found.get("manager applies", ""), f"applying as Accounts Manager: {found}")
+	expect(not found["clerk reads"] and "Accounts Manager" in found.get("clerk previews", ""), f"{found}")
+	expect(found["clerk reaches the page"] == "German Baseline", f"the page for other roles: {found}")
+	return found
+
+
 def run() -> dict:
 	frappe.local.lang = "en"
-	return {"untouched": check_untouched(), "applied": check_apply(), "again": check_again()}
+	return {
+		"roles": check_roles(),
+		"untouched": check_untouched(),
+		"applied": check_apply(),
+		"again": check_again(),
+	}

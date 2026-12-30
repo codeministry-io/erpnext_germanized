@@ -6,7 +6,7 @@ Diese Seite beschreibt, wie Releases von ERP-Germany heißen, welche Image-Tags 
 
 Ein Release ist ein Git-Tag der Form `v<ERPNext-Version>-<Revision>`, etwa `v16.60.0-1`.
 
-- **ERPNext-Version** ist das Tag von ERPNext in `apps.json` ohne das führende `v`. Das Release `v16.60.0-1` enthält also ERPNext v16.60.0. Frappe und die anderen Apps haben eigene Versionen, die Release-Notes nennen sie alle.
+- **ERPNext-Version** ist das Tag von ERPNext in `apps.json` ohne das führende `v`. Das Release `v16.60.0-1` enthält also ERPNext v16.60.0. Frappe und die anderen Apps haben eigene Versionen, die Release-Notes nennen sie alle. Die App der Familie für Forderungen braucht ERPNext 16.64.1 oder neuer (das Feld `interest_from` der überfälligen Zahlung), also ein Image ab `v16.64.1-1`.
 - **Revision** zählt die Releases zu einer ERPNext-Version, beginnend mit 1.
 
 `python -m erp_germany_tools release-check --ref refs/tags/<tag>` prüft beides, bevor die CI ein Release baut: Die ERPNext-Version des Tags muss das Tag von ERPNext in `apps.json` sein, und die Revision muss mindestens 1 sein. Dazu muss die App erp_germany die Version des Releases tragen und `CHANGELOG.md` einen Abschnitt für das Release haben, siehe unten.

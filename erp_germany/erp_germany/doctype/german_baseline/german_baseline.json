@@ -26,7 +26,7 @@
  "issingle": 1,
  "istable": 0,
  "links": [],
- "modified": "2026-12-29 12:00:00.000000",
+ "modified": "2026-12-30 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "ERP-Germany",
  "name": "German Baseline",
@@ -41,6 +41,16 @@
    "role": "System Manager",
    "share": 0,
    "write": 1
+  },
+  {
+   "create": 0,
+   "delete": 0,
+   "email": 0,
+   "print": 0,
+   "read": 1,
+   "role": "Accounts Manager",
+   "share": 0,
+   "write": 0
   }
  ],
  "row_format": "Dynamic",

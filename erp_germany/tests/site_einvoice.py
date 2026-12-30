@@ -350,6 +350,37 @@ def schematron_errors(xml: bytes, profile: str) -> list[str]:
 	return errors
 
 
+RSM = "{urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100}"
+# Without one element, the stylesheet of each profile must report the rule that asks for it; a check that reports
+# nothing at all, such as a stylesheet that silently fails, cannot pass for a clean invoice then.
+BROKEN = {
+	"EN 16931": (f".//{RAM}SellerTradeParty", f"{RAM}Name", "[BR-06]"),
+	"XRECHNUNG": (f".//{RAM}ApplicableHeaderTradeAgreement", f"{RAM}BuyerReference", "[BR-DE-15]"),
+}
+
+
+def check_negative_controls(invoice) -> dict:
+	"""The Schematron check fails a known rule when the invoice lacks what the rule asks for."""
+	found = {}
+	for profile, (parent_path, child, rule) in BROKEN.items():
+		root = ElementTree.fromstring(generate(invoice, profile))  # noqa: S314 -- the XML eu_einvoice just generated
+		parent = root.find(parent_path)
+		removed = parent.find(child)
+		expect(removed is not None, f"the {profile} XML has no {child} to remove")
+		parent.remove(removed)
+		for prefix, uri in (("rsm", RSM[1:-1]), ("ram", RAM[1:-1])):
+			ElementTree.register_namespace(prefix, uri)
+		errors = schematron_errors(
+			ElementTree.tostring(root, encoding="utf-8", xml_declaration=True), profile
+		)
+		expect(
+			any(error.startswith(rule) for error in errors),
+			f"{profile} without {child} does not fail {rule}: {errors}",
+		)
+		found[profile] = rule
+	return found
+
+
 def check_category(setup: dict, category: str, rule: str, vat_id_expected: bool) -> dict:
 	"""An invoice of the VAT category: the seller's VAT ID is there as the category asks, and no business rule fails,
 	least of all the one about it; an intra-community supply goes to an address in another member state (BR-IC-12)."""
@@ -383,6 +414,7 @@ def run() -> dict:
 		not any(baseline.values()),
 		f"the complete invoice fails business rules without the seller's legal data: {baseline}",
 	)
+	negative = check_negative_controls(invoice)
 	set_identity(company, IDENTITY)
 	results: dict = {}
 	for profile in (member.value for member in EInvoiceProfile):
@@ -402,6 +434,7 @@ def run() -> dict:
 		failed = schematron_errors(xml, profile)
 		expect(not failed, f"{profile} fails business rules with the seller's legal data: {failed}")
 		results[profile] = "valid, no failed business rule"
+	results["negative controls"] = negative
 	results["K"] = check_category(setup, "K", "BR-IC-02", vat_id_expected=True)
 	results["AE"] = check_category(setup, "AE", "BR-AE-02", vat_id_expected=True)
 	results["O"] = check_category(setup, "O", "BR-O-02", vat_id_expected=False)

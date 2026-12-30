@@ -13,6 +13,7 @@ import frappe
 from frappe import _
 from frappe.utils import escape_html, fmt_money, formatdate, getdate, strip_html
 
+from erp_germany import display
 from erp_germany import identity_fields as fields
 from erp_germany import identity_rules as rules
 from erp_germany import legal_block as block
@@ -114,7 +115,7 @@ def _without_private(rows: list[dict]) -> list[dict]:
 
 
 def _text(problem: rules.Problem) -> str:
-	return _(problem.message).format(*(_(str(arg)) for arg in problem.args))
+	return display.message(problem.message, problem.args)
 
 
 def validate_company(doc, method=None):
@@ -126,11 +127,16 @@ def validate_company(doc, method=None):
 	codes = {name: (frappe.db.get_value("Country", name, "code") or "").upper() for name in sorted(countries)}
 	found = rules.check_company(doc.get("tax_id"), _tables(doc), codes)
 	problems = [_text(problem) for problem in found if not problem.warning]
-	if problems:
-		frappe.throw("<br>".join(problems), title=_("Legal and Tax"))
 	warnings = [_text(problem) for problem in found if problem.warning]
+	if problems:
+		hints = [_("Please also check:"), *warnings] if warnings else []
+		frappe.throw("<br>".join([*problems, *hints]), title=_("Legal and Tax: not saved"))
 	if warnings:
-		frappe.msgprint("<br>".join(warnings), title=_("Legal and Tax"), indicator="orange")
+		frappe.msgprint(
+			"<br>".join([_("The company is saved. Please check:"), *warnings]),
+			title=_("Saved, please check"),
+			indicator="orange",
+		)
 
 
 def vat_id_of(doc) -> str:
@@ -182,7 +188,8 @@ def _range(from_date, to_date) -> tuple[datetime.date, datetime.date]:
 	start, end = _day(from_date), _day(to_date)
 	if end < start:
 		frappe.throw(
-			_("The range ends on {0}, before it starts on {1}.").format(end, start), frappe.ValidationError
+			display.message("The range ends on {0}, before it starts on {1}.", (end, start)),
+			frappe.ValidationError,
 		)
 	return start, end
 
@@ -398,7 +405,7 @@ def _message_text(entry) -> str:
 
 
 def _refusal(code: str, *args) -> TaxRegimeRefused:
-	return TaxRegimeRefused(code, _(REGIME_MESSAGES[code]).format(*(_(str(arg)) for arg in args)))
+	return TaxRegimeRefused(code, display.message(REGIME_MESSAGES[code], args))
 
 
 def is_small_business(company: str, on) -> bool | None:
