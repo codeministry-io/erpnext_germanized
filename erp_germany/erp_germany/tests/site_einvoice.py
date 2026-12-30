@@ -29,6 +29,7 @@ IDENTITY = {
 		}
 	],
 }
+INVOICE_DATE = "2026-07-01"
 EMPTY = {"registered_office": "", "register_type": "", "register_number": "", "tax_registrations": []}
 
 
@@ -86,7 +87,7 @@ def test_invoice():
 
 	frappe.set_user("Administrator")
 	install_fixtures.install(country="Germany")
-	ensure_fiscal_year(frappe.utils.nowdate())
+	ensure_fiscal_year(INVOICE_DATE)
 	company = scaffold.ensure_embed_test_company()
 	scaffold.ensure_embed_test_customer()
 	scaffold.ensure_embed_test_item()
@@ -104,8 +105,8 @@ def test_invoice():
 			"customer": scaffold.CUSTOMER_NAME,
 			"company_address": scaffold.embed_test_company_address(),
 			"customer_address": scaffold.embed_test_customer_address(),
-			"posting_date": frappe.utils.nowdate(),
-			"due_date": frappe.utils.nowdate(),
+			"posting_date": INVOICE_DATE,
+			"due_date": INVOICE_DATE,
 			"currency": currency,
 			"debit_to": frappe.get_cached_value("Company", company, "default_receivable_account"),
 			"selling_price_list": price_list,
