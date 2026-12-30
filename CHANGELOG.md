@@ -4,6 +4,10 @@ Alle nennenswerten Änderungen an ERP-Germany stehen in dieser Datei. Das Format
 
 ## Unveröffentlicht
 
+### Hinzugefügt
+
+- [Schnittstellen](docs/schnittstellen.md): was andere Apps der Familie von der App `erp_germany` lesen und aufrufen dürfen, die Felder und Kindtabellen der rechtlichen und steuerlichen Identität am Unternehmen, die Funktionen dazu (etwa Geschäftsführung, Registrierung oder Kleinunternehmer an einem Stichtag und die Pflichtangaben für Geschäftsbriefe), die Nummernkreise je Unternehmen und die Grundeinstellungen. Die Teile sind beschrieben, bevor sie gemergt sind, damit Steuerbote, Briefbote und Bankbote dagegen bauen können; die Seite sagt bei jedem den Stand.
+
 ### Behoben
 
 - Die Prüfung der Schichten im Workflow Image schlug auf `main` und in Pull Requests ohne neuen Pin fehl: Der zweite Build mit dem vorherigen Release von Bankbote baute die Stufe `own-deps` neu, weil der erste die Liste der Abhängigkeiten aus dem Cache der Registry nahm, und meldete eine neue Schicht von rund 60 MB, ohne dass sich eine Abhängigkeit geändert hatte. Der Export für die Prüfung baut die Liste jetzt selbst (`--no-cache-filter own-requirements`), siehe [Entwicklung](docs/entwicklung.md#ci).

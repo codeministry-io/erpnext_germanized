@@ -421,6 +421,8 @@ Die Version der Distribution liest die App aus der Umgebungsvariablen `ERP_GERMA
 
 Die App hat keine DocTypes, keine Einstellungen, keine geplanten Aufgaben und keine Hooks an Belegen. Jeder Benutzer des Desks darf den Arbeitsbereich öffnen; ändern lässt sich über ihn nichts: Die beiden Blöcke holen ihren Inhalt nur mit GET, gehören dem Administrator und sind für andere Benutzer nur lesbar, und den Arbeitsbereich ändert nur ein Workspace Manager, als Anpassung der Site. Arbeitsbereich, Seitenleiste und Blöcke spielt jedes `bench migrate` wieder ein. Beim Deinstallieren entfernt die App ihren Eintrag in der Leiste und ihre beiden Blöcke.
 
+Was andere Apps von ihr lesen und aufrufen dürfen, beschreibt [Schnittstellen](schnittstellen.md): die rechtliche und steuerliche Identität des Unternehmens, die Nummernkreise je Unternehmen und die deutschen Grundeinstellungen. Diese Teile entstehen gerade; die Seite sagt bei jedem, ob er schon gemergt ist.
+
 Neue Sites aus den Beispielen bekommen die App als letzte installiert. Eine bestehende Site bekommt sie nach dem Update auf ein Image mit der App, siehe [Betrieb](betrieb.md#die-app-erp_germany-auf-einer-bestehenden-site).
 
 ## Zusammenspiel der Apps
