@@ -1,7 +1,9 @@
 """The German baseline without a site: the items, and the changes each would make from what a site holds. Every date
 is fixed."""
 
+import ast
 from datetime import date
+from pathlib import Path
 
 from app_markup import translations
 from erp_germany import baseline_items as items
@@ -214,4 +216,32 @@ class TestGerman:
 			if plan.reason:
 				texts.add(plan.reason)
 		assert len(texts) > 20
+		assert sorted(texts - translations().keys()) == []
+
+
+def page_texts() -> set[str]:
+	"""Every text the page German Baseline shows from baseline_items: the title and description of each item and the
+	texts of the changes, reasons and notes of the preview."""
+	tree = ast.parse(Path(items.__file__).read_text(encoding="utf-8"))
+	found = {item.title for item in items.ITEMS} | {item.description for item in items.ITEMS}
+	for node in ast.walk(tree):
+		if isinstance(node, ast.Call) and getattr(node.func, "id", "") in {"Change", "Plan"}:
+			found |= {
+				arg.value
+				for arg in node.args[2:3]
+				if isinstance(arg, ast.Constant) and isinstance(arg.value, str)
+			}
+		if isinstance(node, ast.Assign) and all(
+			isinstance(target, ast.Name) and target.id.isupper() for target in node.targets
+		):
+			value = node.value
+			if isinstance(value, ast.Constant) and isinstance(value.value, str) and value.value.endswith("."):
+				found.add(value.value)
+	return found
+
+
+class TestPageInGerman:
+	def test_every_text_of_the_page_has_a_german_translation(self):
+		texts = page_texts()
+		assert {"Commercial rounding", "Rights on personal and tax data"} <= texts and len(texts) > 25
 		assert sorted(texts - translations().keys()) == []
