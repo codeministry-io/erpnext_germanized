@@ -102,11 +102,30 @@ class TestWrite:
 			("FC", "97/815/08154"),
 		]
 
-	def test_a_vat_id_is_never_added(self):
+	def test_a_vat_id_not_yet_granted_is_removed(self):
+		einvoice = document(Registration("VA", "DE136695976"), Registration("FC", "97/815/08154"))
+		einvoice_seller.write(
+			einvoice, einvoice_seller.seller_legal({**BLOCK, "vat_id": ""}), vat_id_decided=True
+		)
+		registrations = einvoice.trade.agreement.seller.tax_registrations.children
+		assert [(item.id._scheme_id, item.id._text) for item in registrations] == [("FC", "97/815/08154")]
+
+	def test_without_vat_id_rows_the_vat_id_from_tax_id_stays(self):
+		einvoice = document(Registration("VA", "DE136695976"))
+		einvoice_seller.write(einvoice, einvoice_seller.seller_legal({**BLOCK, "vat_id": ""}))
+		registrations = einvoice.trade.agreement.seller.tax_registrations.children
+		assert ("VA", "DE136695976") in [(item.id._scheme_id, item.id._text) for item in registrations]
+
+	def test_a_vat_id_is_added_only_where_the_caller_allows_it(self):
 		einvoice = document(Registration("FC", "97/815/08154"))
 		einvoice_seller.write(einvoice, einvoice_seller.seller_legal(BLOCK))
 		registrations = einvoice.trade.agreement.seller.tax_registrations.children
 		assert [(item.id._scheme_id, item.id._text) for item in registrations] == [("FC", "97/815/08154")]
+		einvoice_seller.write(einvoice, einvoice_seller.seller_legal(BLOCK), may_add_vat_id=True)
+		assert [(item.id._scheme_id, item.id._text) for item in registrations] == [
+			("FC", "97/815/08154"),
+			("VA", "DE136695976"),
+		]
 
 	def test_nothing_to_write(self):
 		einvoice = document()

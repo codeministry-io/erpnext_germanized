@@ -1,14 +1,17 @@
-"""The seller's legal data in real e-invoices, checked on a site at the end of the site test: eu_einvoice generates and
-validates an e-invoice of its own test invoice in every profile it offers, for a company with registered office,
-register entry and Steuernummer, and each XML carries BT-30 and BT-32 and, in the profiles that have it, BT-33. A
-profile that fails also without these data is reported as one eu_einvoice cannot generate for its test invoice. The
-profile schemas do not check the business rules, so eu_einvoice's Schematron check runs on every XML: the legal data
-may add no failed rule to those the same invoice has without them. An invoice with a line not subject to VAT (category
-O) carries no VAT ID of the seller (BR-O-02).
+"""The seller's legal data in real e-invoices, checked on a site at the end of the site test.
 
-It builds the test invoice of eu_einvoice (eu_einvoice.tests.helpers) from the masters of its test scaffold on the
-records ERPNext's setup creates (groups, units, warehouse types) and a fiscal year; ERPNext's own test records, which the
-helper would build first, need an empty test site."""
+eu_einvoice generates an e-invoice of a complete standard-rated invoice in every profile it offers, and its Schematron
+check of the business rules (EN 16931, XRechnung, Factur-X BASIC and EXTENDED) must report no failed rule, first
+without the seller's legal data (the baseline), then with them: registered office, register entry, the Steuernummer in
+ERPNext's field tax_id and the VAT ID as a row of the tax registrations. Each XML with the data carries BT-30, BT-31
+and BT-32 and, in the profiles that have it, BT-33. An intra-community supply (category K) and a reverse-charge invoice
+(AE) carry the seller's VAT ID and fail none of the rules that ask for it (BR-IC-02, BR-AE-02); an invoice with a line
+not subject to VAT (O) carries none and does not break BR-O-02.
+
+The invoices are built from the masters of eu_einvoice's test scaffold on the records ERPNext's setup creates (groups,
+units, warehouse types), a fiscal year, a tax account, contacts, addresses with postal codes, a buyer reference and a
+bank account behind the mode of payment; ERPNext's own test records, which eu_einvoice's helper would build first,
+need an empty test site."""
 
 from xml.etree import ElementTree
 
@@ -18,7 +21,11 @@ from erp_germany import einvoice_seller
 from erp_germany import identity_fields as fields
 
 RAM = "{urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100}"
+TAX_NUMBER = "97/815/08154"
+VAT_ID = "DE136695976"
+BUYER_VAT_ID = "ATU12345678"
 IDENTITY = {
+	"tax_id": TAX_NUMBER,
 	"registered_office": "Musterstadt",
 	"register_type": "HRB",
 	"register_number": "12345",
@@ -27,13 +34,22 @@ IDENTITY = {
 			"kind": fields.TAX_NUMBER,
 			"scope": "VAT",
 			"state": "Berlin",
-			"number": "97/815/08154",
+			"number": TAX_NUMBER,
 			"valid_from": "2020-01-01",
-		}
+		},
+		{"kind": fields.VAT_ID, "number": VAT_ID, "valid_from": "2020-01-01"},
 	],
 }
 INVOICE_DATE = "2026-07-01"
-EMPTY = {"registered_office": "", "register_type": "", "register_number": "", "tax_registrations": []}
+DUE_DATE = "2026-07-15"
+EMPTY = {
+	"tax_id": TAX_NUMBER,
+	"registered_office": "",
+	"register_type": "",
+	"register_number": "",
+	"tax_registrations": [],
+}
+PREFIX = "ERP-Germany E-Invoice"
 
 
 def expect(condition: object, message: str) -> None:
@@ -82,10 +98,62 @@ def ensure_fiscal_year(day: str) -> None:
 	).insert(ignore_permissions=True)
 
 
-def test_invoice():
-	"""The draft Sales Invoice of eu_einvoice.tests.helpers.ensure_embed_test_sales_invoice, for EN 16931, on records
-	of ERPNext's setup instead of its test records."""
+def ensure(doctype: str, name: str, values: dict) -> str:
+	if not frappe.db.exists(doctype, name):
+		frappe.get_doc({"doctype": doctype, **values}).insert(ignore_permissions=True)
+	return name
+
+
+def map_code(retriever, code: str, doctype: str, name: str) -> None:
+	"""Map a record to a code of the first code list of an eu_einvoice retriever, as eu_einvoice's own tests do."""
+	code_list = retriever.code_lists[0]
+	if not frappe.db.exists("Code List", code_list):
+		frappe.get_doc(doctype="Code List", __newname=code_list, title=code_list).insert(
+			ignore_permissions=True
+		)
+	linked = frappe.get_all(
+		"Common Code",
+		filters=[
+			["code_list", "=", code_list],
+			["Dynamic Link", "link_doctype", "=", doctype],
+			["Dynamic Link", "link_name", "=", name],
+		],
+	)
+	if not linked:
+		frappe.get_doc(
+			doctype="Common Code",
+			code_list=code_list,
+			title=code,
+			common_code=code,
+			applies_to=[{"link_doctype": doctype, "link_name": name}],
+		).insert(ignore_permissions=True)
+	frappe.local.request_cache.clear()
+
+
+def contact(first: str, last: str, email: str, phone: str, link_doctype: str, link_name: str) -> str:
+	found = frappe.db.get_value("Contact", {"email_id": email})
+	if found:
+		return found
+	return (
+		frappe.get_doc(
+			{
+				"doctype": "Contact",
+				"first_name": first,
+				"last_name": last,
+				"email_ids": [{"email_id": email, "is_primary": 1}],
+				"phone_nos": [{"phone": phone, "is_primary_phone": 1}],
+				"links": [{"link_doctype": link_doctype, "link_name": link_name}],
+			}
+		)
+		.insert(ignore_permissions=True)
+		.name
+	)
+
+
+def masters() -> dict:
+	"""Everything the complete invoices need beyond eu_einvoice's scaffold."""
 	from erpnext.setup.setup_wizard.operations import install_fixtures
+	from eu_einvoice.european_e_invoice.einvoice import duty_tax_fee_category_codes, payment_means_codes
 	from eu_einvoice.tests import scaffold
 
 	frappe.set_user("Administrator")
@@ -95,31 +163,130 @@ def test_invoice():
 	scaffold.ensure_embed_test_customer()
 	scaffold.ensure_embed_test_item()
 	scaffold.ensure_embed_test_addresses()
+	abbr = frappe.db.get_value("Company", company, "abbr")
 	currency = frappe.db.get_value("Company", company, "default_currency")
-	price_list = "E-Invoice Selling"
-	if not frappe.db.exists("Price List", price_list):
+	frappe.db.set_value(
+		"Company", company, {"email": "rechnung@verkaeufer.example", "phone_no": "+49 30 1234567"}
+	)
+	seller_address, buyer_address = (
+		scaffold.embed_test_company_address(),
+		scaffold.embed_test_customer_address(),
+	)
+	frappe.db.set_value(
+		"Address",
+		seller_address,
+		{"pincode": "10115", "city": "Berlin", "email_id": "rechnung@verkaeufer.example"},
+	)
+	frappe.db.set_value(
+		"Address", buyer_address, {"pincode": "20095", "city": "Hamburg", "email_id": "einkauf@kunde.example"}
+	)
+	price_list = ensure(
+		"Price List",
+		f"{PREFIX} Selling",
+		{"price_list_name": f"{PREFIX} Selling", "selling": 1, "currency": currency},
+	)
+	taxes = frappe.db.get_value(
+		"Account", {"company": company, "account_name": "Duties and Taxes", "is_group": 1}
+	)
+	vat_account = ensure(
+		"Account",
+		f"{PREFIX} VAT 19 - {abbr}",
+		{
+			"account_name": f"{PREFIX} VAT 19",
+			"parent_account": taxes,
+			"company": company,
+			"account_type": "Tax",
+			"tax_rate": 19,
+		},
+	)
+	banks = frappe.db.get_value(
+		"Account", {"company": company, "account_type": "Bank", "is_group": 1}
+	) or frappe.db.get_value("Account", {"company": company, "account_name": "Bank Accounts", "is_group": 1})
+	bank_ledger = ensure(
+		"Account",
+		f"{PREFIX} Bank - {abbr}",
+		{
+			"account_name": f"{PREFIX} Bank",
+			"parent_account": banks,
+			"company": company,
+			"account_type": "Bank",
+		},
+	)
+	bank = ensure("Bank", f"{PREFIX} Bank", {"bank_name": f"{PREFIX} Bank", "swift_number": "COBADEFFXXX"})
+	if not frappe.db.exists("Bank Account", {"account": bank_ledger, "company": company}):
 		frappe.get_doc(
-			{"doctype": "Price List", "price_list_name": price_list, "selling": 1, "currency": currency}
+			{
+				"doctype": "Bank Account",
+				"account_name": f"{PREFIX} Giro",
+				"bank": bank,
+				"account": bank_ledger,
+				"company": company,
+				"is_company_account": 1,
+				"iban": "DE02120300000000202051",
+			}
 		).insert(ignore_permissions=True)
+	mode = ensure(
+		"Mode of Payment",
+		f"{PREFIX} Transfer",
+		{
+			"mode_of_payment": f"{PREFIX} Transfer",
+			"type": "Bank",
+			"accounts": [{"company": company, "default_account": bank_ledger}],
+		},
+	)
+	map_code(payment_means_codes, "58", "Mode of Payment", mode)
+	categories = {}
+	for code in ("K", "AE", "O"):
+		name = ensure("Tax Category", f"{PREFIX} {code}", {"title": f"{PREFIX} {code}"})
+		map_code(duty_tax_fee_category_codes, code, "Tax Category", name)
+		categories[code] = name
+	return {
+		"company": company,
+		"currency": currency,
+		"price_list": price_list,
+		"vat_account": vat_account,
+		"mode": mode,
+		"categories": categories,
+		"seller_address": seller_address,
+		"buyer_address": buyer_address,
+		"seller_contact": contact(
+			"Erika", "Rechnung", "rechnung@verkaeufer.example", "+49 30 1234567", "Company", company
+		),
+		"buyer_contact": contact(
+			"Max", "Einkauf", "einkauf@kunde.example", "+49 40 7654321", "Customer", scaffold.CUSTOMER_NAME
+		),
+	}
+
+
+def complete_invoice(setup: dict, category: str | None = None):
+	"""A draft Sales Invoice with what the business rules ask for: a standard-rated invoice with 19 % VAT, or one of
+	the given VAT category without a tax row."""
+	from eu_einvoice.tests import scaffold
+
+	company, currency = setup["company"], setup["currency"]
 	invoice = frappe.new_doc("Sales Invoice")
 	invoice.update(
 		{
 			"company": company,
 			"customer": scaffold.CUSTOMER_NAME,
-			"company_address": scaffold.embed_test_company_address(),
-			"customer_address": scaffold.embed_test_customer_address(),
+			"company_address": setup["seller_address"],
+			"customer_address": setup["buyer_address"],
+			"company_contact_person": setup["seller_contact"],
+			"contact_person": setup["buyer_contact"],
+			"contact_email": "einkauf@kunde.example",
 			"set_posting_time": 1,
 			"posting_date": INVOICE_DATE,
-			"due_date": INVOICE_DATE,
+			"due_date": DUE_DATE,
 			"currency": currency,
 			"debit_to": frappe.get_cached_value("Company", company, "default_receivable_account"),
-			"selling_price_list": price_list,
+			"selling_price_list": setup["price_list"],
 			"price_list_currency": currency,
 			"plc_conversion_rate": 1,
 			"conversion_rate": 1,
 			"einvoice_profile": "EN 16931",
-			"company_tax_id": scaffold.COMPANY_TAX_ID,
-			"tax_id": scaffold.CUSTOMER_TAX_ID,
+			"buyer_reference": "04011000-12345-03",
+			"terms": "Zahlbar innerhalb von 14 Tagen ohne Abzug.",
+			"tax_category": setup["categories"].get(category) if category else None,
 		}
 	)
 	invoice.append(
@@ -131,8 +298,23 @@ def test_invoice():
 			"income_account": frappe.get_cached_value("Company", company, "default_income_account"),
 		},
 	)
+	if category is None:
+		invoice.append(
+			"taxes",
+			{
+				"charge_type": "On Net Total",
+				"account_head": setup["vat_account"],
+				"description": "Umsatzsteuer 19 %",
+				"rate": 19,
+			},
+		)
 	invoice.flags.ignore_permissions = True
 	invoice.insert()
+	for row in invoice.payment_schedule:
+		row.mode_of_payment = setup["mode"]
+	invoice.company_tax_id = TAX_NUMBER
+	if category in ("K", "AE"):
+		invoice.tax_id = BUYER_VAT_ID
 	return invoice
 
 
@@ -145,82 +327,46 @@ def schematron_errors(xml: bytes, profile: str) -> list[str]:
 	return errors
 
 
-NOT_SUBJECT_TO_VAT = "ERP-Germany Not Subject to VAT"
-
-
-def not_subject_to_vat_category() -> str:
-	"""A Tax Category that eu_einvoice maps to the VAT category O (not subject to VAT), as its own tests map one."""
-	from eu_einvoice.european_e_invoice.einvoice import duty_tax_fee_category_codes
-
-	if not frappe.db.exists("Tax Category", NOT_SUBJECT_TO_VAT):
-		frappe.get_doc({"doctype": "Tax Category", "title": NOT_SUBJECT_TO_VAT}).insert(
-			ignore_permissions=True
-		)
-	code_list = duty_tax_fee_category_codes.code_lists[0]
-	if not frappe.db.exists("Code List", code_list):
-		frappe.get_doc(doctype="Code List", __newname=code_list, title=code_list).insert(
-			ignore_permissions=True
-		)
-	linked = frappe.db.exists(
-		"Dynamic Link",
-		{"parenttype": "Common Code", "link_doctype": "Tax Category", "link_name": NOT_SUBJECT_TO_VAT},
-	)
-	if not linked:
-		frappe.get_doc(
-			doctype="Common Code",
-			code_list=code_list,
-			title="O",
-			common_code="O",
-			applies_to=[{"link_doctype": "Tax Category", "link_name": NOT_SUBJECT_TO_VAT}],
-		).insert(ignore_permissions=True)
-	frappe.local.request_cache.clear()
-	return NOT_SUBJECT_TO_VAT
-
-
-def check_not_subject_to_vat(invoice) -> dict:
-	"""On an invoice with a line not subject to VAT, eu_einvoice leaves out the seller's VAT ID (BR-O-02), and the hook
-	must not add it back."""
-	invoice.tax_category = not_subject_to_vat_category()
-	try:
-		xml = generate(invoice, "EN 16931")
-	finally:
-		invoice.tax_category = None
+def check_category(setup: dict, category: str, rule: str, vat_id_expected: bool) -> dict:
+	"""An invoice of the VAT category: whether the seller's VAT ID is there as the category asks, and the rule about it
+	does not fail; the other failed rules are recorded, since the invoice is complete only for category S."""
+	invoice = complete_invoice(setup, category)
+	xml = generate(invoice, "EN 16931")
 	seller = seller_of(xml)
+	vat_ids = [value for scheme, value in seller["schemes"] if scheme == "VA"]
 	expect(
-		all(scheme != "VA" for scheme, _value in seller["schemes"]), f"a category O invoice carries {seller}"
+		vat_ids == ([VAT_ID] if vat_id_expected else []),
+		f"a category {category} invoice carries the seller's VAT IDs {vat_ids}",
 	)
-	broken = [error for error in schematron_errors(xml, "EN 16931") if "BR-O-02" in error]
-	expect(not broken, f"a category O invoice breaks BR-O-02: {broken}")
-	return {"schemes": seller["schemes"]}
+	errors = schematron_errors(xml, "EN 16931")
+	broken = [error for error in errors if rule in error]
+	expect(not broken, f"a category {category} invoice breaks {rule}: {broken}")
+	return {"schemes": seller["schemes"], "other failed rules": [error[:60] for error in errors]}
 
 
 def run() -> dict:
-	from eu_einvoice.tests.scaffold import COMPANY_NAME
 	from eu_einvoice.utils import EInvoiceProfile
 
 	frappe.local.lang = "en"
-	invoice = test_invoice()
-	set_identity(COMPANY_NAME, IDENTITY)
-	results: dict = {}
-	rules: dict = {}
+	setup = masters()
+	company = setup["company"]
+	set_identity(company, EMPTY)
+	invoice = complete_invoice(setup)
+	baseline = {}
 	for profile in (member.value for member in EInvoiceProfile):
-		try:
-			xml = generate(invoice, profile)
-		except Exception as error:
-			set_identity(COMPANY_NAME, EMPTY)
-			try:
-				generate(invoice, profile)
-			except Exception as without:
-				results[profile] = f"not generated by eu_einvoice for its test invoice: {without}"
-				continue
-			finally:
-				set_identity(COMPANY_NAME, IDENTITY)
-			raise AssertionError(
-				f"{profile} fails only with the legal data of the seller: {error}"
-			) from error
+		baseline[profile] = schematron_errors(generate(invoice, profile), profile)
+	expect(
+		not any(baseline.values()),
+		f"the complete invoice fails business rules without the seller's legal data: {baseline}",
+	)
+	set_identity(company, IDENTITY)
+	results: dict = {}
+	for profile in (member.value for member in EInvoiceProfile):
+		xml = generate(invoice, profile)
 		seller = seller_of(xml)
 		allowed = einvoice_seller.PROFILES[profile]
-		expect(("FC", "97/815/08154") in seller["schemes"], f"{profile} lacks BT-32: {seller}")
+		expect(("FC", TAX_NUMBER) in seller["schemes"], f"{profile} lacks BT-32: {seller}")
+		expect(("VA", VAT_ID) in seller["schemes"], f"{profile} lacks BT-31: {seller}")
 		expect(seller["registration"] == "HRB 12345", f"{profile} lacks BT-30: {seller}")
 		if "description" in allowed:
 			expect(
@@ -229,17 +375,11 @@ def run() -> dict:
 			)
 		else:
 			expect(not seller["description"], f"{profile} carries BT-33, which its schema lacks: {seller}")
-		with_data = schematron_errors(xml, profile)
-		set_identity(COMPANY_NAME, EMPTY)
-		try:
-			without_data = schematron_errors(generate(invoice, profile), profile)
-		finally:
-			set_identity(COMPANY_NAME, IDENTITY)
-		added = sorted(set(with_data) - set(without_data))
-		expect(not added, f"the seller's legal data break business rules of {profile}: {added}")
-		rules[profile] = {"failed": len(with_data), "failed without the legal data": len(without_data)}
-		results[profile] = "valid"
-	expect(results.get("EN 16931") == "valid", f"the e-invoices: {results}")
-	results["business rules"] = rules
-	results["not subject to VAT"] = check_not_subject_to_vat(invoice)
+		failed = schematron_errors(xml, profile)
+		expect(not failed, f"{profile} fails business rules with the seller's legal data: {failed}")
+		results[profile] = "valid, no failed business rule"
+	results["K"] = check_category(setup, "K", "BR-IC-02", vat_id_expected=True)
+	results["AE"] = check_category(setup, "AE", "BR-AE-02", vat_id_expected=True)
+	results["O"] = check_category(setup, "O", "BR-O-02", vat_id_expected=False)
+	frappe.db.rollback()
 	return results

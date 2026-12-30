@@ -139,6 +139,11 @@ def vat_id_of(doc) -> str:
 	return rules.newest_vat_id(_tables(doc)["tax_registrations"], doc.get("tax_id"))
 
 
+def vat_id_by_registrations(company: str) -> bool:
+	"""Whether the tax registrations name the company's VAT ID, so that they alone decide it and tax_id does not count."""
+	return bool(rules.vat_id_rows(_tables(_company(company))["tax_registrations"]))
+
+
 def vat_id(company: str, on) -> str:
 	"""The company's own VAT ID on the day, for every user, since every invoice prints it: the VAT ID row of the tax
 	registrations that holds on the day, else ERPNext's field tax_id where it has the form of a VAT ID, else empty."""

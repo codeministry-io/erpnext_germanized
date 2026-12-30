@@ -6,7 +6,10 @@ eu_einvoice builds the e-invoice as a document of the library drafthorse and han
 after_einvoice_generation before writing the XML; this module works on that document by its fields and imports
 neither eu_einvoice nor drafthorse. eu_einvoice writes the VAT ID (BT-31) from ERPNext's field tax_id, and leaves it
 out on purpose where an invoice line is not subject to VAT (category O, BR-O-02). Where the company names its VAT ID in
-the tax registrations, that one replaces a VAT ID eu_einvoice wrote, as legal_block prints it; none is ever added. EN
+the tax registrations, that one replaces a VAT ID eu_einvoice wrote, as legal_block prints it, and is added where it
+wrote none, which an intra-community supply needs (BR-IC-02), unless the caller says it may not be added: on an invoice
+with a line not subject to VAT, or where that cannot be told. Where the tax registrations name VAT IDs but none holds on
+the day of the invoice, the VAT ID eu_einvoice wrote from tax_id is removed, as legal_block prints none. EN
 16931 allows BT-32 next to it. The ISO 6523 code list has no scheme for the German commercial register, so BT-30 carries
 the register type and number without a scheme identifier, and the register court goes into BT-33."""
 
@@ -51,16 +54,32 @@ def seller_legal(block: dict) -> SellerLegal:
 	)
 
 
-def write(einvoice, legal: SellerLegal, profile: str | None = "EN 16931") -> None:
+def write(
+	einvoice,
+	legal: SellerLegal,
+	profile: str | None = "EN 16931",
+	*,
+	may_add_vat_id: bool = False,
+	vat_id_decided: bool = False,
+) -> None:
 	"""Write the seller's legal data into a drafthorse document, only the fields the schema of the profile has. A
 	Steuernummer is added unless the seller already has one (eu_einvoice writes ERPNext's tax_id as FC when it holds
-	no VAT ID); empty values leave the XML as it was."""
+	no VAT ID); empty values leave the XML as it was. The VAT ID replaces one eu_einvoice wrote and is added only with
+	may_add_vat_id; with vat_id_decided and no VAT ID, one eu_einvoice wrote is removed."""
 	allowed = PROFILES.get(profile or "", set())
 	seller = einvoice.trade.agreement.seller
+	registrations = seller.tax_registrations
+	written = [item for item in registrations.children if getattr(item.id, "_scheme_id", "") == VAT_ID_SCHEME]
+	if vat_id_decided and not legal.vat_id:
+		for item in written:
+			registrations.children.remove(item)
 	if legal.vat_id and "vat_id" in allowed:
-		for item in seller.tax_registrations.children:
-			if getattr(item.id, "_scheme_id", "") == VAT_ID_SCHEME:
-				item.id = (VAT_ID_SCHEME, legal.vat_id)
+		for item in written:
+			item.id = (VAT_ID_SCHEME, legal.vat_id)
+		if not written and may_add_vat_id:
+			item = registrations.empty_element()
+			item.id = (VAT_ID_SCHEME, legal.vat_id)
+			registrations.add(item)
 	if legal.tax_number and "tax_number" in allowed:
 		registrations = seller.tax_registrations
 		schemes = {getattr(item.id, "_scheme_id", "") for item in registrations.children}
