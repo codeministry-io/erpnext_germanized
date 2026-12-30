@@ -6,10 +6,19 @@ import re
 
 from app_markup import APP, ROOT, translations
 from erp_germany import identity_fields as fields
-from erp_germany import identity_rules
+from erp_germany import identity_rules, numbering_rules
 
 DOCTYPES = APP / "erp_germany" / "doctype"
-SOURCES = ("identity.py", "identity_rules.py", "legal_block.py", "install.py")
+SOURCES = (
+	"identity.py",
+	"identity_rules.py",
+	"legal_block.py",
+	"install.py",
+	"numbering.py",
+	"numbering_rules.py",
+)
+SIDEBAR = APP / "erp_germany" / "sidebar" / "erp_germany" / "erp_germany.json"
+SCRIPTS = sorted(DOCTYPES.glob("*/*.js"))
 INTERFACE = ROOT / "docs" / "schnittstellen.md"
 
 
@@ -38,6 +47,8 @@ def messages() -> set[str]:
 		source = (APP / name).read_text(encoding="utf-8")
 		found |= set(re.findall(r'(?:\b_|Problem)\(\s*"([^"]+)"', source))
 		found |= set(re.findall(r"\b_\('([^']+)'\)", source))
+	for script in SCRIPTS:
+		found |= set(re.findall(r'__\(\s*"([^"]+)"', script.read_text(encoding="utf-8")))
 	found |= {value for value in vars(identity_rules).values() if isinstance(value, str) and "{0}" in value}
 	found |= set(identity_rules.FORMAL.values())
 	return found
@@ -92,6 +103,23 @@ class TestChildTables:
 			assert dates[start].get("reqd") == 1 and not dates[end].get("reqd")
 
 
+class TestMenu:
+	def test_every_doctype_a_user_opens_is_linked_in_the_sidebar(self):
+		linked = {
+			item["link_to"]
+			for item in json.loads(SIDEBAR.read_text(encoding="utf-8"))["items"]
+			if item["link_type"] == "DocType"
+		}
+		standalone = {name for name in shipped() if not doctype(name)["istable"]}
+		assert standalone == linked
+
+	def test_only_the_system_manager_changes_settings(self):
+		for name in shipped():
+			definition = doctype(name)
+			if definition["issingle"]:
+				assert [rule["role"] for rule in definition["permissions"]] == ["System Manager"]
+
+
 class TestGerman:
 	def test_every_text_of_the_child_tables_reads_in_german(self):
 		texts = set()
@@ -101,7 +129,9 @@ class TestGerman:
 		assert sorted(texts - translations().keys()) == []
 
 	def test_every_text_of_the_company_fields_reads_in_german(self):
-		texts = texts_of(fields.identity_fields(with_register=True))
+		texts = texts_of(
+			fields.identity_fields(with_register=True) + numbering_rules.company_fields("x", "y")
+		)
 		assert sorted(texts - translations().keys()) == []
 
 	def test_every_message_reads_in_german(self):

@@ -19,6 +19,7 @@ SIDEBAR = "ERP-Germany"
 MODULE = "ERP-Germany"
 READER = "erp-germany-reader@example.com"
 READER_ROLE = "ERP-Germany Reader"
+SIDEBAR_LINKS = [("Workspace", WORKSPACE), ("DocType", "Document Numbering Settings")]
 BLOCKS = {overview.BLOCK: overview_block.render, about.BLOCK: about_block.render}
 SYMBOL_ID = re.compile(r"<symbol\b[^>]*?\sid=\"([^\"]+)\"")
 
@@ -74,7 +75,7 @@ def check_sidebar() -> list[str]:
 	resolved = resolve_sidebar(SIDEBAR, frappe.session.user)
 	expect(resolved.header_icon == "erp-germany", f"the sidebar shows the icon {resolved.header_icon}")
 	links = [(item["link_type"], item["link_to"]) for item in resolved.items]
-	expect(links == [("Workspace", WORKSPACE)], f"the sidebar links {links}")
+	expect(links == SIDEBAR_LINKS, f"the sidebar links {links}")
 	return [f"{link_type} {link_to}" for link_type, link_to in links]
 
 

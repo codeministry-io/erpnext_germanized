@@ -167,3 +167,40 @@ Row {0} of {1}: {2} is no Steuernummer.,Zeile {0} von {1}: {2} ist keine Steuern
 Row {0} of {1}: the personal number of the Steuernummer {2} is not allowed.,Zeile {0} von {1}: Die Unterscheidungsnummer der Steuernummer {2} ist nicht zulässig.
 "Row {0} of {1}: {2} lacks the number of the tax office; enter the 13-digit form or the form with the tax office, such as 181/815/08155.","Zeile {0} von {1}: {2} fehlt die Nummer des Finanzamts; bitte die 13-stellige Form oder die Form mit dem Finanzamt eingeben, etwa 181/815/08155."
 "Shareholders, establishments and tax registrations of a company need the right to read them.","Gesellschafter, Betriebsstätten und steuerliche Registrierungen eines Unternehmens brauchen das Recht, sie zu lesen."
+Add All Document Types,Alle Belegarten hinzufügen
+Align Party Counters,Zähler ausrichten
+Customer and Supplier Numbers,Nummern für Kunden und Lieferanten
+Digits,Stellen
+Document Naming Rule,Regel der Dokumentenbenennung
+Document Numbering,Nummernkreise
+Document Numbering Settings,Einstellungen Nummernkreise
+Document Prefix,Präfix der Belegnummern
+Document Type,Belegart
+Document Types,Belegarten
+"Each enabled document type numbers per company: the document prefix of its company, then the series, then the counter. A disabled one numbers by its naming series again.","Jede eingeschaltete Belegart nummeriert je Unternehmen: das Präfix seines Unternehmens, dann die Serie, dann der Zähler. Eine ausgeschaltete nummeriert wieder nach ihrer Nummernserie."
+Enabled,Eingeschaltet
+First Customer Number,Erste Kundennummer
+First Supplier Number,Erste Lieferantennummer
+"Follows the document prefix of the company, such as SINV-.YYYY.-; the counter comes after it","Folgt auf das Präfix des Unternehmens, etwa SINV-.YYYY.-; danach kommt der Zähler"
+Last Customer Number,Letzte Kundennummer
+Last Supplier Number,Letzte Lieferantennummer
+Number Customers,Kunden nummerieren
+Number Suppliers,Lieferanten nummerieren
+Numbered Document Type,Nummerierte Belegart
+Party Counters,Zähler für Kunden und Lieferanten
+Row {0}: the series of {1} holds neither # nor DOCPREFIX; the settings add the company prefix and the counter.,Zeile {0}: Die Serie von {1} enthält weder # noch DOCPREFIX; Präfix des Unternehmens und Zähler fügen die Einstellungen an.
+Row {0}: {1} has no field company that links a Company.,"Zeile {0}: {1} hat kein Feld company, das auf ein Unternehmen verweist."
+Row {0}: {1} is listed twice.,Zeile {0}: {1} steht doppelt in der Liste.
+Row {0}: {1} needs 3 to 10 digits.,Zeile {0}: {1} braucht 3 bis 10 Stellen.
+Row {0}: {1} needs a series.,Zeile {0}: {1} braucht eine Serie.
+Save the settings first.,Bitte zuerst die Einstellungen speichern.
+Series,Serie
+"Starts every document number of this company where the Document Numbering Settings number a document type, such as MG-; empty: the abbreviation of the company and a hyphen","Beginnt jede Belegnummer dieses Unternehmens, wo die Einstellungen Nummernkreise eine Belegart nummerieren, etwa MG-; leer: das Kürzel des Unternehmens und ein Bindestrich"
+"The document prefix {0} may hold up to twelve letters, digits, /, _ or -, starting with a letter or digit.","Das Präfix {0} darf bis zu zwölf Buchstaben, Ziffern, /, _ oder - enthalten und beginnt mit einem Buchstaben oder einer Ziffer."
+The numbers of {0} need a range from a positive number to a larger one.,Die Nummern für {0} brauchen einen Bereich von einer positiven Zahl bis zu einer größeren.
+The range of {0} numbers up to {1} is used up.,Der Nummernbereich für {0} bis {1} ist ausgeschöpft.
+The ranges of customer and supplier numbers overlap.,Die Bereiche der Kunden- und Lieferantennummern überschneiden sich.
+next number {0},nächste Nummer {0}
+"{0} document types added, each disabled until you enable it.","{0} Belegarten hinzugefügt, jede ausgeschaltet, bis Sie sie einschalten."
+"A new customer or supplier gets the next free number of its range as its ID, such as the usual debtor and creditor number ranges. Links show its name.","Ein neuer Kunde oder Lieferant bekommt die nächste freie Nummer seines Bereichs als ID, etwa aus den üblichen Nummernbereichen für Debitoren und Kreditoren. Verknüpfungen zeigen seinen Namen."
+Row {0}: the Document Naming Rule {1} names every {2} without a condition at priority {3} or above; disable it or give it a condition before numbering {2} here.,"Zeile {0}: Die Regel der Dokumentenbenennung {1} benennt jedes {2} ohne Bedingung mit Priorität {3} oder höher; bitte deaktivieren oder mit einer Bedingung versehen, bevor {2} hier nummeriert wird."

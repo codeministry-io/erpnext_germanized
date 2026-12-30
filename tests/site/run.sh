@@ -334,6 +334,13 @@ identity=$(bench_output --site "$SITE" execute erp_germany.tests.site_identity.r
 	fail "the legal and tax identity on $SITE is not as it should be: $identity"
 tail -n 1 <<<"$identity"
 
+# Document numbering per company: DOCPREFIX, the Document Naming Rules of the Document Numbering Settings, the counter
+# of a deleted draft and the customer numbers within a range (erp_germany/erp_germany/tests/site_numbering.py).
+step "ERP-Germany: document numbering per company and customer numbers"
+numbering=$(bench_output --site "$SITE" execute erp_germany.tests.site_numbering.run 2>&1) ||
+	fail "the document numbering on $SITE is not as it should be: $numbering"
+tail -n 1 <<<"$numbering"
+
 step "making $SITE the default site"
 in_bench bench use "$SITE"
 
