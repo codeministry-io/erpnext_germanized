@@ -27,9 +27,10 @@ def valid_on[Row](rows: Iterable[Row], day: date, period: Callable[[Row], Period
 
 
 def valid_between[Row](
-	rows: Iterable[Row], start: date, end: date, period: Callable[[Row], Period | None]
+	rows: Iterable[Row], start: date, end: date | None, period: Callable[[Row], Period | None]
 ) -> list[Row]:
-	"""The rows whose period covers at least one day from start to end, both included, in their order."""
+	"""The rows whose period covers at least one day from start to end, both included (no end: without limit), in their
+	order."""
 	span = Period(start, end)
 	return [row for row in rows if (held := period(row)) is not None and held.overlaps(span)]
 

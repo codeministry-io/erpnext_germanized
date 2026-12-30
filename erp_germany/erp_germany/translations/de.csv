@@ -257,3 +257,15 @@ Rights on personal and tax data,Rechte auf personenbezogene und steuerliche Date
 "No role may read level 1 of Company, where shareholders, establishments and tax registrations lie.","Keine Rolle darf die Stufe 1 von Company lesen, auf der Gesellschafter, Betriebsstätten und steuerliche Registrierungen liegen."
 Accounts Manager and System Manager get read and write on level 1 of Company.,Accounts Manager und System Manager bekommen Lesen und Schreiben auf Stufe 1 von Company.
 You may not delete {0} {1}: deleting it needs the right to read it.,"Sie dürfen {0} {1} nicht löschen: Löschen setzt das Recht voraus, es zu lesen."
+Designation,Bezeichnung
+"How the function is to be written, such as Geschäftsführerin; the legal particulars of business letters name the function","Wie die Funktion geschrieben werden soll, etwa Geschäftsführerin; die Pflichtangaben auf Geschäftsbriefen nennen die Funktion"
+"Name at least one of small business, VAT taxation and permanent extension to record.","Nennen Sie mindestens eines von Kleinunternehmer, Versteuerung und Dauerfristverlängerung."
+"{0} is no VAT taxation; use Agreed Consideration or Received Consideration.","{0} ist keine Versteuerungsart; möglich sind Soll-Versteuerung und Ist-Versteuerung."
+Yes,Ja
+No,Nein
+no row,keine Zeile
+not stated,nicht angegeben
+open end,offenes Ende
+{0} from {1} to {2}: {3} instead of {4},{0} vom {1} bis {2}: {3} statt {4}
+"The company states no tax regime for the days from {0}. Enter the tax regime of those days on the company first, under Legal and Tax.","Das Unternehmen nennt für die Tage ab dem {0} keine Besteuerung. Tragen Sie die Besteuerung dieser Tage zuerst am Unternehmen ein, unter Recht und Steuern."
+"The company cannot be saved as it is, so the tax regime was not recorded: {0}","Das Unternehmen lässt sich so nicht speichern, deshalb wurde die Besteuerung nicht festgehalten: {0}"

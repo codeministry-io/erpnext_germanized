@@ -11,7 +11,7 @@ import datetime
 
 import frappe
 from frappe import _
-from frappe.utils import fmt_money, getdate
+from frappe.utils import escape_html, fmt_money, formatdate, getdate, strip_html
 
 from erp_germany import identity_fields as fields
 from erp_germany import identity_rules as rules
@@ -129,8 +129,23 @@ def _officers(company: str) -> list[dict]:
 	return _without_private(_tables(_company(company))["officers"])
 
 
+def _range(from_date, to_date) -> tuple[datetime.date, datetime.date]:
+	start, end = _day(from_date), _day(to_date)
+	if end < start:
+		frappe.throw(
+			_("The range ends on {0}, before it starts on {1}.").format(end, start), frappe.ValidationError
+		)
+	return start, end
+
+
 def officers(company: str, on, roles: list[str] | None = None) -> list[dict]:
 	return rules.officers_on(_officers(company), _day(on), roles)
+
+
+def officers_between(company: str, from_date, to_date, roles: list[str] | None = None) -> list[dict]:
+	"""The officers in office on at least one day from from_date to to_date, both included, by their first day."""
+	start, end = _range(from_date, to_date)
+	return rules.officers_between(_officers(company), start, end, roles)
 
 
 def managing_directors(company: str, on) -> list[dict]:
@@ -147,6 +162,20 @@ def establishments(company: str, on, ignore_permissions: bool = False) -> list[d
 	day = _day(on)
 	_require_private(ignore_permissions)
 	return rules.valid_on(_tables(_company(company))["establishments"], day, rules.TERM)
+
+
+def shareholders_between(company: str, from_date, to_date, ignore_permissions: bool = False) -> list[dict]:
+	"""The shareholders on at least one day from from_date to to_date, both included, by their first day."""
+	start, end = _range(from_date, to_date)
+	_require_private(ignore_permissions)
+	return rules.rows_between(_tables(_company(company))["shareholders"], start, end)
+
+
+def establishments_between(company: str, from_date, to_date, ignore_permissions: bool = False) -> list[dict]:
+	"""The establishments on at least one day from from_date to to_date, both included, by their first day."""
+	start, end = _range(from_date, to_date)
+	_require_private(ignore_permissions)
+	return rules.rows_between(_tables(_company(company))["establishments"], start, end)
 
 
 def _registration(company: str, kind: str, on, scope: str | None) -> dict | None:
@@ -176,12 +205,137 @@ def tax_regime(company: str, on) -> dict | None:
 def tax_regimes(company: str, from_date, to_date) -> list[dict]:
 	"""The tax regime rows that cover any day from from_date to to_date, both included, by their first day; a day that
 	no row covers is unknown. identity_rules.regime_on(rows, day) gives the row of each day, or None."""
-	start, end = _day(from_date), _day(to_date)
-	if end < start:
-		frappe.throw(
-			_("The range ends on {0}, before it starts on {1}.").format(end, start), frappe.ValidationError
-		)
+	start, end = _range(from_date, to_date)
 	return rules.regimes_between(_tables(_company(company))["tax_regimes"], start, end)
+
+
+class TaxRegimeRefused(frappe.ValidationError):
+	"""A fact record_tax_regime does not record; code says why: tax_regime.nothing, .range, .value, .unknown_days or
+	.company_not_saved (the record was fine, the company cannot be saved as it is)."""
+
+	def __init__(self, code: str, message: str):
+		super().__init__(message)
+		self.code = code
+
+
+REGIME_MESSAGES = {
+	"tax_regime.nothing": "Name at least one of small business, VAT taxation and permanent extension to record.",
+	"tax_regime.range": "The range ends on {0}, before it starts on {1}.",
+	"tax_regime.value": "{0} is no VAT taxation; use Agreed Consideration or Received Consideration.",
+	"tax_regime.unknown_days": "The company states no tax regime for the days from {0}. Enter the tax regime of those days on the company first, under Legal and Tax.",
+	"tax_regime.company_not_saved": "The company cannot be saved as it is, so the tax regime was not recorded: {0}",
+}
+SAVEPOINT = "erp_germany_record_tax_regime"
+
+
+def _regime_value(value) -> str:
+	if value is None:
+		return _("no row")
+	if isinstance(value, bool):
+		return _("Yes") if value else _("No")
+	return _(value) if value else _("not stated")
+
+
+def _change_text(change: rules.RegimeChange) -> str:
+	label = _(frappe.get_meta("Company Tax Regime").get_label(change.attribute))
+	until = formatdate(change.to_date) if change.to_date else _("open end")
+	return _("{0} from {1} to {2}: {3} instead of {4}").format(
+		label, formatdate(change.from_date), until, _regime_value(change.new), _regime_value(change.old)
+	)
+
+
+def _apply(doc, planned: list[dict]) -> None:
+	existing = {row.name: row for row in doc.get("tax_regimes") or []}
+	kept = {row["name"] for row in planned if row.get("name")}
+	for name, row in existing.items():
+		if name not in kept:
+			doc.remove(row)
+	for row in planned:
+		values_of_row = {key: value for key, value in row.items() if key != "name"}
+		if row.get("name"):
+			existing[row["name"]].update(values_of_row)
+		else:
+			doc.append("tax_regimes", values_of_row)
+	doc.tax_regimes.sort(key=lambda row: getdate(row.from_date))
+	for index, row in enumerate(doc.tax_regimes, start=1):
+		row.idx = index
+
+
+def record_tax_regime(
+	company: str,
+	from_date,
+	to_date=None,
+	*,
+	reason: str,
+	small_business: bool | None = None,
+	vat_taxation: str | None = None,
+	permanent_extension: bool | None = None,
+	ignore_permissions: bool = False,
+) -> dict:
+	"""The one way for another app to write the identity: record that the attributes it names hold from from_date to
+	to_date (none: from from_date on), over whatever the rows stated for those days (identity_rules.record_regime), and
+	save the company with all its checks. reason names the fact, such as the filing and its date; it goes with every
+	changed stretch into a comment on the company. The caller needs the right to write the company unless it passes
+	ignore_permissions=True and answers for the record itself. A refused record raises TaxRegimeRefused with its code;
+	a failed save is rolled back to a savepoint, so the caller's own work in the transaction stays. Returns whether
+	anything changed, the changed stretches and the rows that cover the range afterwards."""
+	if not (reason or "").strip():
+		raise ValueError(
+			"record_tax_regime needs the reason: the fact it records, such as the filing and its date"
+		)
+	doc = _company(company)
+	if not ignore_permissions:
+		doc.check_permission("write")
+	start = _day(from_date)
+	end = _day(to_date) if to_date not in (None, "") else None
+	rows = [{**_plain(row, "tax_regimes"), "name": row.name} for row in doc.get("tax_regimes") or []]
+	values = {
+		"small_business": small_business,
+		"vat_taxation": vat_taxation,
+		"permanent_extension": permanent_extension,
+	}
+	try:
+		planned, changes = rules.record_regime(rows, start, end, values)
+	except rules.RegimeRefused as refused:
+		raise _refusal(refused.code, *refused.args_of_message) from None
+	if changes:
+		messages = len(frappe.local.message_log)
+		frappe.db.savepoint(SAVEPOINT)
+		try:
+			_apply(doc, planned)
+			doc.save(ignore_permissions=ignore_permissions)
+		except frappe.ValidationError as error:
+			frappe.db.rollback(save_point=SAVEPOINT)
+			del frappe.local.message_log[messages:]
+			raise _refusal("tax_regime.company_not_saved", strip_html(str(error))) from None
+		doc.add_comment(
+			"Comment",
+			"<br>".join(
+				[
+					escape_html(reason.strip()),
+					*(escape_html(_change_text(change)) for change in changes),
+				]
+			),
+		)
+		frappe.db.release_savepoint(SAVEPOINT)
+	return {
+		"changed": bool(changes),
+		"changes": [
+			{
+				"from_date": change.from_date,
+				"to_date": change.to_date,
+				"attribute": change.attribute,
+				"old": change.old,
+				"new": change.new,
+			}
+			for change in changes
+		],
+		"rows": rules.regimes_between(_tables(doc)["tax_regimes"], start, end),
+	}
+
+
+def _refusal(code: str, *args) -> TaxRegimeRefused:
+	return TaxRegimeRefused(code, _(REGIME_MESSAGES[code]).format(*(_(str(arg)) for arg in args)))
 
 
 def is_small_business(company: str, on) -> bool | None:

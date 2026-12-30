@@ -98,6 +98,7 @@ ROW_FIELDS = {
 		"officer_name",
 		"officer_kind",
 		"role",
+		"officer_title",
 		"representation",
 		"is_shareholder",
 		"signs_annual_accounts",

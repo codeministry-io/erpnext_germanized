@@ -2,7 +2,10 @@
 the particulars for business letters and the fields on Company. Every date is fixed; nothing depends on today."""
 
 import itertools
-from datetime import date
+import random
+from datetime import date, timedelta
+
+import pytest
 
 from erp_germany import identity_fields as fields
 from erp_germany import identity_rules as rules
@@ -526,3 +529,300 @@ class TestCompanyFields:
 			*fields.TABLES,
 		):
 			assert fieldname in own
+
+
+def regime(start, end=None, small=False, taxation=fields.AGREED, extension=False, name=None) -> dict:
+	row = {
+		"from_date": start,
+		"to_date": end,
+		"small_business": small,
+		"vat_taxation": taxation,
+		"permanent_extension": extension,
+	}
+	if name:
+		row["name"] = name
+	return row
+
+
+def spans(rows) -> list[tuple]:
+	return [
+		(row["from_date"], row["to_date"], row["permanent_extension"], row["vat_taxation"], row.get("name"))
+		for row in rows
+	]
+
+
+class TestRanges:
+	def test_officers_of_a_range_by_their_first_day_and_role(self):
+		rows = [
+			officer("B", start=D(2026, 7, 1)),
+			officer("A", end=D(2026, 1, 31)),
+			{**officer("C"), "role": fields.SUPERVISORY_CHAIR},
+		]
+		found = rules.officers_between(rows, D(2026, 1, 1), D(2026, 12, 31))
+		assert [row["officer_name"] for row in found] == ["A", "C", "B"]
+		directors = rules.officers_between(rows, D(2026, 2, 1), D(2026, 12, 31), [fields.MANAGING_DIRECTOR])
+		assert [row["officer_name"] for row in directors] == ["B"]
+
+	def test_rows_of_an_open_range(self):
+		rows = [officer("A", end=D(2026, 1, 31)), officer("B", start=D(2030, 1, 1))]
+		assert [row["officer_name"] for row in rules.rows_between(rows, D(2026, 2, 1), None)] == ["B"]
+
+
+class TestRecordRegime:
+	def test_a_fact_from_a_day_splits_the_row_that_covers_it(self):
+		rows = [regime(D(2026, 1, 1), name="r1")]
+		found, changes = rules.record_regime(rows, D(2027, 1, 1), None, {"permanent_extension": True})
+		assert spans(found) == [
+			(D(2026, 1, 1), D(2026, 12, 31), False, fields.AGREED, "r1"),
+			(D(2027, 1, 1), None, True, fields.AGREED, None),
+		]
+		assert changes == [rules.RegimeChange(D(2027, 1, 1), None, "permanent_extension", False, True)]
+		assert rows == [regime(D(2026, 1, 1), name="r1")]
+
+	def test_a_fact_for_a_stretch_keeps_the_days_after_it(self):
+		rows = [regime(D(2026, 1, 1), name="r1")]
+		found, _ = rules.record_regime(rows, D(2026, 3, 1), D(2026, 6, 30), {"permanent_extension": True})
+		assert spans(found) == [
+			(D(2026, 1, 1), D(2026, 2, 28), False, fields.AGREED, "r1"),
+			(D(2026, 3, 1), D(2026, 6, 30), True, fields.AGREED, None),
+			(D(2026, 7, 1), None, False, fields.AGREED, None),
+		]
+
+	def test_rows_per_calendar_year_take_the_fact_for_the_year(self):
+		rows = [
+			regime(D(2026, 1, 1), D(2026, 12, 31), name="y2026"),
+			regime(D(2027, 1, 1), D(2027, 12, 31), name="y2027"),
+		]
+		found, changes = rules.record_regime(
+			rows, D(2027, 1, 1), D(2027, 12, 31), {"permanent_extension": True}
+		)
+		assert spans(found) == [
+			(D(2026, 1, 1), D(2026, 12, 31), False, fields.AGREED, "y2026"),
+			(D(2027, 1, 1), D(2027, 12, 31), True, fields.AGREED, "y2027"),
+		]
+		assert changes == [
+			rules.RegimeChange(D(2027, 1, 1), D(2027, 12, 31), "permanent_extension", False, True)
+		]
+
+	def test_rows_per_calendar_year_refuse_an_open_end_beyond_the_last_year(self):
+		rows = [regime(D(2026, 1, 1), D(2026, 12, 31), name="y2026")]
+		with pytest.raises(rules.RegimeRefused) as refused:
+			rules.record_regime(rows, D(2026, 1, 1), None, {"permanent_extension": True})
+		assert (refused.value.code, refused.value.args_of_message) == (
+			"tax_regime.unknown_days",
+			(D(2027, 1, 1),),
+		)
+
+	def test_a_row_that_starts_on_the_day_takes_the_fact(self):
+		rows = [regime(D(2026, 1, 1), D(2026, 12, 31), name="r1"), regime(D(2027, 1, 1), name="r2")]
+		found, changes = rules.record_regime(rows, D(2027, 1, 1), None, {"permanent_extension": True})
+		assert spans(found)[1] == (D(2027, 1, 1), None, True, fields.AGREED, "r2")
+		assert [change.from_date for change in changes] == [D(2027, 1, 1)]
+
+	def test_false_over_true_revokes_an_extension(self):
+		rows = [regime(D(2027, 1, 1), extension=True, name="r1")]
+		found, changes = rules.record_regime(rows, D(2027, 7, 1), None, {"permanent_extension": False})
+		assert spans(found) == [
+			(D(2027, 1, 1), D(2027, 6, 30), True, fields.AGREED, "r1"),
+			(D(2027, 7, 1), None, False, fields.AGREED, None),
+		]
+		assert changes == [rules.RegimeChange(D(2027, 7, 1), None, "permanent_extension", True, False)]
+
+	def test_a_later_row_takes_the_fact_too(self):
+		rows = [regime(D(2026, 1, 1), D(2026, 12, 31), name="r1"), regime(D(2027, 1, 1), name="r2")]
+		found, changes = rules.record_regime(rows, D(2026, 6, 1), None, {"vat_taxation": fields.RECEIVED})
+		assert [row["vat_taxation"] for row in found] == [fields.AGREED, fields.RECEIVED, fields.RECEIVED]
+		assert [(change.from_date, change.to_date) for change in changes] == [
+			(D(2026, 6, 1), D(2026, 12, 31)),
+			(D(2027, 1, 1), None),
+		]
+
+	def test_an_empty_vat_taxation_is_filled(self):
+		rows = [regime(D(2026, 1, 1), D(2026, 12, 31), taxation="", name="r1")]
+		found, changes = rules.record_regime(
+			rows, D(2026, 1, 1), D(2026, 12, 31), {"vat_taxation": fields.RECEIVED}
+		)
+		assert spans(found) == [(D(2026, 1, 1), D(2026, 12, 31), False, fields.RECEIVED, "r1")]
+		assert changes == [
+			rules.RegimeChange(D(2026, 1, 1), D(2026, 12, 31), "vat_taxation", "", fields.RECEIVED)
+		]
+
+	def test_what_is_already_recorded_changes_nothing(self):
+		rows = [regime(D(2026, 1, 1), extension=True, name="r1")]
+		found, changes = rules.record_regime(rows, D(2027, 1, 1), None, {"permanent_extension": 1})
+		assert changes == []
+		assert found == rows and found[0] is not rows[0]
+
+	def test_days_without_a_row_need_all_three_attributes(self):
+		rows = [regime(D(2026, 1, 1), D(2026, 12, 31), name="r1")]
+		every = {"small_business": False, "vat_taxation": fields.AGREED, "permanent_extension": True}
+		found, changes = rules.record_regime(rows, D(2026, 6, 1), None, every)
+		assert spans(found) == [
+			(D(2026, 1, 1), D(2026, 5, 31), False, fields.AGREED, "r1"),
+			(D(2026, 6, 1), None, True, fields.AGREED, None),
+		]
+		assert rules.RegimeChange(D(2027, 1, 1), None, "small_business", None, False) in changes
+
+	def test_a_gap_between_rows_gets_a_row_of_its_own(self):
+		rows = [
+			regime(D(2026, 1, 1), D(2026, 3, 31), name="r1"),
+			regime(D(2026, 7, 1), D(2026, 12, 31), name="r2"),
+		]
+		every = {"small_business": True, "vat_taxation": fields.AGREED, "permanent_extension": False}
+		found, _ = rules.record_regime(rows, D(2026, 5, 1), D(2026, 5, 31), every)
+		assert [(row["from_date"], row["to_date"], row["small_business"]) for row in found] == [
+			(D(2026, 1, 1), D(2026, 3, 31), False),
+			(D(2026, 5, 1), D(2026, 5, 31), True),
+			(D(2026, 7, 1), D(2026, 12, 31), False),
+		]
+		found, _ = rules.record_regime([], D(2026, 1, 1), None, every)
+		assert [(row["from_date"], row["to_date"]) for row in found] == [(D(2026, 1, 1), None)]
+
+	def test_a_new_row_never_swallows_a_row_the_user_entered(self):
+		rows = [regime(D(2026, 1, 1), D(2026, 6, 30), extension=True, name="r1")]
+		every = {"small_business": False, "vat_taxation": fields.AGREED, "permanent_extension": True}
+		found, _ = rules.record_regime(rows, D(2026, 7, 1), D(2026, 12, 31), every)
+		assert spans(found) == [
+			(D(2026, 1, 1), D(2026, 6, 30), True, fields.AGREED, "r1"),
+			(D(2026, 7, 1), D(2026, 12, 31), True, fields.AGREED, None),
+		]
+
+	def test_pieces_the_record_made_join_again(self):
+		rows = [regime(D(2026, 1, 1), name="r1"), regime(D(2025, 1, 1), D(2025, 12, 31), name="r0")]
+		found, changes = rules.record_regime(
+			rows, D(2025, 7, 1), D(2026, 6, 30), {"permanent_extension": False}
+		)
+		assert changes == []
+		found, changes = rules.record_regime(
+			[
+				regime(D(2025, 1, 1), D(2025, 12, 31), extension=True, name="r0"),
+				regime(D(2026, 1, 1), name="r1"),
+			],
+			D(2025, 7, 1),
+			D(2026, 6, 30),
+			{"permanent_extension": False},
+		)
+		assert spans(found) == [
+			(D(2025, 1, 1), D(2025, 6, 30), True, fields.AGREED, "r0"),
+			(D(2025, 7, 1), None, False, fields.AGREED, None),
+		]
+		assert len(changes) == 1
+
+	@pytest.mark.parametrize(
+		("start", "end", "values", "code"),
+		[
+			(D(2026, 1, 1), None, {}, "tax_regime.nothing"),
+			(D(2026, 1, 1), None, {"permanent_extension": None}, "tax_regime.nothing"),
+			(D(2026, 2, 1), D(2026, 1, 1), {"permanent_extension": True}, "tax_regime.range"),
+			(D(2026, 1, 1), None, {"vat_taxation": "Soll"}, "tax_regime.value"),
+		],
+	)
+	def test_refused_records(self, start, end, values, code):
+		with pytest.raises(rules.RegimeRefused) as refused:
+			rules.record_regime([regime(D(2026, 1, 1))], start, end, values)
+		assert refused.value.code == code
+
+	def test_an_unknown_attribute_is_a_programming_error(self):
+		with pytest.raises(ValueError, match="no attribute"):
+			rules.record_regime([regime(D(2026, 1, 1))], D(2026, 1, 1), None, {"tax_office": "x"})
+
+
+WINDOW = [D(2026, 1, 1) + timedelta(days=offset) for offset in range(40)]
+
+
+def random_rows(rng: random.Random) -> list[dict]:
+	"""Rows that never overlap over the window, with gaps, closed and open ends and random values."""
+	rows, day = [], WINDOW[0] - timedelta(days=rng.randint(0, 3))
+	while day <= WINDOW[-1]:
+		day += timedelta(days=rng.choice((0, 0, 0, 2)))
+		length = rng.randint(1, 12)
+		end = None if rng.random() < 0.15 else day + timedelta(days=length - 1)
+		rows.append(
+			regime(
+				day,
+				end,
+				small=rng.random() < 0.5,
+				taxation=rng.choice((fields.AGREED, fields.RECEIVED, "")),
+				extension=rng.random() < 0.5,
+				name=f"r{len(rows)}",
+			)
+		)
+		if end is None:
+			break
+		day = end + timedelta(days=1)
+	rng.shuffle(rows)
+	return rows
+
+
+def by_day(rows) -> dict:
+	"""The attributes of the regime on each day of the window, None where no row covers it."""
+	return {
+		day: (
+			{name: found[name] for name in rules.REGIME_ATTRIBUTES}
+			if (found := rules.regime_on(rows, day))
+			else None
+		)
+		for day in WINDOW
+	}
+
+
+class TestRecordRegimeProperties:
+	def test_invariants_over_random_cases(self):
+		rng = random.Random(20261230)  # noqa: S311
+		refused = recorded = 0
+		for _case in range(3000):
+			rows = random_rows(rng)
+			start = rng.choice(WINDOW)
+			end = None if rng.random() < 0.3 else start + timedelta(days=rng.randint(0, 15))
+			names = rng.sample(rules.REGIME_ATTRIBUTES, rng.randint(1, 3))
+			values = {
+				name: rng.choice((fields.AGREED, fields.RECEIVED))
+				if name == "vat_taxation"
+				else rng.random() < 0.5
+				for name in names
+			}
+			before = by_day(rows)
+			try:
+				found, changes = rules.record_regime(rows, start, end, values)
+			except rules.RegimeRefused as error:
+				assert error.code == "tax_regime.unknown_days"
+				assert (
+					len(names) < 3
+					and any(
+						before[day] is None for day in WINDOW if day >= start and (end is None or day <= end)
+					)
+				) or error.args_of_message[0] > WINDOW[-1]
+				refused += 1
+				continue
+			recorded += 1
+			ordered = sorted(found, key=lambda row: row["from_date"])
+			for first, second in itertools.pairwise(ordered):
+				assert first["to_date"] is not None and first["to_date"] < second["from_date"]
+			after = by_day(found)
+			for day in WINDOW:
+				inside = day >= start and (end is None or day <= end)
+				if not inside:
+					assert after[day] == before[day]
+					continue
+				assert after[day] is not None
+				for name in rules.REGIME_ATTRIBUTES:
+					expected = values[name] if name in values else before[day][name]
+					assert after[day][name] == expected
+				changed = {
+					change.attribute: (change.old, change.new)
+					for change in changes
+					if change.from_date <= day and (change.to_date is None or day <= change.to_date)
+				}
+				for name in values:
+					old = before[day][name] if before[day] else None
+					assert changed.get(name) == ((old, values[name]) if old != values[name] else None)
+			kept = {row["name"]: row for row in found if row.get("name")}
+			for row in rows:
+				outside = (row["to_date"] is not None and row["to_date"] < start) or (
+					end is not None and row["from_date"] > end
+				)
+				if outside:
+					assert kept[row["name"]] == row
+			again, more = rules.record_regime(found, start, end, values)
+			assert more == [] and again == found
+		assert refused > 100 and recorded > 1000
