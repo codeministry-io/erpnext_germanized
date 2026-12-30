@@ -403,9 +403,20 @@ Für Steuermeldungen gilt der [Haftungsausschluss von Steuerbote](https://github
 
 ## ERP-Germany
 
-- **Repository:** dieses, Ordner [`erp_germany/`](../erp_germany), Lizenz Apache-2.0 wie das Repository
+- **Repository:** dieses; das Repository ist die App, mit `pyproject.toml` im Wurzelverzeichnis und dem Paket [`erp_germany/`](../erp_germany), Lizenz Apache-2.0 wie das Repository
 - **Name in bench:** `erp_germany`, Titel „ERP-Germany“, Herausgeber encircle360 GmbH
 - **Version:** folgt dem Release des Images, `16.61.0.29` für `v16.61.0-29`, siehe [Versionierung](versionierung.md#die-app-erp_germany)
+
+**Auf einer eigenen Bench installieren.** Im Image ist die App schon. Auf einer eigenen Bench mit Frappe und ERPNext 16 holt man sie wie jede App aus ihrem Repository und installiert sie auf der Site:
+
+```bash
+bench get-app https://github.com/encircle360-oss/erp-germany
+bench --site <site> install-app erp_germany
+```
+
+Mit `--branch <tag>`, etwa `--branch v16.64.1-4`, holt `bench get-app` den Stand eines Releases. bench legt die App unter dem Namen aus ihrer `pyproject.toml` ab, also unter `apps/erp_germany`, obwohl das Repository `erp-germany` heißt. Die Werkzeuge, Tests und die Dokumentation des Repositories kommen dabei mit in den Ordner der App, ohne dass bench sie braucht. Der Site-Test des Images prüft genau das bei jedem Build: Auf einer Bench ohne die App holt `bench get-app` sie aus dem Repository, und eine Site mit ERPNext installiert sie.
+
+**Andere Apps, die die App brauchen.** Eine App der Familie, die `erp_germany` voraussetzt, schreibt in ihre `hooks.py` `required_apps = ["erp_germany"]`, mit dem Namen der App, nicht dem des Repositories. Beim Installieren auf einer Site installiert Frappe dann zuerst `erp_germany`, wenn die App auf der Bench ist. Holen muss man sie aber selbst, vor der anderen App, denn bench sucht einen bloßen Namen nur unter den beiden GitHub-Organisationen `frappe` und `erpnext`; auch `bench get-app --resolve-deps` findet sie deshalb nicht. Die Anleitung der anderen App nennt also zuerst `bench get-app https://github.com/encircle360-oss/erp-germany`.
 
 Die App zeigt in ERPNext, dass die Site mit ERP-Germany läuft. Sie bringt den Arbeitsbereich „ERP-Germany“ mit, einen Eintrag in der Leiste von ERPNext mit dem Logo des Projekts und eine Seitenleiste, die zu diesem Arbeitsbereich führt. Der Arbeitsbereich zeigt von oben nach unten:
 

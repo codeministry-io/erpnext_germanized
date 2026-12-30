@@ -12,27 +12,27 @@ erp-germany/                   Repository
 ├── image/                     Dateien, die das Image aus diesem Repository übernimmt
 │   └── erp-germany-entrypoint.sh
 │                              Startskript nach dem Entrypoint von frappe_docker, betreibt den Flow-Server
-├── erp_germany/               die App erp_germany, die das Image aus dem Build-Kontext installiert
-│   ├── pyproject.toml         Paketdaten der App für pip und bench
-│   └── erp_germany/           Paket der App: hooks.py, Arbeitsbereich, Seitenleiste, Eintrag in der Leiste
-│       │                      (dock/), Blöcke (fixtures/), Bilder und Symbole (public/), translations/de.csv
-│       ├── about.py, overview.py, image.py
-│       │                      die beiden Blöcke und die Version des Images, ohne Frappe testbar
-│       ├── about_block.py, overview_block.py
-│       │                      die Endpunkte, die die Blöcke im Desk holen
-│       ├── tax_ids.py, periods.py, identity_fields.py, identity_rules.py, legal_block.py, einvoice_seller.py
-│       │                      Identität des Unternehmens ohne Frappe: Steuerkennzeichen nach ELSTER, Zeiträume,
-│       │                      Felder am Unternehmen, Prüfungen, Pflichtangaben, Verkäufer in der E-Rechnung
-│       ├── identity.py, einvoice.py
-│       │                      Prüfung beim Speichern, Funktionen für andere Apps, Hook für die E-Rechnung
-│       ├── numbering_rules.py, numbering.py
-│       │                      Nummernkreise je Unternehmen, ohne und mit Frappe
-│       ├── baseline_items.py, baseline.py
-│       │                      Deutsche Grundeinstellungen: Punkte und geplante Änderungen, Vorschau und Anwenden
-│       ├── erp_germany/doctype/
-│       │                      die Kindtabellen der Identität am Unternehmen, Einstellungen Nummernkreise, Grundeinstellungen
-│       └── tests/site_checks.py, tests/site_identity.py, tests/site_numbering.py, tests/site_register.py,
-│                              tests/site_baseline.py
+├── erp_germany/               Paket der App erp_germany (das Repository ist die App, siehe pyproject.toml):
+│   │                          hooks.py, Arbeitsbereich, Seitenleiste, Eintrag in der Leiste (dock/), Blöcke
+│   │                          (fixtures/), Bilder und Symbole (public/), translations/de.csv
+│   ├── about.py, overview.py, image.py
+│   │                          die beiden Blöcke und die Version des Images, ohne Frappe testbar
+│   ├── about_block.py, overview_block.py
+│   │                          die Endpunkte, die die Blöcke im Desk holen
+│   ├── tax_ids.py, periods.py, identity_fields.py, identity_rules.py, legal_block.py, einvoice_seller.py
+│   │                          Identität des Unternehmens ohne Frappe: Steuerkennzeichen nach ELSTER, Zeiträume,
+│   │                          Felder am Unternehmen, Prüfungen, Pflichtangaben, Verkäufer in der E-Rechnung
+│   ├── identity.py, einvoice.py
+│   │                          Prüfung beim Speichern, Funktionen für andere Apps, Hook für die E-Rechnung
+│   ├── numbering_rules.py, numbering.py
+│   │                          Nummernkreise je Unternehmen, ohne und mit Frappe
+│   ├── baseline_items.py, baseline.py
+│   │                          Deutsche Grundeinstellungen: Punkte und geplante Änderungen, Vorschau und Anwenden
+│   ├── erp_germany/doctype/
+│   │                          das Modul ERP-Germany: Kindtabellen der Identität am Unternehmen, Einstellungen
+│   │                          Nummernkreise, Grundeinstellungen
+│   └── tests/site_checks.py, tests/site_identity.py, tests/site_numbering.py, tests/site_register.py,
+│                              tests/site_baseline.py, tests/site_einvoice.py
 │                              Prüfungen auf einer Site, die der Site-Test aufruft
 ├── erp_germany_tools/         Werkzeuge in Python, nur Standardbibliothek, python -m erp_germany_tools
 │   ├── apps.py                apps.json lesen und gegen die Regeln des Images prüfen
@@ -62,11 +62,12 @@ erp-germany/                   Repository
 ├── .github/PULL_REQUEST_TEMPLATE.md
 │                              Vorlage für Pull Requests
 ├── .pre-commit-config.yaml    Hooks für pre-commit
-├── pyproject.toml             Paketdaten der Werkzeuge, Einstellungen für ruff, pytest und coverage
+├── pyproject.toml             Paketdaten der App erp_germany für pip und bench, Einstellungen für ruff, pytest
+│                              und coverage
 └── requirements-dev.txt       Entwicklungswerkzeuge, exakt gepinnt
 ```
 
-Die Werkzeuge unter `erp_germany_tools/` kommen nicht ins Image. Sie prüfen das Rezept, leiten die Tags ab und heben Versionen an. Die App unter `erp_germany/` kommt ins Image, siehe [Architektur](architektur.md#die-app-erp_germany); sie ist die einzige Frappe-App dieses Repositories und hängt nicht von den Werkzeugen ab.
+Die Werkzeuge unter `erp_germany_tools/` kommen nicht ins Image. Sie prüfen das Rezept, leiten die Tags ab und heben Versionen an; ein eigenes Paket sind sie nicht, sie laufen aus dem Wurzelverzeichnis. Die App, also `pyproject.toml` und das Paket `erp_germany/`, kommt ins Image, siehe [Architektur](architektur.md#die-app-erp_germany); sie ist die einzige Frappe-App dieses Repositories und hängt nicht von den Werkzeugen ab.
 
 ## Einrichtung
 
@@ -120,7 +121,7 @@ Regeln für `apps.json`, die `validate` prüft:
 - jede App hat dieselbe Hauptversion wie Frappe, außer den Apps in `INDEPENDENTLY_VERSIONED` in `erp_germany_tools/apps.py`, Steuerbote, Briefbote, Bankbote, Automatisierungsbote und Insights; ein Fork zählt mit der Hauptversion des Releases, auf dem er aufsetzt,
 - die Apps in `OWN_APPS` in `erp_germany_tools/apps.py`, Steuerbote, Briefbote, Bankbote und Automatisierungsbote, stehen nach allen anderen, denn das Image baut sie nach ihnen in eigene Schichten, siehe [Architektur](architektur.md#schichten-des-images).
 
-Die Tabelle im README hat die Spalten `| App | Version | Zweck | Lizenz |`, zuerst eine Zeile für `[frappe](https://github.com/frappe/frappe)`, dann eine Zeile je App in der Reihenfolge von `apps.json` und zuletzt die Zeile der App `erp_germany`, die ihren Ordner verlinkt und die Version aus `erp_germany/erp_germany/__init__.py` nennt. In der Spalte App steht ein Link mit dem Namen des Repositories, in der Spalte Version das Tag. Die Zeile eines Forks verlinkt in der Spalte Zweck zusätzlich das Original oder eine Seite darin, etwa den Pull Request mit der Korrektur. `readme --write` ändert nur die Spalte Version; Zweck und Lizenz werden von Hand gepflegt.
+Die Tabelle im README hat die Spalten `| App | Version | Zweck | Lizenz |`, zuerst eine Zeile für `[frappe](https://github.com/frappe/frappe)`, dann eine Zeile je App in der Reihenfolge von `apps.json` und zuletzt die Zeile der App `erp_germany`, die ihr Paket verlinkt und die Version aus `erp_germany/__init__.py` nennt. In der Spalte App steht ein Link mit dem Namen des Repositories, in der Spalte Version das Tag. Die Zeile eines Forks verlinkt in der Spalte Zweck zusätzlich das Original oder eine Seite darin, etwa den Pull Request mit der Korrektur. `readme --write` ändert nur die Spalte Version; Zweck und Lizenz werden von Hand gepflegt.
 
 ## Tests
 
@@ -160,7 +161,7 @@ Kein bestehender Test wird abgeschwächt, übersprungen oder gelöscht, um grün
 
 `tests/site/run.sh IMAGE` prüft ein Image so, wie die CI es vor jeder Veröffentlichung tut:
 
-1. Die Apps im Image entsprechen `apps.json`, jede aus dem gepinnten Tag gebaut; zuletzt kommt die App `erp_germany` in der Version aus `erp_germany/erp_germany/__init__.py`.
+1. Die Apps im Image entsprechen `apps.json`, jede aus dem gepinnten Tag gebaut; zuletzt kommt die App `erp_germany` in der Version aus `erp_germany/__init__.py`.
 2. Ghostscript ist da, mit dem Profil `srgb.icc` für eu_einvoice.
 3. Die Python-Pakete im Image vertragen sich: `pip check` in der Umgebung `env` der Bench findet keine Anforderung, die ein installiertes Paket verletzt. bench installiert die Pakete jeder App über die der Apps davor, so dass eine spätere App ein Paket verschieben kann, das eine frühere festlegt; gegen Frappe verhindern das die Constraints des Builds, siehe [Architektur](architektur.md#appsjson-im-build). Die Version von sqlglot, das Frappe und Insights beide auf die Reihe 30.22 festlegen, steht im Log.
 4. MariaDB 11.8 und Redis starten aus `tests/site/compose.yaml`.
@@ -192,7 +193,7 @@ Ein Pull Request wird erst gemergt, wenn alle Jobs grün sind. Jeder Workflow li
 | Tests (`tests.yml`) | Pull Requests, Pushes auf `main`, von Hand | `ruff check`, `ruff format --check`, `pytest` mit 100 % Abdeckung, `python -m erp_germany_tools validate` und `python -m erp_germany_tools readme --check` |
 | Linters (`linters.yml`) | Pull Requests, Pushes auf `main`, von Hand | pre-commit auf allen Dateien, darin shellcheck für `build.sh`, `image/erp-germany-entrypoint.sh` und `tests/site/run.sh`; hadolint auf dem `Containerfile`; zizmor auf den Workflows und den Konfigurationen von Dependabot und pre-commit |
 | Security (`security.yml`) | Pull Requests, Pushes auf `main`, montags 04:17 UTC, von Hand | gitleaks über die ganze Git-Historie; `trivy config` über das Repository, wobei trivy nur das `Containerfile` erkennt und mit seinen Regeln für Dockerfiles prüft, Compose-Dateien und Workflows nicht (die Workflows prüft zizmor im Workflow Linters); wöchentlich und von Hand zusätzlich trivy über das veröffentlichte Image `latest`, je Plattform in einem eigenen Job und einer eigenen Kategorie von Code Scanning, `trivy-image-latest` für `linux/amd64` und `trivy-image-latest-arm64` für `linux/arm64`; hat `latest` kein Image für eine Plattform, wie die Releases bis 16.60.0-12 keines für `linux/arm64`, endet ihr Job mit einem Hinweis |
-| Image (`build.yml`) | Pull Requests und Pushes auf `main`, die `Containerfile`, `apps.json`, `build.sh`, `erp_germany/`, `erp_germany_tools/`, `image/`, `tests/site/`, `LICENSES/`, `.github/actions/` oder den Workflow selbst ändern; von Hand; als Teil von Release | je Plattform ein Lauf der Composite Action `.github/actions/build-and-test`, die das Image baut, den Site-Test ausführt und das Image mit trivy scannt, `linux/amd64` auf `ubuntu-latest` und `linux/arm64` auf `ubuntu-26.04-arm`: „Build and test“ für Pull Requests, Läufe von Hand und Forks, mit Rechten nur zum Hochladen des Scans, für `linux/amd64` danach mit der Prüfung der Schichten (siehe unten); für Pushes auf `main` und von Release-Tags „Build, test and push“, der danach Image per Digest, Cache und SBOM je Plattform schreibt, und „Publish the image“, der beide Images als ein Index unter den Tags veröffentlicht und die Herkunftsangabe für den Index und beide Images schreibt, auf `main` mit den Tags `main` und `main-<sha7>` |
+| Image (`build.yml`) | Pull Requests und Pushes auf `main`, die `Containerfile`, `apps.json`, `build.sh`, `erp_germany/`, `pyproject.toml`, `erp_germany_tools/`, `image/`, `tests/site/`, `LICENSES/`, `.github/actions/` oder den Workflow selbst ändern; von Hand; als Teil von Release | je Plattform ein Lauf der Composite Action `.github/actions/build-and-test`, die das Image baut, den Site-Test ausführt und das Image mit trivy scannt, `linux/amd64` auf `ubuntu-latest` und `linux/arm64` auf `ubuntu-26.04-arm`: „Build and test“ für Pull Requests, Läufe von Hand und Forks, mit Rechten nur zum Hochladen des Scans, für `linux/amd64` danach mit der Prüfung der Schichten (siehe unten); für Pushes auf `main` und von Release-Tags „Build, test and push“, der danach Image per Digest, Cache und SBOM je Plattform schreibt, und „Publish the image“, der beide Images als ein Index unter den Tags veröffentlicht und die Herkunftsangabe für den Index und beide Images schreibt, auf `main` mit den Tags `main` und `main-<sha7>` |
 | Release (`release.yml`) | Push eines Tags `v*` | `release-check`, dann Image wie oben mit den Tags des Releases, danach das GitHub-Release mit Release-Notes und je einer SBOM für `linux/amd64` und `linux/arm64` |
 | App versions (`versions.yml`) | montags 06:00 UTC, von Hand | hebt die Pins mit `bump --write` an und öffnet bei Änderungen einen Pull Request; danach schließt er die älteren Vorschläge aus Branches `update/apps-<JJJJMMTT>` und löscht ihre Branches, siehe [Versionierung](versionierung.md#release-prozess-für-maintainer) |
 

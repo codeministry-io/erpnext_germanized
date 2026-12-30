@@ -105,7 +105,7 @@ mapfile -t pinned < <(jq -r '.[] | "\(.url) \(.branch)"' "$apps_json")
 # which it fetched the apps.
 manifest=$(docker run --rm --quiet --entrypoint cat "$image" sites/apps.json)
 mapfile -t names < <(jq -r 'to_entries | sort_by(.value.idx) | .[].key' <<<"$manifest")
-# The app erp_germany comes from the folder of this repository, not from apps.json, after every other app.
+# The app erp_germany comes from this repository, which is the app, not from apps.json, after every other app.
 if [[ ${#names[@]} -ne $((${#pinned[@]} + 2)) || "${names[0]}" != frappe || "${names[-1]}" != erp_germany ]]; then
 	fail "the image has the apps ${names[*]}, apps.json lists ${#pinned[@]} apps besides frappe and erp_germany"
 fi

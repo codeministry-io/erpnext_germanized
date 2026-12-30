@@ -4,6 +4,10 @@ Alle nennenswerten Änderungen an ERP-Germany stehen in dieser Datei. Das Format
 
 ## Unveröffentlicht
 
+### Geändert
+
+- Das Repository ist jetzt selbst die App `erp_germany`: `pyproject.toml` im Wurzelverzeichnis, darunter das Paket `erp_germany/`. Damit lässt sie sich auf einer eigenen Bench mit `bench get-app https://github.com/encircle360-oss/erp-germany` holen (mit `--branch <tag>` den Stand eines Releases), und andere Apps können sie mit `required_apps = ["erp_germany"]` voraussetzen, nachdem sie geholt ist, siehe [Apps](docs/apps.md#erp-germany). Im Image liegt die App wie bisher unter `apps/erp_germany` mit `pyproject.toml` und dem Paket; Werkzeuge, Tests und Dokumentation kommen nicht hinein. Wer an diesem Repository arbeitet: Die Dateien der App liegen eine Ebene höher, das Paket direkt unter dem Wurzelverzeichnis; offene Branches nimmt Git beim Rebase mit, weil die Dateien mit `git mv` verschoben sind.
+
 ### Hinzugefügt
 
 - Die eigene USt-IdNr. als Zeile „VAT ID“ der steuerlichen Registrierungen, mit Zeitraum und der Prüfung der deutschen USt-IdNr.; sie hat Vorrang vor ERPNexts Feld `tax_id`, das in vielen deutschen Einrichtungen die Steuernummer hält und sonst weiter gilt. Sobald es eine solche Zeile gibt, entscheiden die Zeilen allein, auch vor ihrem ersten Tag. `vat_id(company, on)`, `tax_registration(kind="VAT ID")` und die Pflichtangaben geben dieselbe Antwort; in der E-Rechnung (BT-31) ersetzt sie die USt-IdNr., die eu_einvoice geschrieben hat, oder kommt dazu, wo es keine schrieb, außer bei nicht steuerbaren Zeilen (BR-O-02); nennen `tax_id` und eine Zeile zwei verschiedene USt-IdNrn., lehnt das Speichern ab.
