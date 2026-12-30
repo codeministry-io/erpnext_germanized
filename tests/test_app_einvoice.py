@@ -102,14 +102,11 @@ class TestWrite:
 			("FC", "97/815/08154"),
 		]
 
-	def test_the_vat_id_is_added_where_tax_id_holds_a_tax_number(self):
+	def test_a_vat_id_is_never_added(self):
 		einvoice = document(Registration("FC", "97/815/08154"))
 		einvoice_seller.write(einvoice, einvoice_seller.seller_legal(BLOCK))
 		registrations = einvoice.trade.agreement.seller.tax_registrations.children
-		assert [(item.id._scheme_id, item.id._text) for item in registrations] == [
-			("FC", "97/815/08154"),
-			("VA", "DE136695976"),
-		]
+		assert [(item.id._scheme_id, item.id._text) for item in registrations] == [("FC", "97/815/08154")]
 
 	def test_nothing_to_write(self):
 		einvoice = document()
@@ -129,7 +126,7 @@ class TestProfiles:
 		seller = einvoice.trade.agreement.seller
 		assert seller.description is None
 		assert seller.legal_organization.id == "HRB 12345"
-		assert len(seller.tax_registrations.children) == 2
+		assert len(seller.tax_registrations.children) == 1
 
 	def test_the_profiles_with_a_description(self):
 		for profile in ("EN 16931", "XRECHNUNG", "EXTENDED"):

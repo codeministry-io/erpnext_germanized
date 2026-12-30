@@ -1,7 +1,10 @@
 """The seller's legal data in real e-invoices, checked on a site at the end of the site test: eu_einvoice generates and
 validates an e-invoice of its own test invoice in every profile it offers, for a company with registered office,
 register entry and Steuernummer, and each XML carries BT-30 and BT-32 and, in the profiles that have it, BT-33. A
-profile that fails also without these data is reported as one eu_einvoice cannot generate for its test invoice.
+profile that fails also without these data is reported as one eu_einvoice cannot generate for its test invoice. The
+profile schemas do not check the business rules, so eu_einvoice's Schematron check runs on every XML: the legal data
+may add no failed rule to those the same invoice has without them. An invoice with a line not subject to VAT (category
+O) carries no VAT ID of the seller (BR-O-02).
 
 It builds the test invoice of eu_einvoice (eu_einvoice.tests.helpers) from the masters of its test scaffold on the
 records ERPNext's setup creates (groups, units, warehouse types) and a fiscal year; ERPNext's own test records, which the
@@ -133,6 +136,64 @@ def test_invoice():
 	return invoice
 
 
+def schematron_errors(xml: bytes, profile: str) -> list[str]:
+	"""The failed business rules of eu_einvoice's Schematron check for the profile; warnings left out."""
+	from eu_einvoice.schematron import get_validation_errors
+	from eu_einvoice.utils import EInvoiceProfile
+
+	errors, _warnings = get_validation_errors(xml.decode("utf-8"), EInvoiceProfile(profile))
+	return errors
+
+
+NOT_SUBJECT_TO_VAT = "ERP-Germany Not Subject to VAT"
+
+
+def not_subject_to_vat_category() -> str:
+	"""A Tax Category that eu_einvoice maps to the VAT category O (not subject to VAT), as its own tests map one."""
+	from eu_einvoice.european_e_invoice.einvoice import duty_tax_fee_category_codes
+
+	if not frappe.db.exists("Tax Category", NOT_SUBJECT_TO_VAT):
+		frappe.get_doc({"doctype": "Tax Category", "title": NOT_SUBJECT_TO_VAT}).insert(
+			ignore_permissions=True
+		)
+	code_list = duty_tax_fee_category_codes.code_lists[0]
+	if not frappe.db.exists("Code List", code_list):
+		frappe.get_doc(doctype="Code List", __newname=code_list, title=code_list).insert(
+			ignore_permissions=True
+		)
+	linked = frappe.db.exists(
+		"Dynamic Link",
+		{"parenttype": "Common Code", "link_doctype": "Tax Category", "link_name": NOT_SUBJECT_TO_VAT},
+	)
+	if not linked:
+		frappe.get_doc(
+			doctype="Common Code",
+			code_list=code_list,
+			title="O",
+			common_code="O",
+			applies_to=[{"link_doctype": "Tax Category", "link_name": NOT_SUBJECT_TO_VAT}],
+		).insert(ignore_permissions=True)
+	frappe.local.request_cache.clear()
+	return NOT_SUBJECT_TO_VAT
+
+
+def check_not_subject_to_vat(invoice) -> dict:
+	"""On an invoice with a line not subject to VAT, eu_einvoice leaves out the seller's VAT ID (BR-O-02), and the hook
+	must not add it back."""
+	invoice.tax_category = not_subject_to_vat_category()
+	try:
+		xml = generate(invoice, "EN 16931")
+	finally:
+		invoice.tax_category = None
+	seller = seller_of(xml)
+	expect(
+		all(scheme != "VA" for scheme, _value in seller["schemes"]), f"a category O invoice carries {seller}"
+	)
+	broken = [error for error in schematron_errors(xml, "EN 16931") if "BR-O-02" in error]
+	expect(not broken, f"a category O invoice breaks BR-O-02: {broken}")
+	return {"schemes": seller["schemes"]}
+
+
 def run() -> dict:
 	from eu_einvoice.tests.scaffold import COMPANY_NAME
 	from eu_einvoice.utils import EInvoiceProfile
@@ -140,7 +201,8 @@ def run() -> dict:
 	frappe.local.lang = "en"
 	invoice = test_invoice()
 	set_identity(COMPANY_NAME, IDENTITY)
-	results = {}
+	results: dict = {}
+	rules: dict = {}
 	for profile in (member.value for member in EInvoiceProfile):
 		try:
 			xml = generate(invoice, profile)
@@ -167,6 +229,17 @@ def run() -> dict:
 			)
 		else:
 			expect(not seller["description"], f"{profile} carries BT-33, which its schema lacks: {seller}")
+		with_data = schematron_errors(xml, profile)
+		set_identity(COMPANY_NAME, EMPTY)
+		try:
+			without_data = schematron_errors(generate(invoice, profile), profile)
+		finally:
+			set_identity(COMPANY_NAME, IDENTITY)
+		added = sorted(set(with_data) - set(without_data))
+		expect(not added, f"the seller's legal data break business rules of {profile}: {added}")
+		rules[profile] = {"failed": len(with_data), "failed without the legal data": len(without_data)}
 		results[profile] = "valid"
 	expect(results.get("EN 16931") == "valid", f"the e-invoices: {results}")
+	results["business rules"] = rules
+	results["not subject to VAT"] = check_not_subject_to_vat(invoice)
 	return results

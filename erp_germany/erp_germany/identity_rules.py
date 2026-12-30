@@ -258,20 +258,24 @@ def vat_id_rows(rows: Sequence[Row]) -> list[Row]:
 
 
 def vat_id_on(rows: Sequence[Row], tax_id: str | None, day: date) -> str:
-	"""The company's own VAT ID on the day: the VAT ID row of the tax registrations that holds on the day, else ERPNext's
-	field tax_id where it has the form of a VAT ID, else empty."""
-	row = registration_on(vat_id_rows(rows), fields.VAT_ID, day)
-	if row:
-		return row["number"].strip()
+	"""The company's own VAT ID on the day. Once the tax registrations hold a VAT ID row, the rows alone decide: the one
+	that holds on the day, else none, so a VAT ID is never printed before it was granted. Without any VAT ID row,
+	ERPNext's field tax_id where it has the form of a VAT ID, else empty."""
+	found = vat_id_rows(rows)
+	if found:
+		row = registration_on(found, fields.VAT_ID, day)
+		return row["number"].strip() if row else ""
 	value = (tax_id or "").strip()
 	return value if looks_like_vat_id(value) else ""
 
 
 def newest_vat_id(rows: Sequence[Row], tax_id: str | None) -> str:
-	"""The company's own VAT ID without a day: that of the VAT ID row that starts last, else tax_id as vat_id_on."""
-	found = [row for row in vat_id_rows(rows) if row.get("valid_from")]
+	"""The company's own VAT ID without a day: that of the VAT ID row that starts last; tax_id as in vat_id_on only
+	without any VAT ID row."""
+	found = vat_id_rows(rows)
 	if found:
-		return max(found, key=lambda row: row["valid_from"])["number"].strip()
+		dated = [row for row in found if row.get("valid_from")]
+		return max(dated, key=lambda row: row["valid_from"])["number"].strip() if dated else ""
 	value = (tax_id or "").strip()
 	return value if looks_like_vat_id(value) else ""
 

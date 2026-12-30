@@ -72,6 +72,7 @@ FUNCTIONS = (
 	"is_small_business",
 	"legal_block",
 	"record_tax_regime",
+	"may_read_private",
 )
 
 
@@ -341,6 +342,7 @@ def record_tax_regime(
 		planned, changes = rules.record_regime(rows, start, end, values)
 	except rules.RegimeRefused as refused:
 		raise _refusal(refused.code, *refused.args_of_message) from None
+	warnings: list[str] = []
 	if changes:
 		messages = len(frappe.local.message_log)
 		frappe.db.savepoint(SAVEPOINT)
@@ -351,6 +353,9 @@ def record_tax_regime(
 			frappe.db.rollback(save_point=SAVEPOINT)
 			del frappe.local.message_log[messages:]
 			raise _refusal("tax_regime.company_not_saved", strip_html(str(error))) from None
+		# Warnings of the save about other rows belong to the caller's result, not to its user's screen.
+		warnings = [_message_text(entry) for entry in frappe.local.message_log[messages:]]
+		del frappe.local.message_log[messages:]
 		doc.add_comment(
 			"Comment",
 			"<br>".join(
@@ -363,6 +368,7 @@ def record_tax_regime(
 		frappe.db.release_savepoint(SAVEPOINT)
 	return {
 		"changed": bool(changes),
+		"company_warnings": warnings,
 		"changes": [
 			{
 				"from_date": change.from_date,
@@ -375,6 +381,15 @@ def record_tax_regime(
 		],
 		"rows": rules.regimes_between(_tables(doc)["tax_regimes"], start, end),
 	}
+
+
+def _message_text(entry) -> str:
+	"""The text of an entry of Frappe's message log, which holds JSON or plain text."""
+	try:
+		message = frappe.parse_json(entry)
+	except ValueError:
+		message = entry
+	return strip_html(message.get("message", "") if isinstance(message, dict) else str(message))
 
 
 def _refusal(code: str, *args) -> TaxRegimeRefused:

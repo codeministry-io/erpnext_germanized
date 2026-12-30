@@ -813,12 +813,12 @@ def check_own_vat_id() -> dict:
 
 	rows = [
 		*IDENTITY["tax_registrations"],
-		{"kind": fields.VAT_ID, "number": "DE136695976", "valid_from": "2026-01-01"},
+		{"kind": fields.VAT_ID, "number": "DE136695976", "valid_from": "2026-03-01"},
 	]
 	reset(COMPANY, {**IDENTITY, "tax_id": "97/815/08154", "tax_registrations": rows})
 	try:
 		expect(identity.vat_id(COMPANY, "2026-05-01") == "DE136695976", "the VAT ID row is not the VAT ID")
-		expect(identity.vat_id(COMPANY, "2025-05-01") == "", "a day before the row has a VAT ID")
+		expect(identity.vat_id(COMPANY, "2026-02-28") == "", "a day before the row has a VAT ID")
 		found = identity.tax_registration(COMPANY, fields.VAT_ID, "2026-05-01")
 		expect(found == {"kind": fields.VAT_ID, "number": "DE136695976"}, f"tax_registration gives {found}")
 		expect(identity.legal_identity(COMPANY)["vat_id"] == "DE136695976", "legal_identity misses the row")
@@ -830,27 +830,47 @@ def check_own_vat_id() -> dict:
 			expect(identity.vat_id(COMPANY, "2026-05-01") == "DE136695976", f"{reader} gets no VAT ID")
 		finally:
 			frappe.set_user("Administrator")
-		document = Document()
-		registrations = document.trade.agreement.seller.tax_registrations
-		number = registrations.empty_element()
-		number.id = ("FC", "97/815/08154")
-		registrations.add(number)
-		invoice = frappe._dict(
-			company=COMPANY, posting_date="2026-07-01", language="de", einvoice_profile="EN 16931"
+
+		def seller_schemes(written: list[tuple[str, str]]) -> list[tuple[str, str]]:
+			"""The seller's registrations after the hook, starting from those eu_einvoice wrote."""
+			document = Document()
+			registrations = document.trade.agreement.seller.tax_registrations
+			for scheme, value in written:
+				item = registrations.empty_element()
+				item.id = (scheme, value)
+				registrations.add(item)
+			invoice = frappe._dict(
+				company=COMPANY, posting_date="2026-07-01", language="de", einvoice_profile="EN 16931"
+			)
+			einvoice.write_seller(invoice, "after_einvoice_generation", document)
+			ram = "{urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100}"
+			seller = document.trade.agreement.seller.to_etree()
+			return [
+				(node.get("schemeID"), node.text) for node in seller.iter(f"{ram}ID") if node.get("schemeID")
+			]
+
+		replaced = seller_schemes([("VA", "DE999999995")])
+		expect(
+			replaced == [("VA", "DE136695976"), ("FC", "97/815/08154")], f"the e-invoice carries {replaced}"
 		)
-		einvoice.write_seller(invoice, "after_einvoice_generation", document)
-		ram = "{urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100}"
-		seller = document.trade.agreement.seller.to_etree()
-		schemes = [
-			(node.get("schemeID"), node.text) for node in seller.iter(f"{ram}ID") if node.get("schemeID")
-		]
-		expect(("VA", "DE136695976") in schemes, f"the e-invoice carries {schemes}")
+		left_out = seller_schemes([("FC", "97/815/08154")])
+		expect(
+			left_out == [("FC", "97/815/08154")], f"the hook added a VAT ID eu_einvoice left out: {left_out}"
+		)
 		conflict = refused(frappe.get_doc("Company", COMPANY), lambda doc: doc.set("tax_id", "DE999999995"))
 		expect(
 			"DE999999995" in conflict and "DE136695976" in conflict,
 			f"two VAT IDs were refused with {conflict}",
 		)
-		return {"schemes": schemes, "conflict": conflict[:80]}
+		company = frappe.get_doc("Company", COMPANY)
+		company.tax_id = "DE136695976"
+		company.save(ignore_permissions=True)
+		expect(
+			identity.vat_id(COMPANY, "2026-02-28") == "", "tax_id gives a VAT ID before the row was granted"
+		)
+		february = identity.legal_block(COMPANY, "2026-02-28", lang="de")["lines"]
+		expect(not any("USt-IdNr." in line for line in february), f"February prints {february}")
+		return {"replaced": replaced, "left_out": left_out, "conflict": conflict[:80]}
 	finally:
 		reset(COMPANY, IDENTITY)
 

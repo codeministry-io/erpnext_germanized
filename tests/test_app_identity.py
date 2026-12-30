@@ -838,10 +838,15 @@ class TestOwnVatId:
 		assert rules.vat_id_on(rows, "97/815/08154", D(2026, 5, 1)) == "DE136695976"
 		assert rules.vat_id_on(rows, "DE999999995", D(2026, 5, 1)) == "DE136695976"
 
-	def test_tax_id_is_the_fallback_where_it_has_the_form_of_a_vat_id(self):
-		rows = [vat_row("DE136695976", start=D(2027, 1, 1))]
-		assert rules.vat_id_on(rows, "DE999999995", D(2026, 5, 1)) == "DE999999995"
-		assert rules.vat_id_on(rows, "97/815/08154", D(2026, 5, 1)) == ""
+	def test_once_a_vat_id_row_exists_the_rows_alone_decide(self):
+		rows = [vat_row("DE136695976", start=D(2026, 3, 1))]
+		assert rules.vat_id_on(rows, "DE136695976", D(2026, 2, 28)) == ""
+		assert rules.vat_id_on(rows, "DE136695976", D(2026, 3, 1)) == "DE136695976"
+		assert rules.newest_vat_id([vat_row("DE136695976", start=None)], "DE999999995") == ""
+
+	def test_tax_id_is_the_fallback_only_without_a_vat_id_row(self):
+		assert rules.vat_id_on([registration()], "DE999999995", D(2026, 5, 1)) == "DE999999995"
+		assert rules.vat_id_on([], "97/815/08154", D(2026, 5, 1)) == ""
 		assert rules.vat_id_on([vat_row("  ")], " ATU12345678 ", D(2026, 5, 1)) == "ATU12345678"
 
 	def test_without_a_day_the_row_that_starts_last(self):
