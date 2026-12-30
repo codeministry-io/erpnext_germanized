@@ -19,7 +19,11 @@ SIDEBAR = "ERP-Germany"
 MODULE = "ERP-Germany"
 READER = "erp-germany-reader@example.com"
 READER_ROLE = "ERP-Germany Reader"
-SIDEBAR_LINKS = [("Workspace", WORKSPACE), ("DocType", "Document Numbering Settings")]
+SIDEBAR_LINKS = [
+	("Workspace", WORKSPACE),
+	("DocType", "Document Numbering Settings"),
+	("DocType", "German Baseline"),
+]
 BLOCKS = {overview.BLOCK: overview_block.render, about.BLOCK: about_block.render}
 SYMBOL_ID = re.compile(r"<symbol\b[^>]*?\sid=\"([^\"]+)\"")
 

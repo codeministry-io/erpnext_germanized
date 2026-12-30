@@ -204,3 +204,55 @@ next number {0},nächste Nummer {0}
 "{0} document types added, each disabled until you enable it.","{0} Belegarten hinzugefügt, jede ausgeschaltet, bis Sie sie einschalten."
 "A new customer or supplier gets the next free number of its range as its ID, such as the usual debtor and creditor number ranges. Links show its name.","Ein neuer Kunde oder Lieferant bekommt die nächste freie Nummer seines Bereichs als ID, etwa aus den üblichen Nummernbereichen für Debitoren und Kreditoren. Verknüpfungen zeigen seinen Namen."
 Row {0}: the Document Naming Rule {1} names every {2} without a condition at priority {3} or above; disable it or give it a condition before numbering {2} here.,"Zeile {0}: Die Regel der Dokumentenbenennung {1} benennt jedes {2} ohne Bedingung mit Priorität {3} oder höher; bitte deaktivieren oder mit einer Bedingung versehen, bevor {2} hier nummeriert wird."
+"Accounts Settings keep every ledger entry: a cancelled voucher is reversed, not deleted, and deleting a voucher deletes no ledger entries.","Die Kontoeinstellungen behalten jede Buchung: Ein stornierter Beleg wird gegengebucht, nicht gelöscht, und das Löschen eines Belegs löscht keine Buchungen."
+Applied,Angewendet
+Apply,Anwenden
+Apply the settings switched on now?,Die eingeschalteten Einstellungen jetzt anwenden?
+Attachments of submitted vouchers cannot be deleted.,Anhänge gebuchter Belege lassen sich nicht löschen.
+Calendar years as fiscal years for the year of the day the preview shows and the next.,"Kalenderjahre als Geschäftsjahre für das Jahr des Tags, den die Vorschau zeigt, und das nächste."
+Commercial rounding,Kaufmännisches Runden
+Create the fiscal year {0}.,Das Geschäftsjahr {0} anlegen.
+Create the payment term {0}.,Die Zahlungsbedingung {0} anlegen.
+Create the payment terms template {0}.,Die Vorlage für Zahlungsbedingungen {0} anlegen.
+Delete rights for vouchers,Löschrechte für Belege
+Fiscal years,Geschäftsjahre
+Fiscal years counted from {0},Geschäftsjahre gezählt ab {0}
+Frappe keeps the rights of these DocTypes as custom rules of the site from then on; later changes of their standard rights by the app that ships them no longer reach the site.,"Frappe führt die Rechte dieser DocTypes ab dann als eigene Regeln der Site; spätere Änderungen ihrer Standardrechte durch die App, die sie mitbringt, erreichen die Site nicht mehr."
+German Baseline,Deutsche Grundeinstellungen
+German Baseline Item,Punkt der deutschen Grundeinstellungen
+Immutable ledger,Unveränderliches Hauptbuch
+Import a code list of units first; eu_einvoice brings the EN 16931 list on install.,Zuerst eine Codeliste der Einheiten importieren; eu_einvoice bringt die Liste nach EN 16931 bei der Installation mit.
+Item,Punkt
+Nobody can delete vouchers until the role {0} is assigned to a user.,"Niemand kann Belege löschen, bis die Rolle {0} einem Benutzer zugewiesen ist."
+Nothing changed.,Nichts geändert.
+Nothing to change.,Nichts zu ändern.
+Payment terms,Zahlungsbedingungen
+Preview,Vorschau
+Protect the attachments of submitted {0}.,Die Anhänge gebuchter {0} schützen.
+Protected attachments,Geschützte Anhänge
+Setting,Einstellung
+Settings,Einstellungen
+Settings Every German Company Needs,"Einstellungen, die jedes deutsche Unternehmen braucht"
+Show the preview first; applying takes the day the preview counted the fiscal years from.,"Bitte zuerst die Vorschau zeigen; das Anwenden nimmt den Tag, ab dem die Vorschau die Geschäftsjahre gezählt hat."
+"Switch off what does not fit your company, save, look at the preview, then apply. Nothing here is applied on installing or updating the app; applying again changes only what differs.","Abschalten, was nicht zum Unternehmen passt, speichern, die Vorschau ansehen, dann anwenden. Beim Installieren oder Aktualisieren der App wird nichts davon angewendet; erneutes Anwenden ändert nur, was abweicht."
+"System Settings round half away from zero, as German tax law and commercial practice expect. Change this before the first posting.","Die Systemeinstellungen runden kaufmännisch, wie Steuerrecht und Praxis es erwarten. Vor der ersten Buchung ändern."
+"The codes of UN/ECE Recommendation 20 at the usual units of measure, which e-invoices name; needs an imported code list of units.","Die Codes der UN/ECE-Empfehlung 20 an den gängigen Maßeinheiten, die E-Rechnungen nennen; setzt eine importierte Codeliste der Einheiten voraus."
+"The payment terms Sofort ohne Abzug, 7 Tage netto, 14 Tage netto and 30 Tage netto with a text for the invoice.","Die Zahlungsbedingungen Sofort ohne Abzug, 7 Tage netto, 14 Tage netto und 30 Tage netto mit einem Text für die Rechnung."
+The site already has ledger entries; amounts posted from now on round differently from those before.,"Die Site hat schon Buchungen; was ab jetzt gebucht wird, rundet anders als das davor."
+The site lacks a setting of this item.,Der Site fehlt eine Einstellung dieses Punkts.
+Unit codes for e-invoices,Einheitencodes für E-Rechnungen
+Unit {0} gets the code {1}.,Die Einheit {0} bekommt den Code {1}.
+Voucher Deleter,Belege löschen
+What Applying Would Change,Was das Anwenden ändern würde
+switched off,ausgeschaltet
+"{0} is left out: an app names it as a booked voucher, but it is no submittable DocType.","{0} bleibt außen vor: Eine App nennt es als gebuchten Beleg, es ist aber kein buchbarer DocType."
+{0} is not created: the fiscal year {1} covers part of it.,{0} wird nicht angelegt: Das Geschäftsjahr {1} deckt einen Teil davon ab.
+{0}: {1} from {2} to {3},{0}: {1} von {2} auf {3}
+{0}: {1} may delete vouchers it can read.,"{0}: {1} darf Belege löschen, die der Benutzer lesen kann."
+{0}: {1} may no longer delete.,{0}: {1} darf nicht mehr löschen.
+"Only the role Voucher Deleter may delete vouchers, and only those its user may read through other roles, User Permissions per company included: deleting a voucher needs the right to read it, for every user. Frappe never deletes a submitted voucher; a cancelled one can still be deleted while the immutable ledger is off. Nobody can delete vouchers until the role is assigned.","Nur die Rolle Belege löschen darf Belege löschen, und nur die, die ihr Benutzer über andere Rollen lesen darf, Benutzerberechtigungen je Unternehmen eingeschlossen: Einen Beleg zu löschen setzt für jeden Benutzer das Recht voraus, ihn zu lesen. Einen gebuchten Beleg löscht Frappe nie; einen stornierten kann man löschen, solange das unveränderliche Hauptbuch aus ist. Niemand kann Belege löschen, bis die Rolle vergeben ist."
+Rights on personal and tax data,Rechte auf personenbezogene und steuerliche Daten
+"Shareholders, establishments and tax registrations of a company lie on permission level 1 of Company; where no role may read that level, Accounts Manager and System Manager get read and write on it.","Gesellschafter, Betriebsstätten und steuerliche Registrierungen eines Unternehmens liegen auf Berechtigungsstufe 1 von Company; wo keine Rolle diese Stufe lesen darf, bekommen Accounts Manager und System Manager Lesen und Schreiben darauf."
+"No role may read level 1 of Company, where shareholders, establishments and tax registrations lie.","Keine Rolle darf die Stufe 1 von Company lesen, auf der Gesellschafter, Betriebsstätten und steuerliche Registrierungen liegen."
+Accounts Manager and System Manager get read and write on level 1 of Company.,Accounts Manager und System Manager bekommen Lesen und Schreiben auf Stufe 1 von Company.
+You may not delete {0} {1}: deleting it needs the right to read it.,"Sie dürfen {0} {1} nicht löschen: Löschen setzt das Recht voraus, es zu lesen."
