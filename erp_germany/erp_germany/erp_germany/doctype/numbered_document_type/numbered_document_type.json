@@ -1,0 +1,69 @@
+{
+ "actions": [],
+ "creation": "2026-12-29 12:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "document_type",
+  "enabled",
+  "series",
+  "digits",
+  "naming_rule"
+ ],
+ "fields": [
+  {
+   "fieldname": "document_type",
+   "fieldtype": "Link",
+   "label": "Document Type",
+   "options": "DocType",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "label": "Enabled",
+   "default": "1",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "series",
+   "fieldtype": "Data",
+   "label": "Series",
+   "reqd": 1,
+   "in_list_view": 1,
+   "description": "Follows the document prefix of the company, such as SINV-.YYYY.-; the counter comes after it"
+  },
+  {
+   "fieldname": "digits",
+   "fieldtype": "Int",
+   "label": "Digits",
+   "default": "5",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "naming_rule",
+   "fieldtype": "Link",
+   "label": "Document Naming Rule",
+   "options": "Document Naming Rule",
+   "read_only": 1
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "issingle": 0,
+ "istable": 1,
+ "links": [],
+ "modified": "2026-12-29 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "ERP-Germany",
+ "name": "Numbered Document Type",
+ "owner": "Administrator",
+ "permissions": [],
+ "row_format": "Dynamic",
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 0
+}

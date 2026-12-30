@@ -9,7 +9,7 @@ import frappe
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 from frappe.permissions import add_permission, update_permission_property
 
-from erp_germany import about, legal_block, overview
+from erp_germany import about, legal_block, numbering_rules, overview
 from erp_germany import identity_fields as fields
 
 SIDEBAR = "ERP-Germany"
@@ -21,7 +21,8 @@ def has_erpnext_germany() -> bool:
 
 
 def company_fields() -> list[dict]:
-	return fields.identity_fields(not has_erpnext_germany())
+	company = fields.identity_fields(not has_erpnext_germany())
+	return company + numbering_rules.company_fields(company[-1]["fieldname"], fields.MODULE)
 
 
 def sync_custom_fields():

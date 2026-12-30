@@ -23,9 +23,18 @@ after_app_uninstall = ["erp_germany.install.after_app_uninstall"]
 after_uninstall = ["erp_germany.install.after_uninstall"]
 
 doc_events = {
-	"Company": {"validate": "erp_germany.identity.validate_company"},
+	"Company": {
+		"validate": ["erp_germany.identity.validate_company", "erp_germany.numbering.validate_company"]
+	},
+	"Customer": {"autoname": "erp_germany.numbering.number_party"},
+	"Supplier": {"autoname": "erp_germany.numbering.number_party"},
+	# Frappe reverts the counter of a deleted document's naming series, not that of the Document Naming Rule that named it.
+	"*": {"on_trash": "erp_germany.numbering.revert_counter"},
 	# eu_einvoice calls it with the drafthorse document of the e-invoice before writing the XML.
 	"Sales Invoice": {"after_einvoice_generation": "erp_germany.einvoice.write_seller"},
 }
+
+# DOCPREFIX in a naming series or a Document Naming Rule is the document prefix of the document's company.
+naming_series_variables = {"DOCPREFIX": "erp_germany.numbering.document_prefix"}
 
 jinja = {"methods": ["erp_germany.identity.erp_germany_legal_block"]}

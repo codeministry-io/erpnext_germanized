@@ -21,8 +21,8 @@ SIDEBAR = MODULE / "sidebar" / "erp_germany" / "erp_germany.json"
 DOCK = APP / "dock" / "erp_germany" / "erp_germany.json"
 FIXTURE = APP / "fixtures" / "custom_html_block.json"
 SVG = "{http://www.w3.org/2000/svg}"
-# The symbols of Frappe 16.61.0 that the menu uses, from frappe/public/icons/lucide/icons.svg.
-DESK_SYMBOLS = {"icon-house", "icon-layers"}
+# The symbols of Frappe 16 that the menu uses, from frappe/public/icons/lucide/icons.svg.
+DESK_SYMBOLS = {"icon-house", "icon-layers", "icon-hash"}
 BLOCKS = {
 	overview.BLOCK: "erp_germany.overview_block.render",
 	about.BLOCK: "erp_germany.about_block.render",
@@ -119,13 +119,26 @@ class TestPackage:
 		assert hooks.after_app_uninstall == ["erp_germany.install.after_app_uninstall"]
 		assert hooks.after_uninstall == ["erp_germany.install.after_uninstall"]
 		assert hooks.doc_events == {
-			"Company": {"validate": "erp_germany.identity.validate_company"},
+			"Company": {
+				"validate": [
+					"erp_germany.identity.validate_company",
+					"erp_germany.numbering.validate_company",
+				]
+			},
+			"Customer": {"autoname": "erp_germany.numbering.number_party"},
+			"Supplier": {"autoname": "erp_germany.numbering.number_party"},
+			"*": {"on_trash": "erp_germany.numbering.revert_counter"},
 			"Sales Invoice": {"after_einvoice_generation": "erp_germany.einvoice.write_seller"},
 		}
+		assert hooks.naming_series_variables == {"DOCPREFIX": "erp_germany.numbering.document_prefix"}
 		assert hooks.jinja == {"methods": ["erp_germany.identity.erp_germany_legal_block"]}
 
-	def test_the_endpoints_only_read(self):
-		assert whitelisted() == {method: {"GET"} for method in BLOCKS.values()}
+	def test_the_endpoints_read_and_only_the_counters_change_with_a_post(self):
+		assert whitelisted() == {
+			**{method: {"GET"} for method in BLOCKS.values()},
+			"erp_germany.numbering.proposed_document_types": {"GET"},
+			"erp_germany.numbering.align_party_counters": {"POST"},
+		}
 
 
 class TestPictures:
@@ -185,7 +198,7 @@ class TestMenu:
 			"ERP-Germany",
 		)
 
-	def test_the_sidebar_belongs_to_the_module_and_links_the_workspace(self):
+	def test_the_sidebar_belongs_to_the_module_and_links_the_workspace_and_the_settings(self):
 		sidebar = read_json(SIDEBAR)
 		assert {key: sidebar[key] for key in ("name", "module", "app", "standard", "title")} == {
 			"name": "ERP-Germany",
@@ -196,7 +209,10 @@ class TestMenu:
 		}
 		assert [
 			(item["type"], item["link_type"], item["link_to"], item["label"]) for item in sidebar["items"]
-		] == [("Link", "Workspace", "ERP-Germany", "ERP-Germany")]
+		] == [
+			("Link", "Workspace", "ERP-Germany", "ERP-Germany"),
+			("Link", "DocType", "Document Numbering Settings", "Document Numbering"),
+		]
 
 	def test_the_workspace_is_public_for_every_user_of_the_desk(self):
 		workspace = read_json(WORKSPACE)
