@@ -253,7 +253,7 @@ Frappe migriert in dieser Reihenfolge: die Hooks `before_migrate` aller Apps, di
 1. `erp_germany.install.ensure_identity_schema()` aufrufen.
 2. Für jedes Unternehmen einen Savepoint setzen, `frappe.get_doc("Company", name)` laden und nur dort Werte setzen, wo das Ziel leer ist: ein Feld ohne Wert, eine Kindtabelle ohne Zeilen. Vorhandene Werte bleiben, auch wenn sie anders lauten.
 3. `doc.save(ignore_permissions=True)`; das Speichern läuft mit allen Prüfungen.
-4. Lehnt eine Prüfung das Unternehmen ab, auf den Savepoint zurücksetzen, den Fall mit Unternehmen und Meldung ins Fehlerprotokoll schreiben (`frappe.log_error`) und mit dem nächsten Unternehmen weitermachen; der Benutzer trägt die Werte dann am Unternehmen nach.
+4. Lehnt eine Prüfung das Unternehmen ab, auf den Savepoint zurücksetzen, ins Fehlerprotokoll nur schreiben, welches Unternehmen welche Angaben nicht bekommen hat (`frappe.log_error` mit `message`, ohne die Werte), und mit dem nächsten Unternehmen weitermachen; der Benutzer trägt die Werte dann am Unternehmen nach. Ohne `message` speichert `frappe.log_error` den Traceback, und der enthält mit der Meldung der Prüfung die abgelehnten Werte, also personenbezogene und steuerliche Daten, im Fehlerprotokoll, das mehr Benutzer lesen dürfen als Stufe 1 des Unternehmens.
 
 Ein Beispiel:
 
@@ -277,7 +277,10 @@ def execute():
 			doc.save(ignore_permissions=True)
 		except frappe.ValidationError:
 			frappe.db.rollback(save_point="move_identity")
-			frappe.log_error(title=f"Identität von {name} nicht übernommen")
+			frappe.log_error(
+				title=f"Identity of {name} not taken over",
+				message=f"{name}: registered office and management were not taken over; enter them on the company.",
+			)
 ```
 
 Das ist neben `record_tax_regime` der einzige vorgesehene Weg, auf dem eine andere App die Identität schreibt, und er gilt nur für diese einmalige Übernahme.
