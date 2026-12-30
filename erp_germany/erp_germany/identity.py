@@ -1,0 +1,200 @@
+"""The legal and tax identity of a company on the site: the check before a Company is saved, and the functions other
+apps call, by their dotted name at run time, to read it (docs/schnittstellen.md).
+
+Every function takes the day it asks about and refuses an empty or unreadable one; none falls back to today.
+Shareholders, establishments, tax registrations and whether an officer is also a shareholder lie on permission level 1
+of Company: the functions refuse a user who may not read that level (frappe.PermissionError), unless server code of
+another app passes ignore_permissions=True for a purpose of its own and so decides itself who sees the result. What a
+printout carries anyway, the particulars of legal_block and the management, every user gets."""
+
+import datetime
+
+import frappe
+from frappe import _
+from frappe.utils import fmt_money, getdate
+
+from erp_germany import identity_fields as fields
+from erp_germany import identity_rules as rules
+from erp_germany import legal_block as block
+
+DATE_FIELDS = {"from_date", "to_date", "valid_from", "valid_to"}
+CHECK_FIELDS = {"is_shareholder", "signs_annual_accounts", "small_business", "permanent_extension"}
+
+
+def _plain(row, table: str) -> dict:
+	plain = {}
+	for fieldname in fields.ROW_FIELDS[table]:
+		value = row.get(fieldname)
+		if fieldname in DATE_FIELDS:
+			value = getdate(value) if value else None
+		elif fieldname in CHECK_FIELDS:
+			value = bool(value)
+		plain[fieldname] = value
+	return plain
+
+
+def _tables(doc) -> dict[str, list[dict]]:
+	return {table: [_plain(row, table) for row in doc.get(table) or []] for table in fields.ROW_FIELDS}
+
+
+def _company(company: str):
+	if not company or not frappe.db.exists("Company", company):
+		raise frappe.DoesNotExistError(_("Company {0} not found").format(company))
+	return frappe.get_doc("Company", company)
+
+
+def _day(on) -> datetime.date:
+	"""The day a function asks about; an empty or unreadable one is refused rather than taken as today."""
+	if isinstance(on, datetime.date):
+		return on if not isinstance(on, datetime.datetime) else on.date()
+	if not on or not isinstance(on, str):
+		frappe.throw(_("A day is needed, such as 2027-01-31."), frappe.ValidationError)
+	try:
+		return datetime.date.fromisoformat(on.strip()[:10])
+	except ValueError:
+		frappe.throw(_("{0} is no day; use the form 2027-01-31.").format(on), frappe.ValidationError)
+
+
+def may_read_private() -> bool:
+	"""Whether the current user may read permission level 1 of Company."""
+	return fields.PRIVATE_LEVEL in frappe.get_meta("Company").get_permlevel_access("read")
+
+
+def _require_private(ignore_permissions: bool) -> None:
+	if not ignore_permissions and not may_read_private():
+		raise frappe.PermissionError(
+			_("Shareholders, establishments and tax registrations of a company need the right to read them.")
+		)
+
+
+def _without_private(rows: list[dict]) -> list[dict]:
+	"""The officers without whether they are shareholders, for a user who may not read it."""
+	if may_read_private():
+		return rows
+	return [
+		{key: value for key, value in row.items() if key not in fields.PRIVATE_OFFICER_FIELDS} for row in rows
+	]
+
+
+def _text(problem: rules.Problem) -> str:
+	return _(problem.message).format(*(_(str(arg)) for arg in problem.args))
+
+
+def validate_company(doc, method=None):
+	"""doc_events: Company.validate. Fills the ELSTER form of each Steuernummer and refuses an identity that breaks
+	the rules of identity_rules."""
+	for row in doc.get("tax_registrations") or []:
+		row.update(rules.derive_registration(_plain(row, "tax_registrations")))
+	countries = {row.get("country") for row in doc.get("tax_registrations") or [] if row.get("country")}
+	codes = {name: (frappe.db.get_value("Country", name, "code") or "").upper() for name in sorted(countries)}
+	found = rules.check_company(doc.get("tax_id"), _tables(doc), codes)
+	problems = [_text(problem) for problem in found if not problem.warning]
+	if problems:
+		frappe.throw("<br>".join(problems), title=_("Legal and Tax"))
+	warnings = [_text(problem) for problem in found if problem.warning]
+	if warnings:
+		frappe.msgprint("<br>".join(warnings), title=_("Legal and Tax"), indicator="orange")
+
+
+def vat_id_of(doc) -> str:
+	"""ERPNext's field tax_id where it holds something in the form of a VAT ID; a Steuernummer typed there is no VAT ID."""
+	value = (doc.get("tax_id") or "").strip()
+	return value if rules.looks_like_vat_id(value) else ""
+
+
+def legal_identity(company: str) -> dict:
+	doc = _company(company)
+	identity = {
+		"company_name": doc.company_name,
+		"legal_form": doc.get("legal_form") or "",
+		"legal_form_other": doc.get("legal_form_other") or "",
+		"registered_office": doc.get("registered_office") or "",
+		"place_of_management": doc.get("place_of_management") or "",
+		"share_capital": doc.get("share_capital") or 0,
+		"outstanding_contributions": doc.get("outstanding_contributions") or 0,
+		"currency": doc.default_currency,
+		"business_purpose": doc.get("business_purpose") or "",
+		"register_type": doc.get("register_type") or "",
+		"register_number": doc.get("register_number") or "",
+		"register_court": doc.get("register_court") or "",
+		"vat_id": vat_id_of(doc),
+	}
+	identity.update(
+		{fieldname: doc.get(fieldname) or "" for fieldname, _label, _type in fields.FILING_ADDRESS}
+	)
+	return identity
+
+
+def _officers(company: str) -> list[dict]:
+	return _without_private(_tables(_company(company))["officers"])
+
+
+def officers(company: str, on, roles: list[str] | None = None) -> list[dict]:
+	return rules.officers_on(_officers(company), _day(on), roles)
+
+
+def managing_directors(company: str, on) -> list[dict]:
+	return rules.managing_directors_on(_officers(company), _day(on))
+
+
+def shareholders(company: str, on, ignore_permissions: bool = False) -> list[dict]:
+	day = _day(on)
+	_require_private(ignore_permissions)
+	return rules.valid_on(_tables(_company(company))["shareholders"], day, rules.TERM)
+
+
+def establishments(company: str, on, ignore_permissions: bool = False) -> list[dict]:
+	day = _day(on)
+	_require_private(ignore_permissions)
+	return rules.valid_on(_tables(_company(company))["establishments"], day, rules.TERM)
+
+
+def _registration(company: str, kind: str, on, scope: str | None) -> dict | None:
+	doc, day = _company(company), _day(on)
+	if kind == fields.VAT_ID:
+		vat_id = vat_id_of(doc)
+		return {"kind": fields.VAT_ID, "number": vat_id} if vat_id else None
+	return rules.registration_on(_tables(doc)["tax_registrations"], kind, day, scope)
+
+
+def tax_registration(
+	company: str, kind: str, on, scope: str | None = None, ignore_permissions: bool = False
+) -> dict | None:
+	"""The registration of the kind on the day; a VAT ID, which has no validity period, for every user, the other kinds
+	only for a user who may read permission level 1 or with ignore_permissions."""
+	_day(on)
+	if kind != fields.VAT_ID:
+		_require_private(ignore_permissions)
+	return _registration(company, kind, on, scope)
+
+
+def tax_regime(company: str, on) -> dict | None:
+	"""The tax regime on the day, or None where no row covers it: unknown, which a caller reports instead of assuming."""
+	return rules.regime_on(_tables(_company(company))["tax_regimes"], _day(on))
+
+
+def is_small_business(company: str, on) -> bool | None:
+	"""True or False where a row covers the day; None where the regime of the day is unknown."""
+	return rules.small_business_on(_tables(_company(company))["tax_regimes"], _day(on))
+
+
+def legal_block(company: str, on, lang: str | None = None) -> dict:
+	"""The particulars for business letters and invoices, for every user: they are printed on every document. The
+	Steuernummer is the one for VAT, else the one for all taxes, as an invoice names it."""
+	identity = legal_identity(company)
+	day = _day(on)
+	registration = _registration(company, fields.TAX_NUMBER, day, "VAT")
+	in_office = rules.officers_on(_tables(_company(company))["officers"], day)
+
+	def translate(text: str) -> str:
+		return _(text, lang=lang)
+
+	def money(amount: float) -> str:
+		return fmt_money(amount, currency=identity["currency"])
+
+	return block.build(identity, in_office, registration["number"] if registration else "", translate, money)
+
+
+def erp_germany_legal_block(company: str, on, lang: str | None = None) -> dict:
+	"""legal_block for print formats (jinja.methods)."""
+	return legal_block(company, on, lang)

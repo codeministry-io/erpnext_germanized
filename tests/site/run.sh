@@ -5,10 +5,10 @@
 #   tests/site/run.sh IMAGE        for example tests/site/run.sh erp-germany:local
 #
 # MariaDB, Redis and the containers of IMAGE come from compose.yaml next to this script. Every container and
-# volume of the test is removed when it ends, and it fails after 20 minutes.
+# volume of the test is removed when it ends, and it fails after 30 minutes.
 set -euo pipefail
 
-readonly TIME_LIMIT=20m
+readonly TIME_LIMIT=30m
 readonly SITE=test.localhost
 
 if [[ $# -ne 1 || -z "$1" ]]; then
@@ -326,6 +326,13 @@ for run in 1 2; do
 	migrate=$(in_bench bench --site "$SITE" migrate 2>&1) || fail "bench migrate $run failed: $migrate"
 done
 erp_germany_checks "after two migrations"
+
+# The legal and tax identity on Company: its fields and child tables, erpnext_germany's register fields used as they
+# are, the check before saving and the functions the other apps call (erp_germany/erp_germany/tests/site_identity.py).
+step "ERP-Germany: the legal and tax identity of a company"
+identity=$(bench_output --site "$SITE" execute erp_germany.tests.site_identity.run 2>&1) ||
+	fail "the legal and tax identity on $SITE is not as it should be: $identity"
+tail -n 1 <<<"$identity"
 
 step "making $SITE the default site"
 in_bench bench use "$SITE"
@@ -736,4 +743,29 @@ if [[ " ${names[*]} " == *" automatisierungsbote "* ]]; then
 		fail "the backend does not serve the login page after Automatisierungsbote was removed"
 	grep -qi '<html' <<<"$login" || fail "the login page is no HTML after Automatisierungsbote was removed"
 	echo "the backend answers the ping and serves the login page"
+fi
+
+# The register fields of erpnext_germany: removing that app hands them back to erp_germany with their values, and
+# installing it again maps each court written as text onto its list (erp_germany/erp_germany/tests/site_register.py).
+if [[ " ${names[*]} " == *" erpnext_germany "* ]]; then
+	step "ERP-Germany: the register fields when erpnext_germany goes and comes back"
+	removed=$(in_bench bench --site "$SITE" uninstall-app erpnext_germany --yes 2>&1) ||
+		fail "bench uninstall-app erpnext_germany failed: $removed"
+	register=$(bench_output --site "$SITE" execute erp_germany.tests.site_register.after_removal 2>&1) ||
+		fail "the register fields after removing erpnext_germany are not as they should be: $register"
+	tail -n 1 <<<"$register"
+	added=$(in_bench bench --site "$SITE" install-app erpnext_germany 2>&1) ||
+		fail "bench install-app erpnext_germany failed: $added"
+	register=$(bench_output --site "$SITE" execute erp_germany.tests.site_register.after_return 2>&1) ||
+		fail "the register fields after installing erpnext_germany again are not as they should be: $register"
+	tail -n 1 <<<"$register"
+fi
+
+# The seller's legal data in real e-invoices of eu_einvoice, in every profile it offers; it adds the test company, customer and
+# item of eu_einvoice, so this comes last (erp_germany/erp_germany/tests/site_einvoice.py).
+if [[ " ${names[*]} " == *" eu_einvoice "* ]]; then
+	step "ERP-Germany: the seller's legal data in the e-invoices of eu_einvoice"
+	einvoices=$(bench_output --site "$SITE" execute erp_germany.tests.site_einvoice.run 2>&1) ||
+		fail "the e-invoices on $SITE are not as they should be: $einvoices"
+	tail -n 1 <<<"$einvoices"
 fi

@@ -68,6 +68,9 @@ omit = [
   "erp_germany/erp_germany/about_block.py",
   "erp_germany/erp_germany/overview_block.py",
   "erp_germany/erp_germany/install.py",
+  "erp_germany/erp_germany/identity.py",
+  "erp_germany/erp_germany/einvoice.py",
+  "erp_germany/erp_germany/erp_germany/doctype/*",
   "erp_germany/erp_germany/tests/*",
 ]
 

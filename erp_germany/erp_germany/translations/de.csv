@@ -15,3 +15,155 @@ Version of the distribution: {0},Version der Distribution: {0}
 unknown (not running from an ERP-Germany image),unbekannt (läuft nicht aus einem Image von ERP-Germany)
 Apps on this site,Apps auf dieser Site
 Workspaces of the messengers,Arbeitsbereiche der Boten
+Address,Adresse
+Agreed Consideration,Vereinbarte Entgelte (Soll-Versteuerung)
+All Taxes,Alle Steuern
+Also a Shareholder,Zugleich Gesellschafter
+"As on the notice of the tax office, such as 21/815/08150","Wie auf dem Bescheid des Finanzamts, etwa 21/815/08150"
+Authorised Officer,Prokurist
+Business Partnership,Personengesellschaft
+Business Purpose,Gegenstand des Unternehmens
+Capital stock,Grundkapital
+Cash contributions not yet paid in; business letters that state the capital must also state this,"Noch nicht eingezahlte Geldeinlagen; Geschäftsbriefe, die das Kapital nennen, müssen auch sie nennen"
+Chair,Vorsitz
+Chair of the supervisory board,Vorsitz des Aufsichtsrats
+Company Establishment,Betriebsstätte des Unternehmens
+Company Officer,Organ des Unternehmens
+Company Shareholder,Gesellschafter des Unternehmens
+Company Tax Regime,Besteuerung des Unternehmens
+Company Tax Registration,Steuerliche Registrierung des Unternehmens
+Company {0} not found,Unternehmen {0} nicht gefunden
+Corporation,Kapitalgesellschaft
+Country,Land
+ELSTER Number,Steuernummer für ELSTER
+Economic ID,Wirtschafts-Identifikationsnummer
+Establishments,Betriebsstätten
+Executive Board Chair,Vorsitz des Vorstands
+Executive Board Member,Mitglied des Vorstands
+Executive board,Vorstand
+Federal State,Bundesland
+Federal State of the Steuernummer,Bundesland der Steuernummer
+Foreign Tax Identifier,Ausländische Steuernummer
+Foreign VAT ID,Ausländische USt-IdNr.
+From Date,Von
+Function,Funktion
+Held From,Gehalten ab
+Held Until,Gehalten bis
+Income and Trade Taxes,Ertragsteuern (KSt und GewSt)
+Joint Representation,Gesamtvertretung
+Kind,Art
+Legal Form,Rechtsform
+Legal Identity,Rechtliche Angaben
+Legal and Tax,Recht und Steuern
+Liquidator,Liquidator
+Liquidators,Liquidatoren
+Managing Director,Geschäftsführer
+Managing Directors and Boards,Geschäftsführung und Organe
+Managing director,Geschäftsführer
+Managing directors,Geschäftsführer
+Municipality,Gemeinde
+Municipality Key,Amtlicher Gemeindeschlüssel
+Name,Name
+Name or Firm,Name oder Firma
+Natural Person,Natürliche Person
+No Representation,Keine Vertretungsbefugnis
+Nominal Amount,Nennbetrag
+Number,Nummer
+"On {0} the shares add up to {1} percent, more than 100.","Am {0} ergeben die Anteile zusammen {1} Prozent, mehr als 100."
+Only where the business is managed elsewhere than at the registered office (section 10 AO),"Nur, wenn die Geschäfte an einem anderen Ort als dem Sitz geleitet werden (§ 10 AO)"
+Outstanding Contributions,Ausstehende Einlagen
+Owner,Inhaber
+Permanent Extension (Dauerfristverlängerung),Dauerfristverlängerung
+Personally Liable Partner,Persönlich haftender Gesellschafter
+Place of Management,Ort der Geschäftsleitung
+Postal Code,Postleitzahl
+Power of Representation,Vertretungsbefugnis
+Received Consideration,Vereinnahmte Entgelte (Ist-Versteuerung)
+Received consideration is the Ist-Versteuerung of section 20 UStG,Vereinnahmte Entgelte sind die Ist-Versteuerung nach § 20 UStG
+Register Court,Registergericht
+Register Number,Registernummer
+Register Type,Registerart
+Register court,Registergericht
+Registered Office,Sitz
+Registered office,Sitz
+Row {0} of {1}: a foreign VAT ID needs its country.,Zeile {0} von {1}: Eine ausländische USt-IdNr. braucht ihr Land.
+Row {0} of {1}: the Amtlicher Gemeindeschlüssel has eight digits.,Zeile {0} von {1}: Der Amtliche Gemeindeschlüssel hat acht Ziffern.
+Row {0} of {1}: the end lies before the start.,Zeile {0} von {1}: Das Ende liegt vor dem Beginn.
+Row {0} of {1}: {2} is no Steuernummer of {3}.,Zeile {0} von {1}: {2} ist keine Steuernummer aus {3}.
+Row {0} of {1}: {2} is no VAT ID of {3}.,Zeile {0} von {1}: {2} ist keine USt-IdNr. aus {3}.
+"Row {0} of {1}: {2} is no Wirtschafts-Identifikationsnummer (DE, nine digits, optionally -00001).","Zeile {0} von {1}: {2} ist keine Wirtschafts-Identifikationsnummer (DE, neun Ziffern, optional -00001)."
+Row {0} of {1}: the check digit of {2} does not fit; please check the number.,Zeile {0} von {1}: Die Prüfziffer von {2} passt nicht; bitte die Nummer prüfen.
+Rows {0} and {1} of {2} overlap in time.,Die Zeilen {0} und {1} von {2} überschneiden sich zeitlich.
+Scope,Geltungsbereich
+Share (%),Anteil (%)
+Share Capital,Stamm- oder Grundkapital
+Share capital,Stammkapital
+Shareholders,Gesellschafter
+Signs the Annual Accounts,Unterschreibt den Jahresabschluss
+Small Business (Section 19 UStG),Kleinunternehmer (§ 19 UStG)
+Sole Representation,Einzelvertretung
+Stammkapital or Grundkapital as registered,Stamm- oder Grundkapital laut Register
+Street and House Number,Straße und Hausnummer
+Supervisory Board Chair,Vorsitz des Aufsichtsrats
+Supervisory Board Member,Mitglied des Aufsichtsrats
+Tax Identification Number,Steuerliche Identifikationsnummer
+Tax Identifiers,Steuerliche Kennzeichen
+Tax Number,Steuernummer
+Tax Office,Finanzamt
+Tax Office Number,Finanzamtsnummer
+Tax Regime,Besteuerung
+Tax Registrations,Steuerliche Registrierungen
+Tax number,Steuernummer
+"The 13-digit form, filled on saving","Die 13-stellige Form, beim Speichern ausgefüllt"
+"The Amtlicher Gemeindeschlüssel, eight digits","Der Amtliche Gemeindeschlüssel, acht Ziffern"
+The Hebenummer the municipality gave the establishment,"Die Hebenummer, die die Gemeinde der Betriebsstätte gegeben hat"
+"The local court that keeps the register, such as Amtsgericht Musterstadt","Das Amtsgericht, das das Register führt, etwa Amtsgericht Musterstadt"
+"The number without the register type, such as 12345","Die Nummer ohne Registerart, etwa 12345"
+The object of the company as in the articles of association,Der Gegenstand des Unternehmens laut Gesellschaftsvertrag oder Satzung
+"The steuerliche Identifikationsnummer of a natural person, eleven digits","Die steuerliche Identifikationsnummer einer natürlichen Person, elf Ziffern"
+The taxes the Steuernummer is for,"Die Steuern, für die die Steuernummer gilt"
+"The town named as the seat in the articles of association, such as Musterstadt","Der Ort, den Gesellschaftsvertrag oder Satzung als Sitz nennen, etwa Musterstadt"
+To Date,Bis
+Town,Ort
+Trade Tax Number,Hebenummer
+VAT,Umsatzsteuer
+VAT ID,USt-IdNr.
+VAT Taxation,Umsatzbesteuerung
+Valid From,Gültig ab
+Valid To,Gültig bis
+Wage Tax,Lohnsteuer
+"Wirtschafts-Identifikationsnummer, such as DE123456789-00001","Wirtschafts-Identifikationsnummer, etwa DE123456789-00001"
+outstanding contributions,ausstehende Einlagen
+{0} is no German VAT ID (DE and nine digits).,{0} ist keine deutsche USt-IdNr. (DE und neun Ziffern).
+The check digit of the VAT ID {0} does not fit; please check the number.,Die Prüfziffer der USt-IdNr. {0} passt nicht; bitte die Nummer prüfen.
+"A day is needed, such as 2027-01-31.","Ein Tag wird gebraucht, etwa 2027-01-31."
+Address Supplement,Adresszusatz
+Address for Tax Returns,Anschrift für Steuererklärungen
+Company,Unternehmen
+"For a personally liable partner that is itself a company, such as the GmbH of a GmbH & Co. KG: business letters name its particulars too (sections 125a and 177a HGB)","Für eine persönlich haftende Gesellschafterin, die selbst ein Unternehmen ist, etwa die GmbH einer GmbH & Co. KG: Geschäftsbriefe nennen auch ihre Angaben (§§ 125a und 177a HGB)"
+House Number,Hausnummer
+House Number Suffix,Hausnummernzusatz
+Its Managing Directors,Ihre Geschäftsführer
+Needed for the form on the notice; the 13-digit form tells the state itself,Nötig für die Form auf dem Bescheid; die 13-stellige Form nennt das Bundesland selbst
+One name per line,Ein Name je Zeile
+Other Legal Form,Andere Rechtsform
+Other,Andere
+Partner That Is a Company,"Gesellschafterin, die ein Unternehmen ist"
+Personally liable partner,Persönlich haftende Gesellschafterin
+Row {0} of {1}: a partner that is a company needs its registered office.,"Zeile {0} von {1}: Eine Gesellschafterin, die ein Unternehmen ist, braucht ihren Sitz."
+Street,Straße
+The address of the company in the parts tax returns ask for,"Die Anschrift des Unternehmens in den Teilen, die Steuererklärungen verlangen"
+"The legal form as registered, such as a foreign form","Die Rechtsform laut Register, etwa eine ausländische"
+The register court of {0} matched no entry of erpnext_germany's list and was cleared.,Das Registergericht von {0} passte zu keinem Eintrag der Liste von erpnext_germany und wurde geleert.
+The register court {0} matches no entry of the list of register courts and was cleared; please choose it again.,Das Registergericht {0} passt zu keinem Eintrag der Liste der Registergerichte und wurde geleert; bitte erneut auswählen.
+managing directors,Geschäftsführer
+registered office,Sitz
+{0} is no day; use the form 2027-01-31.,{0} ist kein Tag; bitte in der Form 2027-01-31.
+"Row {0} of {1}: {2} is no steuerliche Identifikationsnummer (eleven digits, one digit twice or three times among the first ten, never three in a row).","Zeile {0} von {1}: {2} ist keine steuerliche Identifikationsnummer (elf Ziffern, unter den ersten zehn eine Ziffer zwei- oder dreimal, nie drei hintereinander)."
+"Row {0} of {1}: {2} starts with 0, which only test identification numbers do.","Zeile {0} von {1}: {2} beginnt mit 0, wie nur Test-Identifikationsnummern."
+Row {0} of {1}: a Steuernummer in the form of the notice needs its federal state; the 13-digit form does not.,Zeile {0} von {1}: Eine Steuernummer in der Form des Bescheids braucht ihr Bundesland; die 13-stellige Form nicht.
+Row {0} of {1}: {2} is no Steuernummer.,Zeile {0} von {1}: {2} ist keine Steuernummer.
+"Row {0} of {1}: the district of the Steuernummer {2} is not allowed (000, 998, 999, or below 100 in the states of the Bavarian group).","Zeile {0} von {1}: Der Bezirk der Steuernummer {2} ist nicht zulässig (000, 998, 999 oder unter 100 in den Ländern des bayerischen Verbunds)."
+Row {0} of {1}: the personal number of the Steuernummer {2} is not allowed.,Zeile {0} von {1}: Die Unterscheidungsnummer der Steuernummer {2} ist nicht zulässig.
+"Row {0} of {1}: {2} lacks the number of the tax office; enter the 13-digit form or the form with the tax office, such as 181/815/08155.","Zeile {0} von {1}: {2} fehlt die Nummer des Finanzamts; bitte die 13-stellige Form oder die Form mit dem Finanzamt eingeben, etwa 181/815/08155."
+"Shareholders, establishments and tax registrations of a company need the right to read them.","Gesellschafter, Betriebsstätten und steuerliche Registrierungen eines Unternehmens brauchen das Recht, sie zu lesen."

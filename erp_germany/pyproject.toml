@@ -1,7 +1,7 @@
 [project]
 name = "erp_germany"
 authors = [{ name = "encircle360 GmbH", email = "oss@encircle360.com" }]
-description = "Shows inside ERPNext that the site runs ERP-Germany, the distribution of ERPNext for German companies"
+description = "German base of ERP-Germany: the legal and tax identity of a company, and the workspace that shows the distribution"
 requires-python = ">=3.14"
 license = "Apache-2.0"
 dynamic = ["version"]

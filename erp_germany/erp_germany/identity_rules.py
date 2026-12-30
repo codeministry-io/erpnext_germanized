@@ -1,0 +1,302 @@
+"""The checks of a company's legal and tax identity before it is saved, on plain rows: dictionaries with the fields of
+the child tables, dates as datetime.date. Each problem is an English message with numbered placeholders, which the
+site translates."""
+
+import re
+from collections.abc import Callable, Hashable, Sequence
+from dataclasses import dataclass
+from datetime import date
+
+from erp_germany import identity_fields as fields
+from erp_germany import tax_ids
+from erp_germany.periods import Period, change_days, overlapping_pairs, valid_on
+
+Row = dict
+
+
+@dataclass(frozen=True)
+class Problem:
+	"""A problem refuses saving; a warning only tells the user, such as a check digit that does not fit, because
+	placeholder numbers like DE123456789 have the right form but no valid check digit."""
+
+	message: str
+	args: tuple = ()
+	warning: bool = False
+
+
+# The message of each finding of erp_germany.tax_ids.validate: {0} the row, {1} the table, {2} the number, {3} the
+# federal state.
+MESSAGES = {
+	"check_digit": "Row {0} of {1}: the check digit of {2} does not fit; please check the number.",
+	"economic_id.form": "Row {0} of {1}: {2} is no Wirtschafts-Identifikationsnummer (DE, nine digits, optionally -00001).",
+	"tax_id_number.form": "Row {0} of {1}: {2} is no steuerliche Identifikationsnummer (eleven digits, one digit twice or three times among the first ten, never three in a row).",
+	"tax_id_number.test": "Row {0} of {1}: {2} starts with 0, which only test identification numbers do.",
+	"tax_number.needs_state": "Row {0} of {1}: a Steuernummer in the form of the notice needs its federal state; the 13-digit form does not.",
+	"tax_number.not_of_state": "Row {0} of {1}: {2} is no Steuernummer of {3}.",
+	"tax_number.form": "Row {0} of {1}: {2} is no Steuernummer.",
+	"tax_number.without_tax_office": "Row {0} of {1}: {2} lacks the number of the tax office; enter the 13-digit form or the form with the tax office, such as 181/815/08155.",
+	"tax_number.district": "Row {0} of {1}: the district of the Steuernummer {2} is not allowed (000, 998, 999, or below 100 in the states of the Bavarian group).",
+	"tax_number.personal_number": "Row {0} of {1}: the personal number of the Steuernummer {2} is not allowed.",
+	"foreign_vat_id.country": "Row {0} of {1}: a foreign VAT ID needs its country.",
+	"foreign_vat_id.form": "Row {0} of {1}: {2} is no VAT ID of {3}.",
+	"municipality_key.form": "Row {0} of {1}: the Amtlicher Gemeindeschlüssel has eight digits.",
+}
+CHECK_DIGIT = MESSAGES["check_digit"]
+ECONOMIC_FORMAT = MESSAGES["economic_id.form"]
+TAX_ID_FORMAT = MESSAGES["tax_id_number.form"]
+TEST_TAX_ID = MESSAGES["tax_id_number.test"]
+NEEDS_STATE = MESSAGES["tax_number.needs_state"]
+NOT_OF_STATE = MESSAGES["tax_number.not_of_state"]
+NO_TAX_NUMBER = MESSAGES["tax_number.form"]
+WITHOUT_TAX_OFFICE = MESSAGES["tax_number.without_tax_office"]
+FORMAL = {
+	"district": MESSAGES["tax_number.district"],
+	"personal number": MESSAGES["tax_number.personal_number"],
+}
+
+
+def _problems(findings, number: int, label: str, other: str = "") -> list[Problem]:
+	"""The findings of tax_ids.validate as messages of a row."""
+	found = []
+	for finding in findings:
+		code = "check_digit" if finding.code.endswith(".check_digit") else finding.code
+		found.append(
+			Problem(
+				MESSAGES[code],
+				(number, label, finding.value, other),
+				warning=finding.severity == tax_ids.WARNING,
+			)
+		)
+	return found
+
+
+def check_tax_number(value: str, state: str | None, number: int, label: str) -> list[Problem]:
+	"""A Steuernummer in the form of the notice of its state or in the 13-digit form: the formal checks of the ELSTER
+	document refuse, a check digit that does not fit warns."""
+	return _problems(tax_ids.validate("tax_number", value, state=state), number, label, state or "")
+
+
+def check_tax_id_number(value: str, number: int, label: str) -> list[Problem]:
+	return _problems(tax_ids.validate("tax_id_number", value), number, label)
+
+
+def period(start: str, end: str) -> Callable[[Row], Period | None]:
+	def of(row: Row) -> Period | None:
+		return Period(row[start], row.get(end)) if row.get(start) else None
+
+	return of
+
+
+TERM = period("from_date", "to_date")
+VALIDITY = period("valid_from", "valid_to")
+
+
+def _name(value: str | None) -> str:
+	return " ".join((value or "").split()).casefold()
+
+
+def _compact(value: str | None) -> str:
+	return re.sub(r"[\s/.-]", "", value or "").upper()
+
+
+def _office(row: Row) -> str:
+	"""The tax office of a Steuernummer: its number from the 13-digit form, else the name as entered."""
+	elster = tax_ids.elster_tax_number(row.get("state"), row.get("number") or "")
+	return tax_ids.tax_office_number(elster) if elster else _name(row.get("tax_office"))
+
+
+def _registration_key(row: Row) -> tuple:
+	"""Steuernummern clash per tax office and scope, so several offices or establishments may each hold one; every
+	W-IdNr. is its own key, since each activity has its own suffix; foreign VAT IDs clash per country."""
+	kind = row.get("kind")
+	if kind == fields.TAX_NUMBER:
+		return (kind, row.get("scope") or fields.ALL_TAXES, _office(row))
+	if kind == fields.ECONOMIC_ID:
+		return (kind, None, _compact(row.get("number")))
+	return (kind, None, row.get("country") if kind == fields.FOREIGN_VAT_ID else None)
+
+
+def _registrations_clash(first: Hashable, second: Hashable) -> bool:
+	"""Two Steuernummern of one tax office clash when their scopes are equal or one covers all taxes."""
+	(kind, scope, where), (other_kind, other_scope, other_where) = first, second  # type: ignore[misc]
+	if (kind, where) != (other_kind, other_where):
+		return False
+	return scope == other_scope or fields.ALL_TAXES in (scope, other_scope) or kind != fields.TAX_NUMBER
+
+
+# Per table: the period of a row, the key two rows must not share at once, and how keys clash.
+OVERLAPS: dict[str, tuple[Callable, Callable, Callable | None]] = {
+	"officers": (TERM, lambda row: (_name(row.get("officer_name")), row.get("role")), None),
+	"shareholders": (TERM, lambda row: _name(row.get("shareholder_name")), None),
+	"establishments": (TERM, lambda row: (row.get("municipality_key") or "").strip(), None),
+	"tax_registrations": (VALIDITY, _registration_key, _registrations_clash),
+	"tax_regimes": (TERM, lambda row: "", None),
+}
+
+
+def _reversed(table: str, rows: Sequence[Row], span: Callable) -> list[Problem]:
+	return [
+		Problem("Row {0} of {1}: the end lies before the start.", (number, fields.TABLES[table][1]))
+		for number, row in enumerate(rows, 1)
+		if (found := span(row)) is not None and found.is_reversed()
+	]
+
+
+def check_periods(tables: dict[str, Sequence[Row]]) -> list[Problem]:
+	problems = []
+	for table, (span, key, clash) in OVERLAPS.items():
+		rows = tables.get(table) or []
+		problems += _reversed(table, rows, span)
+		problems += [
+			Problem("Rows {0} and {1} of {2} overlap in time.", (first, second, fields.TABLES[table][1]))
+			for first, second in overlapping_pairs(rows, span, key, clash)
+		]
+	return problems
+
+
+def check_shares(shareholders: Sequence[Row]) -> list[Problem]:
+	"""The shares that hold at the same time add up to at most 100 percent."""
+	for day in change_days(shareholders, TERM):
+		total = sum(float(row.get("percent") or 0) for row in valid_on(shareholders, day, TERM))
+		if total > 100.005:
+			return [
+				Problem("On {0} the shares add up to {1} percent, more than 100.", (day, round(total, 2)))
+			]
+	return []
+
+
+def derive_registration(row: Row) -> dict:
+	"""What the site fills in a tax registration itself: the 13-digit form, the tax office number and, where the
+	13-digit form was entered without one, the federal state; empty for the other kinds or a number that does not fit."""
+	if row.get("kind") != fields.TAX_NUMBER:
+		return {"elster_number": "", "tax_office_number": ""}
+	elster = tax_ids.elster_tax_number(row.get("state"), row.get("number") or "")
+	derived = {
+		"elster_number": elster or "",
+		"tax_office_number": tax_ids.tax_office_number(elster) if elster else "",
+	}
+	if elster and not row.get("state"):
+		derived["state"] = tax_ids.state_of(elster)
+	return derived
+
+
+def check_registrations(rows: Sequence[Row], country_codes: dict[str, str]) -> list[Problem]:
+	"""The format of each registration's number; country_codes maps a country to its two-letter code."""
+	label = fields.TABLES["tax_registrations"][1]
+	problems = []
+	for number, row in enumerate(rows, 1):
+		kind, value = row.get("kind"), (row.get("number") or "").strip()
+		if kind == fields.TAX_NUMBER:
+			problems += check_tax_number(value, row.get("state"), number, label)
+		elif kind == fields.ECONOMIC_ID:
+			problems += _problems(tax_ids.validate("economic_id", value), number, label)
+		elif kind == fields.FOREIGN_VAT_ID:
+			code = country_codes.get(row.get("country") or "", "")
+			findings = tax_ids.validate("foreign_vat_id", value, country_code=code)
+			problems += _problems(findings, number, label, row.get("country") or "")
+	return problems
+
+
+def check_people(shareholders: Sequence[Row], establishments: Sequence[Row]) -> list[Problem]:
+	problems = []
+	label = fields.TABLES["shareholders"][1]
+	for number, row in enumerate(shareholders, 1):
+		if row.get("tax_id_number"):
+			problems += check_tax_id_number(row["tax_id_number"], number, label)
+		if row.get("economic_id"):
+			problems += _problems(tax_ids.validate("economic_id", row["economic_id"]), number, label)
+		if row.get("tax_number"):
+			problems += check_tax_number(row["tax_number"], row.get("tax_number_state"), number, label)
+	label = fields.TABLES["establishments"][1]
+	for number, row in enumerate(establishments, 1):
+		problems += _problems(
+			tax_ids.validate("municipality_key", row.get("municipality_key") or ""), number, label
+		)
+	return problems
+
+
+def check_officers(officers: Sequence[Row]) -> list[Problem]:
+	"""A partner that is a company names its registered office, as business letters must print it."""
+	label = fields.TABLES["officers"][1]
+	return [
+		Problem("Row {0} of {1}: a partner that is a company needs its registered office.", (number, label))
+		for number, row in enumerate(officers, 1)
+		if row.get("officer_kind") == fields.FIRM and not (row.get("firm_registered_office") or "").strip()
+	]
+
+
+def looks_like_vat_id(value: str | None) -> bool:
+	"""Whether a value has the form of a VAT ID of any state: two letters, then two to thirteen letters or digits with
+	at least one digit; a Steuernummer typed into ERPNext's field tax_id does not."""
+	compact = _compact(value)
+	return bool(re.fullmatch(r"[A-Z]{2}[0-9A-Z+*]{2,13}", compact)) and any(
+		char.isdigit() for char in compact
+	)
+
+
+def check_vat_id(tax_id: str | None) -> list[Problem]:
+	"""A German USt-IdNr. in ERPNext's field tax_id; anything not starting with DE is left as it is."""
+	value = (tax_id or "").replace(" ", "").upper()
+	if not value.startswith("DE"):
+		return []
+	if not tax_ids.has_vat_id_format(value):
+		return [Problem("{0} is no German VAT ID (DE and nine digits).", (tax_id,))]
+	if not tax_ids.is_vat_id(value):
+		return [
+			Problem(
+				"The check digit of the VAT ID {0} does not fit; please check the number.", (tax_id,), True
+			)
+		]
+	return []
+
+
+def check_company(
+	tax_id: str | None, tables: dict[str, Sequence[Row]], country_codes: dict[str, str]
+) -> list[Problem]:
+	"""Every problem of a company's identity, in the order of the form."""
+	return [
+		*check_vat_id(tax_id),
+		*check_periods(tables),
+		*check_officers(tables.get("officers") or []),
+		*check_shares(tables.get("shareholders") or []),
+		*check_people(tables.get("shareholders") or [], tables.get("establishments") or []),
+		*check_registrations(tables.get("tax_registrations") or [], country_codes),
+	]
+
+
+def officers_on(rows: Sequence[Row], day: date, roles: Sequence[str] | None = None) -> list[Row]:
+	found = valid_on(rows, day, TERM)
+	return [row for row in found if roles is None or row.get("role") in roles]
+
+
+def managing_directors_on(rows: Sequence[Row], day: date) -> list[Row]:
+	"""The management on the day: managing directors, then the chair of the executive board, then its members."""
+	order = {fields.MANAGING_DIRECTOR: 0, fields.BOARD_CHAIR: 1, fields.BOARD_MEMBER: 2}
+	found = officers_on(rows, day, tuple(order))
+	return sorted(found, key=lambda row: order[row["role"]])
+
+
+def registration_on(rows: Sequence[Row], kind: str, day: date, scope: str | None = None) -> Row | None:
+	"""The registration of the kind on the day, the first in the table where several hold. For a Steuernummer with a
+	scope: the row of exactly that scope, else the row for all taxes; without a scope: the row for all taxes, else the
+	first."""
+	found = [row for row in valid_on(rows, day, VALIDITY) if row.get("kind") == kind]
+	if kind != fields.TAX_NUMBER or not found:
+		return found[0] if found else None
+	for wanted in (scope or fields.ALL_TAXES, fields.ALL_TAXES):
+		for row in found:
+			if (row.get("scope") or fields.ALL_TAXES) == wanted:
+				return row
+	return None if scope else found[0]
+
+
+def regime_on(rows: Sequence[Row], day: date) -> Row | None:
+	"""The tax regime on the day; None where no row covers it, which means unknown, not 'none'."""
+	found = valid_on(rows, day, TERM)
+	return found[0] if found else None
+
+
+def small_business_on(rows: Sequence[Row], day: date) -> bool | None:
+	"""Whether the company is a small business on the day; None when no row covers the day."""
+	regime = regime_on(rows, day)
+	return None if regime is None else bool(regime.get("small_business"))

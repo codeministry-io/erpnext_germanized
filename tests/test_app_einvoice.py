@@ -1,0 +1,122 @@
+"""The seller's legal data in an e-invoice, on a stand-in with the fields of drafthorse's document that the hook
+writes; the site test writes them into a real drafthorse document and reads the XML."""
+
+from types import SimpleNamespace
+
+from erp_germany import einvoice_seller
+
+BLOCK = {
+	"company_name": "Muster GmbH",
+	"register": "HRB 12345",
+	"vat_id": "DE136695976",
+	"tax_number": "97/815/08154",
+	"lines": [
+		"Muster GmbH",
+		"Sitz: Musterstadt",
+		"Registergericht: Amtsgericht Musterstadt, HRB 12345",
+		"Geschäftsführer: Erika Mustermann",
+		"USt-IdNr.: DE136695976",
+		"Steuernummer: 97/815/08154",
+	],
+}
+
+
+class Identifier:
+	def __init__(self, scheme: str = "", text: str = ""):
+		self._scheme_id, self._text = scheme, text
+
+
+class Registration:
+	def __init__(self, scheme: str = "", text: str = ""):
+		self.id = Identifier(scheme, text)
+
+
+class Registrations:
+	def __init__(self, *items):
+		self.children = list(items)
+
+	def empty_element(self):
+		return Registration()
+
+	def add(self, item):
+		if isinstance(item.id, tuple):
+			item.id = Identifier(*item.id)
+		self.children.append(item)
+
+
+def document(*registrations):
+	seller = SimpleNamespace(
+		tax_registrations=Registrations(*registrations),
+		legal_organization=SimpleNamespace(id=None),
+		description=None,
+	)
+	return SimpleNamespace(trade=SimpleNamespace(agreement=SimpleNamespace(seller=seller)))
+
+
+class TestSellerLegal:
+	def test_the_particulars_without_name_vat_id_and_tax_number(self):
+		legal = einvoice_seller.seller_legal(BLOCK)
+		assert legal == einvoice_seller.SellerLegal(
+			tax_number="97/815/08154",
+			registration_id="HRB 12345",
+			description="Sitz: Musterstadt; Registergericht: Amtsgericht Musterstadt, HRB 12345; "
+			"Geschäftsführer: Erika Mustermann",
+		)
+
+	def test_an_empty_block(self):
+		assert einvoice_seller.seller_legal({}) == einvoice_seller.SellerLegal("", "", "")
+
+
+class TestWrite:
+	def test_the_tax_number_next_to_the_vat_id_and_the_legal_data(self):
+		einvoice = document(Registration("VA", "DE136695976"))
+		einvoice_seller.write(einvoice, einvoice_seller.seller_legal(BLOCK))
+		seller = einvoice.trade.agreement.seller
+		assert [(item.id._scheme_id, item.id._text) for item in seller.tax_registrations.children] == [
+			("VA", "DE136695976"),
+			("FC", "97/815/08154"),
+		]
+		assert seller.legal_organization.id == "HRB 12345"
+		assert seller.description.startswith("Sitz: Musterstadt")
+
+	def test_a_tax_number_eu_einvoice_wrote_stays_alone(self):
+		einvoice = document(Registration("FC", "97/815/08154"))
+		einvoice_seller.write(einvoice, einvoice_seller.seller_legal(BLOCK))
+		assert len(einvoice.trade.agreement.seller.tax_registrations.children) == 1
+
+	def test_nothing_to_write(self):
+		einvoice = document()
+		einvoice_seller.write(einvoice, einvoice_seller.SellerLegal("", "", ""))
+		seller = einvoice.trade.agreement.seller
+		assert (seller.tax_registrations.children, seller.legal_organization.id, seller.description) == (
+			[],
+			None,
+			None,
+		)
+
+
+class TestProfiles:
+	def test_basic_has_no_description(self):
+		einvoice = document()
+		einvoice_seller.write(einvoice, einvoice_seller.seller_legal(BLOCK), "BASIC")
+		seller = einvoice.trade.agreement.seller
+		assert seller.description is None
+		assert seller.legal_organization.id == "HRB 12345"
+		assert len(seller.tax_registrations.children) == 1
+
+	def test_the_profiles_with_a_description(self):
+		for profile in ("EN 16931", "XRECHNUNG", "EXTENDED"):
+			einvoice = document()
+			einvoice_seller.write(einvoice, einvoice_seller.seller_legal(BLOCK), profile)
+			assert einvoice.trade.agreement.seller.description.startswith("Sitz")
+
+	def test_an_unknown_profile_gets_nothing(self):
+		for profile in ("MINIMUM", None):
+			einvoice = document()
+			einvoice_seller.write(einvoice, einvoice_seller.seller_legal(BLOCK), profile)
+			seller = einvoice.trade.agreement.seller
+			assert (seller.tax_registrations.children, seller.legal_organization.id, seller.description) == (
+				[],
+				None,
+				None,
+			)

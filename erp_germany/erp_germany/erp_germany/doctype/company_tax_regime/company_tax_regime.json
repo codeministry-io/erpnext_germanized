@@ -1,0 +1,73 @@
+{
+ "actions": [],
+ "creation": "2026-12-29 12:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "from_date",
+  "to_date",
+  "column_break_1",
+  "small_business",
+  "vat_taxation",
+  "permanent_extension"
+ ],
+ "fields": [
+  {
+   "fieldname": "from_date",
+   "fieldtype": "Date",
+   "label": "From Date",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "to_date",
+   "fieldtype": "Date",
+   "label": "To Date",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "small_business",
+   "fieldtype": "Check",
+   "label": "Small Business (Section 19 UStG)",
+   "default": "0",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "vat_taxation",
+   "fieldtype": "Select",
+   "label": "VAT Taxation",
+   "options": "Agreed Consideration\nReceived Consideration",
+   "default": "Agreed Consideration",
+   "reqd": 1,
+   "in_list_view": 1,
+   "description": "Received consideration is the Ist-Versteuerung of section 20 UStG"
+  },
+  {
+   "fieldname": "permanent_extension",
+   "fieldtype": "Check",
+   "label": "Permanent Extension (Dauerfristverlängerung)",
+   "default": "0",
+   "in_list_view": 1
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "issingle": 0,
+ "istable": 1,
+ "links": [],
+ "modified": "2026-12-29 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "ERP-Germany",
+ "name": "Company Tax Regime",
+ "owner": "Administrator",
+ "permissions": [],
+ "row_format": "Dynamic",
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 0
+}
