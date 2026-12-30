@@ -70,7 +70,7 @@ Geschäftsvorfälle in ERPNext nach Regeln automatisieren soll die optionale App
 
 ## Enthaltene Apps
 
-Frappe ist das Framework unter allen Apps. Die Apps stehen in der Reihenfolge von `apps.json`, in der sie auch installiert werden. Zuletzt steht erp_germany, die App dieses Repositories: Das Image baut sie aus dem Ordner `erp_germany/` statt aus `apps.json`, und ihre Version folgt dem Release des Images, siehe [Versionierung](docs/versionierung.md#die-app-erp_germany).
+Frappe ist das Framework unter allen Apps. Die Apps stehen in der Reihenfolge von `apps.json`, in der sie auch installiert werden. Zuletzt steht erp_germany, die App dieses Repositories: Das Image baut sie aus diesem Repository, das selbst die App ist, statt aus `apps.json`, und ihre Version folgt dem Release des Images, siehe [Versionierung](docs/versionierung.md#die-app-erp_germany). Auf einer eigenen Bench holt man sie mit `bench get-app https://github.com/encircle360-oss/erp-germany`, siehe [Apps](docs/apps.md#erp-germany).
 
 | App | Version | Zweck | Lizenz |
 |---|---|---|---|

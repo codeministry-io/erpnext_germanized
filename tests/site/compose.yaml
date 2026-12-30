@@ -94,6 +94,20 @@ services:
       default:
         aliases: [test.localhost]
 
+  # A bench of the image with a sites folder of its own and the checkout of this repository, read-only: run.sh removes
+  # the image's own copy of erp_germany from it and installs the app with bench get-app from the repository root, as
+  # on a bench of one's own. It runs only when run.sh asks for it.
+  plain:
+    image: ${SITE_TEST_IMAGE:?set SITE_TEST_IMAGE to the image under test}
+    profiles: [plain]
+    user: frappe
+    working_dir: /home/frappe/frappe-bench
+    environment:
+      DB_ROOT_PASSWORD: *db-root-password
+      ADMIN_PASSWORD: site-test-admin
+    volumes:
+      - ../..:/mnt/checkout/erp-germany:ro
+
 volumes:
   sites:
   flow-server:

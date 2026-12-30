@@ -317,8 +317,7 @@ def test_the_app_of_this_repository_needs_its_row():
 
 def test_the_row_of_the_app_of_this_repository_has_the_version_of_its_package():
 	assert check(WITH_APP, APPS, FRAPPE_TAG, "16.61.0.30") == [
-		"README.md line 13: erp_germany has the version '16.61.0.29', "
-		"erp_germany/erp_germany/__init__.py has 16.61.0.30"
+		"README.md line 13: erp_germany has the version '16.61.0.29', erp_germany/__init__.py has 16.61.0.30"
 	]
 
 
