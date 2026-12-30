@@ -9,6 +9,7 @@ import frappe
 from frappe import _
 from frappe.model.naming import parse_naming_series
 
+from erp_germany import display
 from erp_germany import numbering_rules as rules
 
 NAMING_RULE = "Document Naming Rule"
@@ -27,7 +28,7 @@ def document_prefix(doc, part: str | None = None) -> str:
 
 def throw(problems: list) -> None:
 	if problems:
-		frappe.throw("<br>".join(_(problem.message).format(*problem.args) for problem in problems))
+		frappe.throw("<br>".join(display.message(problem.message, problem.args) for problem in problems))
 
 
 def validate_company(doc, method=None):

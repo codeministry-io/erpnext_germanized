@@ -12,6 +12,7 @@ from frappe.permissions import add_permission, setup_custom_perms, update_permis
 from frappe.utils import getdate
 
 from erp_germany import baseline_items as items
+from erp_germany import display
 
 SETTINGS = "German Baseline"
 HOOK = "erp_germany_booked_documents"
@@ -136,7 +137,7 @@ def _enabled() -> list[str]:
 
 
 def _text(change: items.Change) -> str:
-	return _(change.message).format(*(_(str(arg)) for arg in change.args))
+	return display.message(change.message, change.args)
 
 
 def _report(plan: items.Plan, enabled: list[str]) -> dict:

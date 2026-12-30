@@ -17,6 +17,7 @@ SOURCES = (
 	"numbering.py",
 	"numbering_rules.py",
 	"baseline.py",
+	"display.py",
 )
 SIDEBAR = APP / "erp_germany" / "sidebar" / "erp_germany" / "erp_germany.json"
 SCRIPTS = sorted(DOCTYPES.glob("*/*.js"))

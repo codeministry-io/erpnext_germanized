@@ -7,6 +7,7 @@ source =
     erp_germany
 omit =
     erp_germany/about_block.py
+    erp_germany/display.py
     erp_germany/overview_block.py
     erp_germany/install.py
     erp_germany/identity.py
