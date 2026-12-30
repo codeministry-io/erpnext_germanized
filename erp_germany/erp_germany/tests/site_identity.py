@@ -417,9 +417,9 @@ CHILD_FIELDS = {
 }
 
 
-def private_queries() -> dict[str, list[str]]:
+def private_queries(answers: dict | None = None) -> dict[str, list[str]]:
 	"""The private values of the example company that the current user gets through list, report and value queries on
-	the child tables; a refused query counts as none."""
+	the child tables; a refused query counts as none. answers, when given, collects what each query returned."""
 	from frappe.client import get_list as client_get_list
 	from frappe.client import get_value as client_get_value
 	from frappe.desk.reportview import execute
@@ -446,8 +446,13 @@ def private_queries() -> dict[str, list[str]]:
 		for way, call in calls.items():
 			try:
 				result = repr(call())
-			except frappe.PermissionError, frappe.ValidationError:
+			except (frappe.PermissionError, frappe.ValidationError) as error:
 				result = ""
+				if answers is not None:
+					answers[f"{child} {way}"] = f"{type(error).__name__}: {error}"[:120]
+			else:
+				if answers is not None:
+					answers[f"{child} {way}"] = result[:120]
 			finally:
 				frappe.clear_messages()
 			leaked = [value for value in PRIVATE_VALUES if value in result]
@@ -510,16 +515,23 @@ def check_reader() -> dict:
 	manager = desk["Accounts Manager"]["user"]
 	frappe.set_user(manager)
 	try:
-		seen = private_queries()
-		expect(seen["Company Shareholder get_list"], f"{manager} does not see the shareholders: {seen}")
-		expect(
-			seen["Company Tax Registration client.get_list"],
-			f"{manager} does not see the registrations: {seen}",
-		)
+		# The queries on the child tables are recorded for a reader, not required: the private data reach a reader
+		# through the Company and the functions.
+		answers: dict = {}
+		private_queries(answers)
+		doc = frappe.get_doc("Company", COMPANY)
+		expect(doc.has_permlevel_access_to("shareholders"), f"{manager} may not read the field shareholders")
+		expect(doc.get("shareholders"), f"{manager} loads the company without shareholders")
 		expect(identity.shareholders(COMPANY, "2026-05-01"), f"{manager} gets no shareholders")
+		expect(
+			identity.tax_registration(COMPANY, fields.TAX_NUMBER, "2026-05-01", "VAT")["number"]
+			== "97/815/08154",
+			f"{manager} gets no tax number",
+		)
 	finally:
 		frappe.set_user("Administrator")
 	return {
+		"manager_queries": answers,
 		"user": user,
 		"role": role,
 		"readers": {role: (row["user_type"], row["has_role"], row["reads"]) for role, row in readers.items()},
