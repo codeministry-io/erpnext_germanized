@@ -17,9 +17,10 @@ Issues = "https://github.com/encircle360-oss/erp-germany/issues"
 # setuptools, because its editable install exposes only the package erp_germany: with package-dir naming the package,
 # it imports through a finder instead of putting the repository root on sys.path, so the tools, tests and docs next to
 # the package are no importable names on a bench that installed the app with bench get-app. flit_core's editable
-# install would put the root on sys.path.
+# install would put the root on sys.path. The upper bound is the major release the site test has proven; a new one
+# comes in through a pull request whose site test proves the editable install again.
 [build-system]
-requires = ["setuptools >=77"]
+requires = ["setuptools >=77,<85"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools]

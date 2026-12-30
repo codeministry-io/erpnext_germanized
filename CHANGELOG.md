@@ -6,6 +6,9 @@ Alle nennenswerten Änderungen an ERP-Germany stehen in dieser Datei. Das Format
 
 ### Geändert
 
+- Meldungen übersetzen nur noch die eigenen Begriffe der App (DocTypes, Rollen, Bezeichnungen) und zeigen eingegebene Werte, wie sie sind. Der Tag, ab dem die Grundeinstellungen die Geschäftsjahre zählen, und die Meldung über einen ausgeschöpften Nummernbereich stehen im Format des Benutzers.
+- setuptools ist für den Bau der App auf die Hauptversion begrenzt, mit der der Site-Test die Installation mit `bench get-app` bewiesen hat (`>=77,<85`).
+- Das Beispiel für die einmalige Übernahme der Werte einer anderen App schreibt ins Fehlerprotokoll nur noch, welches Unternehmen welche Angaben nicht bekommen hat, nicht die abgelehnten Werte.
 - Hinweise beim Speichern des Unternehmens, etwa eine Prüfziffer, die nicht passt, erscheinen jetzt orange als „Gespeichert, bitte prüfen“ statt im selben Dialog wie Fehler. Lehnt ein Fehler das Speichern ab, nennt die Meldung „Recht und Steuern: nicht gespeichert“ auch alle Hinweise desselben Speicherns. Tage und Zahlen stehen in allen Meldungen der App im Format des Benutzers, etwa „Am 01.01.2026 ergeben die Anteile 130 Prozent“.
 - Die Titel der Punkte der Deutschen Grundeinstellungen erscheinen in der Tabelle auf Deutsch. Accounts Manager darf die Seite und ihre Vorschau jetzt lesen, anwenden darf weiter nur System Manager; wer die Seite nicht öffnen darf, bekommt einen Satz, der die nötigen Rollen nennt, statt der Meldung von Frappe über das Dokument „Seite“.
 - Die App wird mit setuptools gebaut: Auf einer Bench, die sie mit `bench get-app` holt, ist nur das Paket `erp_germany` importierbar, nicht die Werkzeuge, Tests oder die Dokumentation daneben. Die Einstellungen für ruff, pytest und coverage stehen in `ruff.toml`, `pytest.ini` und `.coveragerc`.

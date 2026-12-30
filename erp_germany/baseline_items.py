@@ -6,6 +6,8 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date
 
+from erp_germany.terms import Term
+
 ROLE = "Voucher Deleter"
 # The code lists of units in the order eu_einvoice reads them: Recommendation 20, Recommendation 21, and the EN 16931
 # list of units that eu_einvoice imports on install.
@@ -170,7 +172,7 @@ def plan_settings(
 					"set",
 					(doctype, fieldname, target),
 					"{0}: {1} from {2} to {3}",
-					(doctype, fieldname, value, target),
+					(Term(doctype), fieldname, value, target),
 				)
 			)
 	if key == "rounding" and plan.changes and has_ledger_entries:
@@ -218,7 +220,7 @@ def plan_unit_codes(
 	for unit, code in UNIT_CODES.items():
 		if unit in units and unit not in done and code in codes:
 			plan.changes.append(
-				Change("link", (codes[code], unit), "Unit {0} gets the code {1}.", (unit, code))
+				Change("link", (codes[code], unit), "Unit {0} gets the code {1}.", (Term(unit), code))
 			)
 	return plan
 
@@ -257,7 +259,7 @@ def _refused(refused: Sequence[str]) -> list[Change]:
 			"note",
 			(name,),
 			"{0} is left out: an app names it as a booked voucher, but it is no submittable DocType.",
-			(name,),
+			(Term(name),),
 		)
 		for name in refused
 	]
@@ -269,7 +271,7 @@ def plan_protection(doctypes: Sequence[str], protected: Iterable[str], refused: 
 	for doctype in doctypes:
 		if doctype not in done:
 			plan.changes.append(
-				Change("protect", (doctype,), "Protect the attachments of submitted {0}.", (doctype,))
+				Change("protect", (doctype,), "Protect the attachments of submitted {0}.", (Term(doctype),))
 			)
 	return plan
 
@@ -290,16 +292,26 @@ def plan_delete_rights(
 		for role, deletes in sorted(roles.items()):
 			if deletes and role != ROLE:
 				plan.changes.append(
-					Change("revoke", (doctype, role), "{0}: {1} may no longer delete.", (doctype, role))
+					Change(
+						"revoke",
+						(doctype, role),
+						"{0}: {1} may no longer delete.",
+						(Term(doctype), Term(role)),
+					)
 				)
 		if not roles.get(ROLE):
 			plan.changes.append(
-				Change("grant", (doctype, ROLE), "{0}: {1} may delete vouchers it can read.", (doctype, ROLE))
+				Change(
+					"grant",
+					(doctype, ROLE),
+					"{0}: {1} may delete vouchers it can read.",
+					(Term(doctype), Term(ROLE)),
+				)
 			)
 	if any(change.action in ("revoke", "grant") for change in plan.changes):
 		plan.changes.append(Change("note", (), CUSTOM_RULES))
 		if not role_assigned:
-			plan.changes.append(Change("note", (ROLE,), UNASSIGNED, (ROLE,)))
+			plan.changes.append(Change("note", (ROLE,), UNASSIGNED, (Term(ROLE),)))
 	return plan
 
 

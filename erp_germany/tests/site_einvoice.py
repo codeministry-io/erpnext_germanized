@@ -354,7 +354,9 @@ RSM = "{urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100}"
 # Without one element, the stylesheet of each profile must report the rule that asks for it; a check that reports
 # nothing at all, such as a stylesheet that silently fails, cannot pass for a clean invoice then.
 BROKEN = {
+	"BASIC": (f".//{RAM}SellerTradeParty", f"{RAM}Name", "[BR-06]"),
 	"EN 16931": (f".//{RAM}SellerTradeParty", f"{RAM}Name", "[BR-06]"),
+	"EXTENDED": (f".//{RAM}SellerTradeParty", f"{RAM}Name", "[BR-06]"),
 	"XRECHNUNG": (f".//{RAM}ApplicableHeaderTradeAgreement", f"{RAM}BuyerReference", "[BR-DE-15]"),
 }
 

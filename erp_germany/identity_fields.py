@@ -2,6 +2,8 @@
 create_custom_fields takes them, and the options of their selects. The labels are English; the German texts come from
 translations/de.csv."""
 
+from erp_germany.terms import Term
+
 MODULE = "ERP-Germany"
 COMPANY = "Company"
 # The register fields of erpnext_germany, used as they are where that app is installed.
@@ -85,11 +87,11 @@ VAT_TAXATION = (AGREED, RECEIVED)
 
 # The child tables on Company: field name, DocType and label.
 TABLES = {
-	"officers": ("Company Officer", "Managing Directors and Boards"),
-	"shareholders": ("Company Shareholder", "Shareholders"),
-	"establishments": ("Company Establishment", "Establishments"),
-	"tax_registrations": ("Company Tax Registration", "Tax Registrations"),
-	"tax_regimes": ("Company Tax Regime", "Tax Regime"),
+	"officers": ("Company Officer", Term("Managing Directors and Boards")),
+	"shareholders": ("Company Shareholder", Term("Shareholders")),
+	"establishments": ("Company Establishment", Term("Establishments")),
+	"tax_registrations": ("Company Tax Registration", Term("Tax Registrations")),
+	"tax_regimes": ("Company Tax Regime", Term("Tax Regime")),
 }
 
 # The fields of each child table that the functions hand out.

@@ -18,7 +18,7 @@ frappe.ui.form.on("German Baseline", {
 			return true;
 		};
 		const render = (result, empty) =>
-			`<p>${frappe.utils.escape_html(__("Fiscal years counted from {0}", [result.as_of]))}</p>` +
+			`<p>${frappe.utils.escape_html(__("Fiscal years counted from {0}", [frappe.datetime.str_to_user(result.as_of)]))}</p>` +
 			(result.items || [])
 				.map((report) => {
 					const changes = report.changes.length
