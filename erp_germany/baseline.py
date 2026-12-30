@@ -12,7 +12,7 @@ from frappe.permissions import add_permission, setup_custom_perms, update_permis
 from frappe.utils import getdate
 
 from erp_germany import baseline_items as items
-from erp_germany import display
+from erp_germany import display, identity_fields
 
 SETTINGS = "German Baseline"
 HOOK = "erp_germany_booked_documents"
@@ -129,7 +129,29 @@ def plans(as_of: datetime.date) -> list[items.Plan]:
 				pluck="role",
 			)
 		),
+		items.plan_derived_first_days(_derived_first_days()),
 	]
+
+
+def _derived_first_days() -> list[tuple[str, str, dict]]:
+	"""Every row of the identity whose first day an app derived, by company and table, in the order of the form."""
+	found = []
+	for table, (doctype, _label) in identity_fields.TABLES.items():
+		rows = frappe.get_all(
+			doctype,
+			filters={identity_fields.FIRST_DAY_DERIVED: 1, "parenttype": identity_fields.COMPANY},
+			fields=["parent", "idx", *_described_fields(doctype), identity_fields.FIRST_DAY[table]],
+			order_by="parent, idx",
+		)
+		found += [(row.parent, table, row) for row in rows]
+	return sorted(
+		found, key=lambda entry: (entry[0], list(identity_fields.TABLES).index(entry[1]), entry[2].idx)
+	)
+
+
+def _described_fields(doctype: str) -> list[str]:
+	meta = frappe.get_meta(doctype)
+	return [fieldname for fieldname in ("role", "kind", "municipality_key") if meta.has_field(fieldname)]
 
 
 def _enabled() -> list[str]:

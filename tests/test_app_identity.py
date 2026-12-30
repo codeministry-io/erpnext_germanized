@@ -876,3 +876,30 @@ class TestOwnVatId:
 		rows = [vat_row("DE136695976"), vat_row("DE999999995", start=D(2026, 6, 1)), registration()]
 		(problem,) = rules.check_periods({"tax_registrations": rows})
 		assert problem.args[:2] == (1, 2)
+
+
+class TestFirstDayDerived:
+	def test_a_piece_whose_first_day_the_record_sets_is_not_derived(self):
+		rows = [{**regime(D(2026, 1, 1), name="r1"), "first_day_derived": True}]
+		found, _ = rules.record_regime(rows, D(2026, 3, 1), D(2026, 6, 30), {"permanent_extension": True})
+		assert [(row["from_date"], row["first_day_derived"]) for row in found] == [
+			(D(2026, 1, 1), True),
+			(D(2026, 3, 1), False),
+			(D(2026, 7, 1), False),
+		]
+
+	def test_rows_without_the_marker_stay_without_it(self):
+		found, _ = rules.record_regime(
+			[regime(D(2026, 1, 1))], D(2026, 3, 1), None, {"permanent_extension": True}
+		)
+		assert all("first_day_derived" not in row for row in found)
+
+	def test_a_changed_first_day(self):
+		assert rules.first_day_changed(
+			{"valid_from": D(2026, 1, 1)}, {"valid_from": D(2026, 2, 1)}, "tax_registrations"
+		)
+		assert not rules.first_day_changed(
+			{"from_date": D(2026, 1, 1)}, {"from_date": D(2026, 1, 1)}, "officers"
+		)
+		assert not rules.first_day_changed(None, {"from_date": D(2026, 1, 1)}, "officers")
+		assert set(fields.FIRST_DAY) == set(fields.TABLES)

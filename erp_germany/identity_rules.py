@@ -430,6 +430,18 @@ def _merge(rows: list[Row], made: set[int]) -> list[Row]:
 	return merged
 
 
+def _first_day_set(row: Row) -> None:
+	"""A piece whose first day the record set: that day is no derived one."""
+	if fields.FIRST_DAY_DERIVED in row:
+		row[fields.FIRST_DAY_DERIVED] = False
+
+
+def first_day_changed(before: Row | None, after: Row, table: str) -> bool:
+	"""Whether a person changed the first day of an existing row, which clears its marker First Day Derived."""
+	field = fields.FIRST_DAY[table]
+	return before is not None and before.get(field) != after.get(field)
+
+
 def _refuse_wrong(start: date, end: date | None, values: dict) -> dict:
 	values = {name: value for name, value in values.items() if value is not None}
 	if not values:
@@ -474,10 +486,12 @@ def record_regime(
 			pieces.append(before)
 			inside = {key: value for key, value in row.items() if key != "name"}
 			inside["from_date"] = start
+			_first_day_set(inside)
 		if end is not None and (row.get("to_date") is None or row["to_date"] > end):
 			inside["to_date"] = end
 			after = {key: value for key, value in row.items() if key != "name"}
 			after["from_date"] = _day_after(end)
+			_first_day_set(after)
 			pieces.append(after)
 		for name, value in values.items():
 			if row.get(name) != value:
