@@ -105,6 +105,7 @@ def test_invoice():
 			"customer": scaffold.CUSTOMER_NAME,
 			"company_address": scaffold.embed_test_company_address(),
 			"customer_address": scaffold.embed_test_customer_address(),
+			"set_posting_time": 1,
 			"posting_date": INVOICE_DATE,
 			"due_date": INVOICE_DATE,
 			"currency": currency,
