@@ -87,17 +87,16 @@ class TestPackage:
 	def test_the_version_is_one_pip_accepts(self):
 		assert re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+\.[1-9][0-9]*", __version__)
 
-	def test_the_app_only_shows_a_page(self):
-		"""No DocType, no settings, no scheduled job and no hook on documents; only the blocks as fixtures and the
-		removal of what has no module when the app goes."""
+	def test_the_hooks_of_the_app(self):
+		"""The fields of the identity come on install and migrate, follow erpnext_germany's register fields, and a
+		Company is checked before saving; the blocks are fixtures. Nothing runs on a schedule, nothing overrides a
+		class or a method of another app."""
 		names = {name for name in vars(hooks) if not name.startswith("_")}
 		assert (
 			sorted(
 				names
 				& {
-					"doc_events",
 					"scheduler_events",
-					"doctype_js",
 					"doctype_list_js",
 					"app_include_js",
 					"app_include_css",
@@ -105,19 +104,25 @@ class TestPackage:
 					"override_whitelisted_methods",
 					"permission_query_conditions",
 					"has_permission",
-					"after_install",
-					"after_migrate",
 					"boot_session",
 					"website_route_rules",
 				}
 			)
 			== []
 		)
-		assert list(MODULE.glob("doctype")) == []
 		assert hooks.fixtures == [
 			{"dt": "Custom HTML Block", "filters": [["name", "in", [overview.BLOCK, about.BLOCK]]]}
 		]
+		assert hooks.after_install == ["erp_germany.install.after_install"]
+		assert hooks.after_migrate == ["erp_germany.install.after_migrate"]
+		assert hooks.after_app_install == ["erp_germany.install.after_app_install"]
+		assert hooks.after_app_uninstall == ["erp_germany.install.after_app_uninstall"]
 		assert hooks.after_uninstall == ["erp_germany.install.after_uninstall"]
+		assert hooks.doc_events == {
+			"Company": {"validate": "erp_germany.identity.validate_company"},
+			"Sales Invoice": {"after_einvoice_generation": "erp_germany.einvoice.write_seller"},
+		}
+		assert hooks.jinja == {"methods": ["erp_germany.identity.erp_germany_legal_block"]}
 
 	def test_the_endpoints_only_read(self):
 		assert whitelisted() == {method: {"GET"} for method in BLOCKS.values()}
@@ -281,4 +286,4 @@ class TestTranslations:
 
 	def test_a_german_row_says_it_in_german(self):
 		same = {english for english, german in translations().items() if english == german}
-		assert same <= {"ERP-Germany", "Community (Matrix)"}
+		assert same <= {"ERP-Germany", "Community (Matrix)", "Name", "Liquidator"}

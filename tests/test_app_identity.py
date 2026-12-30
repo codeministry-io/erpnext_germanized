@@ -1,0 +1,504 @@
+"""The legal and tax identity of a company without a site: periods, the checks before saving, the selection on a day,
+the particulars for business letters and the fields on Company. Every date is fixed; nothing depends on today."""
+
+import itertools
+from datetime import date
+
+from erp_germany import identity_fields as fields
+from erp_germany import identity_rules as rules
+from erp_germany import legal_block
+from erp_germany.periods import Period, change_days, overlapping_pairs, valid_on
+
+D = date
+START = D(2026, 1, 1)
+
+
+def officer(name, role=fields.MANAGING_DIRECTOR, start=START, end=None):
+	return {"officer_name": name, "role": role, "from_date": start, "to_date": end}
+
+
+def registration(kind=fields.TAX_NUMBER, number="97/815/08154", start=START, end=None, **more):
+	row = {"kind": kind, "number": number, "valid_from": start, "valid_to": end}
+	if kind == fields.TAX_NUMBER:
+		row.setdefault("state", "Berlin")
+	row.update(more)
+	return row
+
+
+class TestPeriods:
+	def test_both_days_count(self):
+		span = Period(D(2026, 1, 1), D(2026, 12, 31))
+		assert span.covers(D(2026, 1, 1)) and span.covers(D(2026, 12, 31))
+		assert not span.covers(D(2025, 12, 31)) and not span.covers(D(2027, 1, 1))
+
+	def test_an_open_end_holds_without_limit(self):
+		assert Period(D(2026, 1, 1)).covers(D(2099, 1, 1))
+
+	def test_periods_overlap_when_they_share_a_day(self):
+		assert Period(D(2026, 1, 1), D(2026, 6, 30)).overlaps(Period(D(2026, 6, 30)))
+		assert not Period(D(2026, 1, 1), D(2026, 6, 29)).overlaps(Period(D(2026, 6, 30)))
+
+	def test_a_reversed_period(self):
+		assert Period(D(2026, 2, 1), D(2026, 1, 31)).is_reversed()
+		assert not Period(D(2026, 2, 1)).is_reversed()
+
+	def test_valid_on_keeps_the_order_and_skips_rows_without_a_start(self):
+		rows = [officer("B"), {"officer_name": "X", "from_date": None}, officer("A")]
+		assert [row["officer_name"] for row in valid_on(rows, D(2026, 3, 1), rules.TERM)] == ["B", "A"]
+
+	def test_overlapping_pairs_ignore_rows_without_a_start(self):
+		rows = [officer("A"), {"officer_name": "A", "role": fields.MANAGING_DIRECTOR, "from_date": None}]
+		assert overlapping_pairs(rows, rules.TERM, lambda row: row["officer_name"]) == []
+
+	def test_change_days(self):
+		rows = [officer("A", start=D(2026, 7, 1)), officer("B"), officer("C"), {"from_date": None}]
+		assert change_days(rows, rules.TERM) == [D(2026, 1, 1), D(2026, 7, 1)]
+
+
+class TestChecks:
+	def test_a_clean_identity_has_no_problem(self):
+		tables = {
+			"officers": [
+				officer("Erika Mustermann", end=D(2026, 6, 30)),
+				officer("erika  mustermann", start=D(2026, 7, 1)),
+			],
+			"shareholders": [
+				{"shareholder_name": "Muster Holding GmbH", "percent": 60, "from_date": D(2026, 1, 1)},
+				{"shareholder_name": "Erika Mustermann", "percent": 40, "from_date": D(2026, 1, 1)},
+			],
+			"establishments": [{"municipality_key": "11000000", "from_date": D(2026, 1, 1)}],
+			"tax_registrations": [
+				registration(scope="VAT"),
+				registration(scope="Income and Trade Taxes"),
+				registration(fields.ECONOMIC_ID, "DE136695976-00001"),
+			],
+			"tax_regimes": [
+				{"from_date": D(2026, 1, 1), "to_date": D(2026, 12, 31), "small_business": True},
+				{"from_date": D(2027, 1, 1)},
+			],
+		}
+		assert rules.check_company("DE136695976", tables, {}) == []
+
+	def test_the_same_person_in_the_same_function_twice_at_once(self):
+		problems = rules.check_periods(
+			{"officers": [officer("Erika Mustermann"), officer(" ERIKA Mustermann")]}
+		)
+		assert problems == [
+			rules.Problem("Rows {0} and {1} of {2} overlap in time.", (1, 2, "Managing Directors and Boards"))
+		]
+
+	def test_the_same_person_in_two_functions_is_fine(self):
+		rows = [officer("Erika Mustermann"), officer("Erika Mustermann", fields.SUPERVISORY_CHAIR)]
+		assert rules.check_periods({"officers": rows}) == []
+
+	def test_an_end_before_the_start(self):
+		problems = rules.check_periods(
+			{"tax_regimes": [{"from_date": D(2026, 2, 1), "to_date": D(2026, 1, 1)}]}
+		)
+		assert problems[0] == rules.Problem(
+			"Row {0} of {1}: the end lies before the start.", (1, "Tax Regime")
+		)
+
+	def test_tax_regimes_never_overlap(self):
+		rows = [{"from_date": D(2026, 1, 1)}, {"from_date": D(2027, 1, 1), "small_business": True}]
+		assert len(rules.check_periods({"tax_regimes": rows})) == 1
+
+	def test_a_steuernummer_for_all_taxes_clashes_with_any_scope(self):
+		rows = [registration(), registration(scope="VAT")]
+		assert len(rules.check_periods({"tax_registrations": rows})) == 1
+
+	def test_registrations_of_different_kinds_or_countries_do_not_clash(self):
+		rows = [
+			registration(),
+			registration(fields.ECONOMIC_ID, "DE136695976"),
+			registration(fields.FOREIGN_VAT_ID, "ATU12345678", country="Austria"),
+			registration(fields.FOREIGN_VAT_ID, "FR12345678901", country="France"),
+		]
+		assert rules.check_periods({"tax_registrations": rows}) == []
+
+	def test_shares_above_100_percent_on_a_day(self):
+		rows = [
+			{"shareholder_name": "A", "percent": 60, "from_date": D(2026, 1, 1)},
+			{"shareholder_name": "B", "percent": 50, "from_date": D(2026, 7, 1)},
+		]
+		assert rules.check_shares(rows) == [
+			rules.Problem("On {0} the shares add up to {1} percent, more than 100.", (D(2026, 7, 1), 110.0))
+		]
+
+	def test_a_steuernummer_needs_its_state_unless_in_the_13_digit_form(self):
+		rows = [
+			registration(state=None),
+			registration(number="9198081508152"),
+			registration(number="9198081508152", state=None),
+			registration(number="12", state=None),
+			registration(number="8815081508154", state=None),
+		]
+		assert [problem.message for problem in rules.check_registrations(rows, {})] == [
+			rules.NEEDS_STATE,
+			rules.NOT_OF_STATE,
+			rules.NEEDS_STATE,
+			rules.NO_TAX_NUMBER,
+		]
+
+	def test_formal_checks_refuse_and_a_check_digit_warns(self):
+		rows = [
+			registration(number="97/000/08154"),
+			registration(number="5400081500009", state=None),
+			registration(number="97/815/08155"),
+		]
+		found = [(problem.message, problem.warning) for problem in rules.check_registrations(rows, {})]
+		assert found == [
+			(rules.FORMAL["district"], False),
+			(rules.FORMAL["personal number"], False),
+			(rules.CHECK_DIGIT, True),
+		]
+
+	def test_an_economic_id_and_a_foreign_vat_id_are_checked(self):
+		rows = [
+			registration(fields.ECONOMIC_ID, "DE136695975"),
+			registration(fields.FOREIGN_VAT_ID, "ATU12345678"),
+			registration(fields.FOREIGN_VAT_ID, "FR12345678901", country="Austria"),
+			registration(fields.FOREIGN_VAT_ID, "ATU12345678", country="Austria"),
+		]
+		problems = rules.check_registrations(rows, {"Austria": "AT"})
+		assert [problem.args[0] for problem in problems] == [1, 2, 3]
+
+	def test_the_identifiers_of_shareholders_and_establishments(self):
+		shareholders = [
+			{"tax_id_number": "12345678901", "economic_id": "DE1", "tax_number": "97/815/08154"},
+			{"tax_number": "97/815/08154", "tax_number_state": "Berlin", "tax_id_number": "02476291358"},
+			{"tax_id_number": "86095742718", "economic_id": "DE136695975-00001"},
+		]
+		problems = rules.check_people(shareholders, [{"municipality_key": "1100000"}])
+		assert [(problem.message, problem.args[0], problem.warning) for problem in problems] == [
+			(rules.TAX_ID_FORMAT, 1, False),
+			(rules.ECONOMIC_FORMAT, 1, False),
+			(rules.NEEDS_STATE, 1, False),
+			(rules.TEST_TAX_ID, 2, True),
+			(rules.CHECK_DIGIT, 3, True),
+			(rules.CHECK_DIGIT, 3, True),
+			("Row {0} of {1}: the Amtlicher Gemeindeschlüssel has eight digits.", 1, False),
+		]
+
+	def test_a_valid_identification_number(self):
+		assert rules.check_tax_id_number("86095742719", 1, "Shareholders") == []
+
+	def test_economic_ids_with_the_wrong_form_refuse(self):
+		rows = [
+			registration(fields.ECONOMIC_ID, "DE136695975"),
+			registration(fields.ECONOMIC_ID, "DE1"),
+			registration(None, "anything"),
+		]
+		assert [problem.warning for problem in rules.check_registrations(rows, {})] == [True, False]
+
+	def test_several_steuernummern_at_different_tax_offices(self):
+		rows = [
+			registration(scope="VAT"),
+			registration(number="2293081508150", state=None, scope="VAT"),
+			registration(number="1197081508154", state=None, scope="VAT", tax_office="other"),
+		]
+		assert [problem.args[:2] for problem in rules.check_periods({"tax_registrations": rows})] == [(1, 3)]
+
+	def test_a_steuernummer_without_its_form_clashes_by_the_tax_office_named(self):
+		rows = [
+			registration(number="x", state=None, tax_office="Finanzamt Musterstadt"),
+			registration(number="y", state=None, tax_office="finanzamt  musterstadt"),
+			registration(number="z", state=None, tax_office="Finanzamt Beispielstadt"),
+		]
+		assert [problem.args[:2] for problem in rules.check_periods({"tax_registrations": rows})] == [(1, 2)]
+
+	def test_several_economic_ids_differ_in_their_suffix(self):
+		rows = [
+			registration(fields.ECONOMIC_ID, "DE136695976-00001"),
+			registration(fields.ECONOMIC_ID, "DE136695976-00002"),
+			registration(fields.ECONOMIC_ID, "DE 136695976-00001"),
+		]
+		assert [problem.args[:2] for problem in rules.check_periods({"tax_registrations": rows})] == [(1, 3)]
+
+	def test_a_partner_that_is_a_company_names_its_seat(self):
+		rows = [
+			{"officer_kind": fields.FIRM, "firm_registered_office": " "},
+			{"officer_kind": fields.FIRM, "firm_registered_office": "Musterstadt"},
+			{"officer_kind": fields.NATURAL_PERSON},
+		]
+		assert [problem.args[0] for problem in rules.check_officers(rows)] == [1]
+
+	def test_what_looks_like_a_vat_id(self):
+		assert rules.looks_like_vat_id("DE136695976")
+		assert rules.looks_like_vat_id("ATU12345678")
+		assert rules.looks_like_vat_id("CHE-123.456.789")
+		assert not rules.looks_like_vat_id("21/815/08150")
+		assert not rules.looks_like_vat_id("DEABCDEFG")
+		assert not rules.looks_like_vat_id(None)
+
+	def test_a_german_vat_id_in_tax_id(self):
+		(warning,) = rules.check_vat_id("DE136695975")
+		assert (warning.args, warning.warning) == (("DE136695975",), True)
+		(problem,) = rules.check_vat_id("DE13669597")
+		assert problem == rules.Problem("{0} is no German VAT ID (DE and nine digits).", ("DE13669597",))
+		assert rules.check_vat_id("de 136 695 976") == []
+		assert rules.check_vat_id("21/815/08150") == []
+		assert rules.check_vat_id(None) == []
+
+
+class TestDerived:
+	def test_a_steuernummer_gets_its_elster_form(self):
+		assert rules.derive_registration(registration()) == {
+			"elster_number": "1197081508154",
+			"tax_office_number": "1197",
+		}
+
+	def test_a_13_digit_form_without_state_tells_the_state(self):
+		assert rules.derive_registration(registration(number="1096081508187", state=None)) == {
+			"elster_number": "1096081508187",
+			"tax_office_number": "1096",
+			"state": "Saarland",
+		}
+
+	def test_other_kinds_and_wrong_numbers_get_nothing(self):
+		empty = {"elster_number": "", "tax_office_number": ""}
+		assert rules.derive_registration(registration(fields.ECONOMIC_ID, "DE136695976")) == empty
+		assert rules.derive_registration(registration(number="1")) == empty
+
+
+class TestOnADay:
+	def test_officers_on_a_day_and_by_role(self):
+		rows = [
+			officer("Erika Mustermann", end=D(2026, 6, 30)),
+			officer("Max Mustermann", start=D(2026, 7, 1)),
+			officer("Moritz Muster", fields.SUPERVISORY_CHAIR),
+		]
+		names = [row["officer_name"] for row in rules.officers_on(rows, D(2026, 6, 30))]
+		assert names == ["Erika Mustermann", "Moritz Muster"]
+		chosen = rules.officers_on(rows, D(2026, 7, 1), [fields.MANAGING_DIRECTOR])
+		assert [row["officer_name"] for row in chosen] == ["Max Mustermann"]
+
+	def test_the_management_puts_the_chair_before_the_members(self):
+		rows = [
+			officer("B", fields.BOARD_MEMBER),
+			officer("A", fields.BOARD_CHAIR),
+			officer("S", fields.SUPERVISORY_CHAIR),
+		]
+		assert [row["officer_name"] for row in rules.managing_directors_on(rows, D(2026, 1, 1))] == ["A", "B"]
+
+	def test_a_steuernummer_by_scope_falls_back_to_all_taxes(self):
+		rows = [
+			registration(number="1", scope="VAT"),
+			registration(number="2"),
+			registration(fields.ECONOMIC_ID, "DE136695976"),
+		]
+		day = D(2026, 5, 1)
+		assert rules.registration_on(rows, fields.TAX_NUMBER, day, "VAT")["number"] == "1"
+		assert rules.registration_on(rows, fields.TAX_NUMBER, day, "Wage Tax")["number"] == "2"
+		assert rules.registration_on(rows, fields.TAX_NUMBER, day)["number"] == "2"
+		assert rules.registration_on(rows, fields.ECONOMIC_ID, day)["number"] == "DE136695976"
+		assert rules.registration_on(rows, fields.FOREIGN_VAT_ID, day) is None
+
+	def test_without_a_row_for_all_taxes(self):
+		rows = [registration(number="1", scope="VAT")]
+		assert rules.registration_on(rows, fields.TAX_NUMBER, D(2026, 5, 1))["number"] == "1"
+		assert rules.registration_on(rows, fields.TAX_NUMBER, D(2026, 5, 1), "Wage Tax") is None
+
+	def test_the_regime_on_a_day(self):
+		rows = [{"from_date": D(2026, 1, 1), "to_date": D(2026, 12, 31), "small_business": True}]
+		assert rules.regime_on(rows, D(2026, 12, 31))["small_business"]
+		assert rules.regime_on(rows, D(2027, 1, 1)) is None
+
+	def test_a_day_without_a_regime_is_unknown_not_false(self):
+		rows = [{"from_date": D(2026, 1, 1), "to_date": D(2026, 12, 31), "small_business": False}]
+		assert rules.small_business_on(rows, D(2026, 6, 1)) is False
+		assert rules.small_business_on(rows, D(2027, 6, 1)) is None
+
+
+GERMAN = {
+	"Chair": "Vorsitz",
+	"Registered office": "Sitz",
+	"Register court": "Registergericht",
+	"Managing director": "Geschäftsführer",
+	"Managing directors": "Geschäftsführer",
+	"Share capital": "Stammkapital",
+	"Capital stock": "Grundkapital",
+}
+
+
+def money(amount):
+	return f"{amount:,.2f} EUR".replace(",", "X").replace(".", ",").replace("X", ".")
+
+
+class TestLegalBlock:
+	def test_a_gmbh(self):
+		identity = {
+			"company_name": "Muster GmbH",
+			"legal_form": "GmbH",
+			"registered_office": "Musterstadt",
+			"register_type": "HRB",
+			"register_number": "12345",
+			"register_court": "Musterstadt",
+			"share_capital": 25000,
+			"vat_id": "DE136695976",
+		}
+		officers = [officer("Erika Mustermann"), officer("Max Mustermann")]
+		block = legal_block.build(
+			identity, officers, "21/815/08150", lambda text: GERMAN.get(text, text), money
+		)
+		assert block["register"] == "HRB 12345"
+		assert block["register_court"] == "Amtsgericht Musterstadt"
+		assert block["managing_directors"] == ["Erika Mustermann", "Max Mustermann"]
+		assert block["lines"] == [
+			"Muster GmbH",
+			"Sitz: Musterstadt",
+			"Registergericht: Amtsgericht Musterstadt, HRB 12345",
+			"Geschäftsführer: Erika Mustermann, Max Mustermann",
+			"Stammkapital: 25.000,00 EUR",
+			"VAT ID: DE136695976",
+			"Tax number: 21/815/08150",
+		]
+
+	def test_an_ag_with_board_and_supervisory_chair_and_outstanding_contributions(self):
+		identity = {
+			"company_name": "Muster AG",
+			"legal_form": "AG",
+			"register_court": "Amtsgericht Musterstadt",
+			"share_capital": 50000,
+			"outstanding_contributions": 12500,
+		}
+		officers = [
+			officer("Max Mustermann", fields.BOARD_MEMBER),
+			officer("Erika Mustermann", fields.BOARD_CHAIR),
+			officer("Moritz Muster", fields.SUPERVISORY_CHAIR),
+		]
+		block = legal_block.build(identity, officers, "", lambda text: text, money)
+		assert block["executive_board"] == ["Erika Mustermann (Chair)", "Max Mustermann"]
+		assert block["supervisory_board_chair"] == "Moritz Muster"
+		assert block["lines"] == [
+			"Muster AG",
+			"Register court: Amtsgericht Musterstadt",
+			"Executive board: Erika Mustermann (Chair), Max Mustermann",
+			"Chair of the supervisory board: Moritz Muster",
+			"Capital stock: 50.000,00 EUR, outstanding contributions 12.500,00 EUR",
+		]
+
+	def test_one_director_owners_partners_and_liquidators(self):
+		officers = [
+			officer("Erika Mustermann"),
+			officer("Muster Verwaltungs GmbH", fields.LIABLE_PARTNER),
+			officer("Max Mustermann", fields.LIQUIDATOR),
+			officer("Moritz Muster", fields.OWNER),
+		]
+		block = legal_block.build({}, officers, "", lambda text: text, money)
+		assert block["lines"] == [
+			"Managing director: Erika Mustermann",
+			"Personally liable partner: Muster Verwaltungs GmbH",
+			"Liquidators: Max Mustermann",
+			"Owner: Moritz Muster",
+		]
+		assert block["company_name"] == block["register"] == block["register_court"] == ""
+
+	def test_a_partner_that_is_a_company_with_its_particulars(self):
+		partner = officer("Muster Verwaltungs GmbH", fields.LIABLE_PARTNER) | {
+			"officer_kind": fields.FIRM,
+			"firm_registered_office": "Musterstadt",
+			"firm_register_type": "HRB",
+			"firm_register_number": "4711",
+			"firm_register_court": "Musterstadt",
+			"firm_managing_directors": "Erika Mustermann\n\nMax Mustermann\n",
+		}
+		block = legal_block.build(
+			{"company_name": "Muster GmbH & Co. KG"}, [partner], "", lambda text: text, money
+		)
+		assert block["liable_partners"] == [
+			"Muster Verwaltungs GmbH, registered office Musterstadt, Amtsgericht Musterstadt, HRB 4711, "
+			"managing directors Erika Mustermann, Max Mustermann"
+		]
+		bare = partner | {
+			"firm_registered_office": "",
+			"firm_register_number": "",
+			"firm_managing_directors": "",
+		}
+		assert (
+			legal_block.partner(bare, lambda text: text)
+			== "Muster Verwaltungs GmbH, Amtsgericht Musterstadt, HRB"
+		)
+
+	def test_another_legal_form_prints_as_entered(self):
+		identity = {"legal_form": fields.OTHER_FORM, "legal_form_other": "Ltd."}
+		assert legal_block.build(identity, [], "", lambda text: text, money)["legal_form"] == "Ltd."
+		assert legal_block.legal_form({"legal_form": "GmbH", "legal_form_other": "x"}) == "GmbH"
+
+	def test_a_court_written_as_text_finds_its_entry(self):
+		courts = ["", "Berlin (Charlottenburg)", "Köln", "Kölner Land"]
+		assert legal_block.match_court("Amtsgericht Köln", courts) == "Köln"
+		assert (
+			legal_block.match_court("  amtsgericht   berlin (charlottenburg) ", courts)
+			== "Berlin (Charlottenburg)"
+		)
+		assert legal_block.match_court("Amtsgericht Atlantis", courts) is None
+		assert legal_block.match_court("", courts) is None
+		assert legal_block.match_court("Köln", ["Köln", "köln"]) is None
+
+	def test_the_register_number_alone(self):
+		block = legal_block.build({"register_number": "123"}, [], "", lambda text: text, money)
+		assert block["lines"] == ["Register court: 123"]
+
+	def test_the_court_name(self):
+		assert legal_block.court_name(" Musterstadt ") == "Amtsgericht Musterstadt"
+		assert legal_block.court_name("Amtsgericht Musterstadt") == "Amtsgericht Musterstadt"
+		assert legal_block.court_name("") == ""
+
+
+class TestCompanyFields:
+	def test_the_tab_follows_the_first_tab_and_holds_every_table(self):
+		found = fields.identity_fields(with_register=False)
+		assert found[0] == {
+			"fieldname": "legal_tax_tab",
+			"label": "Legal and Tax",
+			"fieldtype": "Tab Break",
+			"insert_after": "old_parent",
+			"module": "ERP-Germany",
+		}
+		tables = [(field["fieldname"], field["options"]) for field in found if field["fieldtype"] == "Table"]
+		assert tables == [(name, doctype) for name, (doctype, _label) in fields.TABLES.items()]
+		assert all(field["module"] == "ERP-Germany" for field in found)
+
+	def test_each_field_follows_the_one_before(self):
+		for with_register in (False, True):
+			found = fields.identity_fields(with_register)
+			for before, field in itertools.pairwise(found):
+				assert field["insert_after"] == before["fieldname"]
+
+	def test_the_register_fields_only_without_erpnext_germany(self):
+		assert not set(fields.REGISTER_FIELDS) & set(fields.own_fieldnames(False))
+		assert set(fields.REGISTER_FIELDS) <= set(fields.own_fieldnames(True))
+		register = {field["fieldname"]: field for field in fields.register_fields("x")}
+		assert register["register_type"]["options"].split("\n") == [
+			"",
+			"HRA",
+			"HRB",
+			"GnR",
+			"GsR",
+			"PR",
+			"VR",
+		]
+		assert register["register_court"]["fieldtype"] == "Data"
+
+	def test_the_private_tables_lie_on_permission_level_1(self):
+		levels = {field["fieldname"]: field.get("permlevel", 0) for field in fields.identity_fields(False)}
+		assert {name for name, level in levels.items() if level == 1} == {
+			*fields.PRIVATE_TABLES,
+			*(f"{name}_section" for name in fields.PRIVATE_TABLES),
+		}
+
+	def test_the_documented_fields_of_company(self):
+		own = set(fields.own_fieldnames(True))
+		for fieldname in (
+			"legal_form",
+			"registered_office",
+			"place_of_management",
+			"legal_form_other",
+			"share_capital",
+			*(fieldname for fieldname, _label, _type in fields.FILING_ADDRESS),
+			"outstanding_contributions",
+			"business_purpose",
+			*fields.TABLES,
+		):
+			assert fieldname in own
