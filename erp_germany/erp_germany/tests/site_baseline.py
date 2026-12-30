@@ -113,11 +113,12 @@ def check_apply() -> dict:
 	return {key: len(report["changes"]) for key, report in applied.items()} | {"deleting": deletions}
 
 
-def deleted_by(person: str, name: str) -> bool:
-	"""Whether the user can delete the journal entry; a refusal leaves it in place."""
+def deleted_by(person: str, name: str, ignore_permissions: bool = False) -> bool:
+	"""Whether the journal entry can be deleted during the user's request, by the user or by server code that ignores
+	permissions; a refusal leaves it in place."""
 	frappe.set_user(person)
 	try:
-		frappe.delete_doc("Journal Entry", name)
+		frappe.delete_doc("Journal Entry", name, ignore_permissions=ignore_permissions)
 	except frappe.PermissionError:
 		return False
 	finally:
@@ -128,7 +129,8 @@ def deleted_by(person: str, name: str) -> bool:
 
 def check_deleting(deleter: str, alone: str) -> dict:
 	"""Deleting a draft needs the right to read it: the role alone cannot, with Accounts User it can, and User
-	Permissions per company count."""
+	Permissions per company count; server code that deletes with ignore_permissions=True during the request of a user
+	who cannot read the draft can."""
 	limited = user("erp-germany-limited@example.com", ["Accounts User", items.ROLE])
 	if not frappe.db.exists(
 		"User Permission", {"user": limited, "allow": "Company", "for_value": PARTNERSHIP}
@@ -143,6 +145,7 @@ def check_deleting(deleter: str, alone: str) -> dict:
 			("deleter", COMPANY),
 			("other company", COMPANY),
 			("own company", PARTNERSHIP),
+			("server code", COMPANY),
 		)
 	}
 	frappe.db.commit()
@@ -151,9 +154,17 @@ def check_deleting(deleter: str, alone: str) -> dict:
 		"deleter": deleted_by(deleter, drafts["deleter"]),
 		"other company": deleted_by(limited, drafts["other company"]),
 		"own company": deleted_by(limited, drafts["own company"]),
+		"server code": deleted_by(limited, drafts["server code"], ignore_permissions=True),
 	}
 	expect(
-		found == {"alone": False, "deleter": True, "other company": False, "own company": True},
+		found
+		== {
+			"alone": False,
+			"deleter": True,
+			"other company": False,
+			"own company": True,
+			"server code": True,
+		},
 		f"who could delete which draft: {found}",
 	)
 	expect(frappe.db.exists("Journal Entry", drafts["alone"]), "the refused draft is gone")

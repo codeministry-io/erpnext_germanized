@@ -153,13 +153,16 @@ def _report(plan: items.Plan, enabled: list[str]) -> dict:
 
 
 def governed_doctypes() -> set[str]:
-	return {*items.BOOKED, *frappe.get_hooks(HOOK)}
+	return set(_booked()[0])
 
 
 def guard_delete(doc, method=None) -> None:
 	"""doc_events: on_trash of every DocType. Frappe checks the right to delete on its own; for the booked vouchers
 	this app governs, deleting also needs the right to read the document, so that nobody deletes what they may not
-	see, such as a draft of another company."""
+	see, such as a draft of another company. Server code that deletes with ignore_permissions=True decides itself, as
+	Frappe's own check of the right to delete lets it."""
+	if doc.flags.ignore_permissions:
+		return
 	if doc.doctype in governed_doctypes() and not doc.has_permission("read"):
 		frappe.throw(
 			_("You may not delete {0} {1}: deleting it needs the right to read it.").format(
