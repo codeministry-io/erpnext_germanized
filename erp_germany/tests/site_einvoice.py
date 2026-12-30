@@ -5,8 +5,9 @@ check of the business rules (EN 16931, XRechnung, Factur-X BASIC and EXTENDED) m
 without the seller's legal data (the baseline), then with them: registered office, register entry, the Steuernummer in
 ERPNext's field tax_id and the VAT ID as a row of the tax registrations. Each XML with the data carries BT-30, BT-31
 and BT-32 and, in the profiles that have it, BT-33. An intra-community supply (category K) and a reverse-charge invoice
-(AE) carry the seller's VAT ID and fail none of the rules that ask for it (BR-IC-02, BR-AE-02); an invoice with a line
-not subject to VAT (O) carries none and does not break BR-O-02.
+(AE) carry the seller's VAT ID, an invoice with a line not subject to VAT (O) carries none, and none of the three
+fails a business rule, least of all BR-IC-02, BR-AE-02 or BR-O-02; the intra-community supply goes to an address in
+another member state (BR-IC-12).
 
 The invoices are built from the masters of eu_einvoice's test scaffold on the records ERPNext's setup creates (groups,
 units, warehouse types), a fiscal year, a tax account, contacts, addresses with postal codes, a buyer reference, a
@@ -240,6 +241,20 @@ def masters() -> dict:
 	if not any(row.company == company for row in customer.get("supplier_numbers") or []):
 		customer.append("supplier_numbers", {"company": company, "supplier_number": "L-4711"})
 		customer.save(ignore_permissions=True)
+	abroad = f"{PREFIX} Lieferadresse Wien"
+	if not frappe.db.exists("Address", {"address_title": abroad}):
+		frappe.get_doc(
+			{
+				"doctype": "Address",
+				"address_title": abroad,
+				"address_type": "Shipping",
+				"address_line1": "Musterweg 1",
+				"pincode": "1010",
+				"city": "Wien",
+				"country": "Austria",
+				"links": [{"link_doctype": "Customer", "link_name": scaffold.CUSTOMER_NAME}],
+			}
+		).insert(ignore_permissions=True)
 	categories = {}
 	for code in ("K", "AE", "O"):
 		name = ensure("Tax Category", f"{PREFIX} {code}", {"title": f"{PREFIX} {code}"})
@@ -254,6 +269,7 @@ def masters() -> dict:
 		"categories": categories,
 		"seller_address": seller_address,
 		"buyer_address": buyer_address,
+		"abroad": frappe.db.get_value("Address", {"address_title": abroad}),
 		"seller_contact": contact(
 			"Erika", "Rechnung", "rechnung@verkaeufer.example", "+49 30 1234567", "Company", company
 		),
@@ -313,6 +329,8 @@ def complete_invoice(setup: dict, category: str | None = None):
 				"rate": 19,
 			},
 		)
+	if category == "K":
+		invoice.shipping_address_name = setup["abroad"]
 	invoice.flags.ignore_permissions = True
 	invoice.insert()
 	for row in invoice.payment_schedule:
@@ -333,8 +351,8 @@ def schematron_errors(xml: bytes, profile: str) -> list[str]:
 
 
 def check_category(setup: dict, category: str, rule: str, vat_id_expected: bool) -> dict:
-	"""An invoice of the VAT category: whether the seller's VAT ID is there as the category asks, and the rule about it
-	does not fail; the other failed rules are recorded, since the invoice is complete only for category S."""
+	"""An invoice of the VAT category: the seller's VAT ID is there as the category asks, and no business rule fails,
+	least of all the one about it; an intra-community supply goes to an address in another member state (BR-IC-12)."""
 	invoice = complete_invoice(setup, category)
 	xml = generate(invoice, "EN 16931")
 	seller = seller_of(xml)
@@ -346,7 +364,8 @@ def check_category(setup: dict, category: str, rule: str, vat_id_expected: bool)
 	errors = schematron_errors(xml, "EN 16931")
 	broken = [error for error in errors if rule in error]
 	expect(not broken, f"a category {category} invoice breaks {rule}: {broken}")
-	return {"schemes": seller["schemes"], "other failed rules": [error[:60] for error in errors]}
+	expect(not errors, f"a category {category} invoice fails business rules: {errors}")
+	return {"schemes": seller["schemes"], "failed rules": 0}
 
 
 def run() -> dict:
