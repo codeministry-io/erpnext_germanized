@@ -3,9 +3,9 @@ validates an e-invoice of its own test invoice in every profile it offers, for a
 register entry and Steuernummer, and each XML carries BT-30 and BT-32 and, in the profiles that have it, BT-33. A
 profile that fails also without these data is reported as one eu_einvoice cannot generate for its test invoice.
 
-It builds the test invoice of eu_einvoice (eu_einvoice.tests.helpers) from the company and addresses of its test
-scaffold and the customer group, territory, item group and unit the set-up site already has; ERPNext's own test records,
-which the helper would build first, need an empty test site."""
+It builds the test invoice of eu_einvoice (eu_einvoice.tests.helpers) from the masters of its test scaffold on the
+records ERPNext's setup creates (groups, units, warehouse types) and a fiscal year; ERPNext's own test records, which the
+helper would build first, need an empty test site."""
 
 from xml.etree import ElementTree
 
@@ -64,41 +64,32 @@ def generate(invoice, profile: str) -> bytes:
 	return get_einvoice(invoice)
 
 
-def leaf(doctype: str) -> str:
-	return frappe.db.get_value(doctype, {"is_group": 0}, "name", order_by="lft")
+def ensure_fiscal_year(day: str) -> None:
+	if frappe.db.exists("Fiscal Year", {"year_start_date": ("<=", day), "year_end_date": (">=", day)}):
+		return
+	year = day[:4]
+	frappe.get_doc(
+		{
+			"doctype": "Fiscal Year",
+			"year": f"E-Invoice {year}",
+			"year_start_date": f"{year}-01-01",
+			"year_end_date": f"{year}-12-31",
+		}
+	).insert(ignore_permissions=True)
 
 
 def test_invoice():
-	"""The draft Sales Invoice of eu_einvoice.tests.helpers.ensure_embed_test_sales_invoice, for EN 16931."""
+	"""The draft Sales Invoice of eu_einvoice.tests.helpers.ensure_embed_test_sales_invoice, for EN 16931, on records
+	of ERPNext's setup instead of its test records."""
+	from erpnext.setup.setup_wizard.operations import install_fixtures
 	from eu_einvoice.tests import scaffold
 
 	frappe.set_user("Administrator")
+	install_fixtures.install(country="Germany")
+	ensure_fiscal_year(frappe.utils.nowdate())
 	company = scaffold.ensure_embed_test_company()
-	if not frappe.db.exists("Customer", scaffold.CUSTOMER_NAME):
-		frappe.get_doc(
-			{
-				"doctype": "Customer",
-				"customer_name": scaffold.CUSTOMER_NAME,
-				"customer_type": "Company",
-				"customer_group": leaf("Customer Group"),
-				"territory": leaf("Territory"),
-				"tax_id": scaffold.CUSTOMER_TAX_ID,
-			}
-		).insert(ignore_permissions=True)
-	if not frappe.db.exists("Item", scaffold.ITEM_CODE):
-		frappe.get_doc(
-			{
-				"doctype": "Item",
-				"item_code": scaffold.ITEM_CODE,
-				"item_name": scaffold.ITEM_CODE,
-				"item_group": leaf("Item Group"),
-				"stock_uom": "Nos"
-				if frappe.db.exists("UOM", "Nos")
-				else frappe.db.get_value("UOM", {}, "name"),
-				"is_stock_item": 0,
-				"is_sales_item": 1,
-			}
-		).insert(ignore_permissions=True)
+	scaffold.ensure_embed_test_customer()
+	scaffold.ensure_embed_test_item()
 	scaffold.ensure_embed_test_addresses()
 	invoice = frappe.new_doc("Sales Invoice")
 	invoice.update(
