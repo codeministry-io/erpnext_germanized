@@ -247,21 +247,25 @@ def check_saving() -> dict:
 		"overlap" in together and "check digit" in together and "Please also check" in together,
 		f"an overlap and a check digit were not reported together: {together}",
 	)
-	shares = refused(
-		company,
-		lambda doc: doc.append(
-			"shareholders",
-			{
-				"shareholder_name": "Zweite Holding",
-				"kind": "Corporation",
-				"percent": 30,
-				"from_date": "2026-01-01",
-			},
-		),
-	)
-	day = frappe.utils.formatdate("2026-01-01")
+	# The day in a message follows the date format of the user; the test site has none and would show the ISO form.
+	frappe.local.user_date_format = "dd.mm.yyyy"
+	try:
+		shares = refused(
+			company,
+			lambda doc: doc.append(
+				"shareholders",
+				{
+					"shareholder_name": "Zweite Holding",
+					"kind": "Corporation",
+					"percent": 30,
+					"from_date": "2026-01-01",
+				},
+			),
+		)
+	finally:
+		frappe.local.user_date_format = None
 	expect(
-		day in shares and " 130 " in shares and "2026-01-01" not in shares and "130.0" not in shares,
+		"01.01.2026" in shares and " 130 " in shares and "130.0" not in shares,
 		f"the shares were refused without the day and number in the user's format: {shares}",
 	)
 	frappe.clear_messages()
