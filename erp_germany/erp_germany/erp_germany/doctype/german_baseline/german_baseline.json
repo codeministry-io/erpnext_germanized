@@ -1,0 +1,51 @@
+{
+ "actions": [],
+ "creation": "2026-12-29 12:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 0,
+ "engine": "InnoDB",
+ "field_order": [
+  "items_section",
+  "items"
+ ],
+ "fields": [
+  {
+   "fieldname": "items_section",
+   "fieldtype": "Section Break",
+   "label": "Settings Every German Company Needs",
+   "description": "Switch off what does not fit your company, save, look at the preview, then apply. Nothing here is applied on installing or updating the app; applying again changes only what differs."
+  },
+  {
+   "fieldname": "items",
+   "fieldtype": "Table",
+   "label": "Settings",
+   "options": "German Baseline Item"
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "issingle": 1,
+ "istable": 0,
+ "links": [],
+ "modified": "2026-12-29 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "ERP-Germany",
+ "name": "German Baseline",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 0,
+   "print": 0,
+   "read": 1,
+   "role": "System Manager",
+   "share": 0,
+   "write": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1
+}

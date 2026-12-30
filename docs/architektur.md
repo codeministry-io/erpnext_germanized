@@ -95,7 +95,7 @@ Was bleibt, wie es war: dieselben Apps in denselben Versionen, dieselben Pfade (
 
 ## Die App erp_germany
 
-Die App `erp_germany` ist die einzige App aus diesem Repository. Sie zeigt in ERPNext den Arbeitsbereich „ERP-Germany“ mit der Version des Images, den Apps der Site und dem Kasten „Über ERP-Germany“, siehe [Apps](apps.md#erp-germany). Ihr Ordner `erp_germany/` ist eine gewöhnliche Frappe-App mit `pyproject.toml` und dem Paket `erp_germany/erp_germany`.
+Die App `erp_germany` ist die einzige App aus diesem Repository. Sie ist die deutsche Grundlage der Boten, mit der rechtlichen und steuerlichen Identität des Unternehmens, den Nummernkreisen je Unternehmen und den Deutschen Grundeinstellungen, deren Felder und Funktionen andere Apps zur Laufzeit lesen, siehe [Schnittstellen](schnittstellen.md). Außerdem zeigt sie in ERPNext den Arbeitsbereich „ERP-Germany“ mit der Version des Images, den Apps der Site und dem Kasten „Über ERP-Germany“, siehe [Apps](apps.md#erp-germany). Ihr Ordner `erp_germany/` ist eine gewöhnliche Frappe-App mit `pyproject.toml` und dem Paket `erp_germany/erp_germany`.
 
 **Wie sie ins Image kommt.** Das Image holt sie nicht aus einem Repository wie die Apps aus `apps.json`, sondern aus dem Build-Kontext. Ein eigenes `RUN` der Stufe `own` bindet den Ordner `erp_germany/` ein, nach den Apps aus `OWN_APPS` und vor dem Kürzen der Node.js-Pakete, und installiert die App so, wie `bench get-app` es tut:
 

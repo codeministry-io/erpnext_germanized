@@ -29,8 +29,9 @@ doc_events = {
 	"Customer": {"autoname": "erp_germany.numbering.number_party"},
 	"Supplier": {"autoname": "erp_germany.numbering.number_party"},
 	# Frappe reverts the counter of a deleted document by its naming series, not by the Document Naming Rule that named it.
+	# A booked voucher may be deleted only by a user who may read it; then a draft gives its number back.
 	"*": {
-		"on_trash": "erp_germany.numbering.revert_counter",
+		"on_trash": ["erp_germany.baseline.guard_delete", "erp_germany.numbering.revert_counter"],
 		"after_delete": "erp_germany.numbering.keep_counter",
 	},
 	# eu_einvoice calls it with the drafthorse document of the e-invoice before writing the XML.

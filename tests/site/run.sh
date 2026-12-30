@@ -768,6 +768,14 @@ if [[ " ${names[*]} " == *" erpnext_germany "* ]]; then
 	tail -n 1 <<<"$register"
 fi
 
+# The German baseline changes rights and settings that the checks above rely on, so it comes after them: nothing applied on
+# install, a preview with the day of the fiscal years, applying only the items switched on, the role that adds only
+# deleting, and nothing left on a second run (erp_germany/erp_germany/tests/site_baseline.py).
+step "ERP-Germany: the German baseline"
+baseline=$(bench_output --site "$SITE" execute erp_germany.tests.site_baseline.run 2>&1) ||
+	fail "the German baseline on $SITE is not as it should be: $baseline"
+tail -n 1 <<<"$baseline"
+
 # The seller's legal data in real e-invoices of eu_einvoice, in every profile it offers; it adds the test company, customer and
 # item of eu_einvoice, so this comes last (erp_germany/erp_germany/tests/site_einvoice.py).
 if [[ " ${names[*]} " == *" eu_einvoice "* ]]; then

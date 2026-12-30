@@ -22,7 +22,7 @@ DOCK = APP / "dock" / "erp_germany" / "erp_germany.json"
 FIXTURE = APP / "fixtures" / "custom_html_block.json"
 SVG = "{http://www.w3.org/2000/svg}"
 # The symbols of Frappe 16 that the menu uses, from frappe/public/icons/lucide/icons.svg.
-DESK_SYMBOLS = {"icon-house", "icon-layers", "icon-hash"}
+DESK_SYMBOLS = {"icon-house", "icon-layers", "icon-hash", "icon-shield-check"}
 BLOCKS = {
 	overview.BLOCK: "erp_germany.overview_block.render",
 	about.BLOCK: "erp_germany.about_block.render",
@@ -128,7 +128,7 @@ class TestPackage:
 			"Customer": {"autoname": "erp_germany.numbering.number_party"},
 			"Supplier": {"autoname": "erp_germany.numbering.number_party"},
 			"*": {
-				"on_trash": "erp_germany.numbering.revert_counter",
+				"on_trash": ["erp_germany.baseline.guard_delete", "erp_germany.numbering.revert_counter"],
 				"after_delete": "erp_germany.numbering.keep_counter",
 			},
 			"Sales Invoice": {"after_einvoice_generation": "erp_germany.einvoice.write_seller"},
@@ -136,11 +136,13 @@ class TestPackage:
 		assert hooks.naming_series_variables == {"DOCPREFIX": "erp_germany.numbering.document_prefix"}
 		assert hooks.jinja == {"methods": ["erp_germany.identity.erp_germany_legal_block"]}
 
-	def test_the_endpoints_read_and_only_the_counters_change_with_a_post(self):
+	def test_the_endpoints_read_and_only_counters_and_baseline_change_with_a_post(self):
 		assert whitelisted() == {
 			**{method: {"GET"} for method in BLOCKS.values()},
 			"erp_germany.numbering.proposed_document_types": {"GET"},
 			"erp_germany.numbering.align_party_counters": {"POST"},
+			"erp_germany.baseline.preview": {"GET"},
+			"erp_germany.baseline.apply": {"POST"},
 		}
 
 
@@ -215,6 +217,7 @@ class TestMenu:
 		] == [
 			("Link", "Workspace", "ERP-Germany", "ERP-Germany"),
 			("Link", "DocType", "Document Numbering Settings", "Document Numbering"),
+			("Link", "DocType", "German Baseline", "German Baseline"),
 		]
 
 	def test_the_workspace_is_public_for_every_user_of_the_desk(self):
