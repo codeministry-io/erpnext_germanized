@@ -466,7 +466,7 @@ Die App zeigt in ERPNext, dass die Site mit ERP-Germany läuft. Sie bringt den A
 - das Gruppenbild der vier Boten,
 - die Überschrift „Digitale Souveränität für deutsche Unternehmen.“ und den Satz „Diese Installation läuft mit ERP-Germany, der Distribution von ERPNext für deutsche Unternehmen.“,
 - „Version der Distribution:“ mit dem Tag des Images, etwa `16.61.0-29`, und darunter „Apps auf dieser Site“ mit dem Titel und der Version jeder installierten App,
-- „Arbeitsbereiche der Boten“ mit Verweisen auf die Arbeitsbereiche „Steuern“ (Steuerbote), „Geschäftspost“ (Briefbote), „Bankbote“ und „Automatisierungsbote“, jeweils nur, wenn die App auf der Site installiert ist und der Benutzer den Arbeitsbereich öffnen darf,
+- „Arbeitsbereiche der Boten“ mit Verweisen auf die Arbeitsbereiche „Steuern“ (Steuerbote), „Geschäftspost“ (Briefbote), „Bankbote“, „Forderungsbote“, „Versandbote“ und „Automatisierungsbote“, jeweils nur, wenn die App auf der Site installiert ist und der Benutzer den Arbeitsbereich öffnen darf,
 - den Kasten „Über ERP-Germany“ wie bei den Boten: „ERP-Germany“ mit der Version, „ERP-Germany ist freie Software (Apache-2.0) der encircle360 GmbH und aller Mitwirkenden.“, die Verweise Quelltext, Dokumentation, Fehler melden, Community (Matrix) und Haftungsausschluss und „Einführung, Betrieb und Unterstützung: encircle360.com“.
 
 Die Texte stehen im Code englisch und kommen mit deutscher Übersetzung; Benutzer mit der Sprache Deutsch sehen sie wie oben. Die Seite lädt nichts von anderen Seiten, nur ihre Bilder aus den Assets der App; Verweise nach außen öffnen in einem neuen Tab und geben die Adresse der Site nicht weiter.

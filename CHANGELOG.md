@@ -4,6 +4,10 @@ Alle nennenswerten Änderungen an ERP-Germany stehen in dieser Datei. Das Format
 
 ## Unveröffentlicht
 
+### Geändert
+
+- Die Übersicht im Arbeitsbereich ERP-Germany führt auch zu den Arbeitsbereichen „Forderungsbote“ und „Versandbote“, jeweils nur, wenn die App auf der Site installiert ist und der Benutzer den Arbeitsbereich öffnen darf. Ein Test prüft, dass jede App der Familie im Image, die in `OWN_APPS` steht, dort einen Eintrag hat.
+
 ## [16.64.1-5] - 2026-12-30
 
 ### Geändert
