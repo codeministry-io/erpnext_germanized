@@ -132,6 +132,12 @@ built_version=$(jq -r '.erp_germany.version' <<<"$manifest")
 [[ -n "$app_version" && "$built_version" == "$app_version" ]] ||
 	fail "the image has erp_germany $built_version, erp_germany/__init__.py has ${app_version:-no version}"
 printf '  %-16s %-10s %s\n' erp_germany "$app_version" "the root of this repository"
+# Of the repository, only the app goes into the image: its pyproject.toml and its package, nothing of the tools, tests,
+# docs or workflows next to them.
+app_files=$(docker run --rm --quiet --entrypoint ls "$image" -A apps/erp_germany | tr '\n' ' ')
+[[ "$app_files" == "erp_germany pyproject.toml " ]] ||
+	fail "apps/erp_germany of the image holds $app_files, not only the package erp_germany and pyproject.toml"
+printf '  %-16s %s\n' apps/erp_germany "$app_files"
 
 step "Ghostscript for the PDF/A-3 invoices of eu_einvoice"
 docker run --rm --quiet --entrypoint gs "$image" --version
