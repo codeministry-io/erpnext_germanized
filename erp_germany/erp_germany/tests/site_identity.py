@@ -3,10 +3,13 @@ fields of erpnext_germany used as they are, the check before saving, the functio
 what a user who may read only level 0 of Company gets, that every standard rule of Company survives, and the seller's legal data in an e-invoice. It works on two
 companies of its own, which it creates once and resets on every run; every date is fixed."""
 
+import datetime
+
 import frappe
 
 from erp_germany import einvoice, identity
 from erp_germany import identity_fields as fields
+from erp_germany import identity_rules as rules
 
 COMPANY = "Muster Identität GmbH"
 ABBR = "MIG"
@@ -252,6 +255,26 @@ def check_functions() -> dict:
 	)
 	regime = identity.tax_regime(COMPANY, "2027-03-01")
 	expect(regime["vat_taxation"] == fields.RECEIVED, f"the regime in 2027 is {regime}")
+	regimes = identity.tax_regimes(COMPANY, "2025-12-01", "2027-01-31")
+	expect(
+		[(str(row["from_date"]), row["vat_taxation"], row["small_business"]) for row in regimes]
+		== [("2026-01-01", fields.AGREED, True), ("2027-01-01", fields.RECEIVED, False)],
+		f"the regimes from December 2025 to January 2027 are {regimes}",
+	)
+	expect(
+		rules.regime_on(regimes, datetime.date(2025, 12, 31)) is None,
+		"a day before the first regime is known",
+	)
+	expect(identity.tax_regimes(COMPANY, "2025-01-01", "2025-12-31") == [], "2025 has a regime")
+	expect(
+		identity.tax_regimes(PARTNERSHIP, "2026-01-01", "2026-12-31") == [], "the partnership has a regime"
+	)
+	try:
+		identity.tax_regimes(COMPANY, "2026-12-31", "2026-01-01")
+	except frappe.ValidationError:
+		pass
+	else:
+		raise AssertionError("tax_regimes accepted a range that ends before it starts")
 	number = identity.tax_registration(COMPANY, fields.TAX_NUMBER, "2026-05-01", "VAT")
 	expect(number["elster_number"] == "1197081508154", f"the Steuernummer for VAT is {number}")
 	vat = identity.tax_registration(COMPANY, fields.VAT_ID, "2026-05-01")

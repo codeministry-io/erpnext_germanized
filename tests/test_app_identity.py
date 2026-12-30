@@ -7,7 +7,7 @@ from datetime import date
 from erp_germany import identity_fields as fields
 from erp_germany import identity_rules as rules
 from erp_germany import legal_block
-from erp_germany.periods import Period, change_days, overlapping_pairs, valid_on
+from erp_germany.periods import Period, change_days, overlapping_pairs, valid_between, valid_on
 
 D = date
 START = D(2026, 1, 1)
@@ -45,6 +45,16 @@ class TestPeriods:
 	def test_valid_on_keeps_the_order_and_skips_rows_without_a_start(self):
 		rows = [officer("B"), {"officer_name": "X", "from_date": None}, officer("A")]
 		assert [row["officer_name"] for row in valid_on(rows, D(2026, 3, 1), rules.TERM)] == ["B", "A"]
+
+	def test_valid_between_keeps_rows_that_share_a_day_with_the_range(self):
+		rows = [
+			{"name": "before", "from_date": D(2025, 1, 1), "to_date": D(2025, 12, 31)},
+			{"name": "last day", "from_date": D(2026, 6, 30), "to_date": None},
+			{"name": "first day", "from_date": D(2025, 1, 1), "to_date": D(2026, 1, 1)},
+			{"name": "no start", "from_date": None},
+		]
+		found = valid_between(rows, D(2026, 1, 1), D(2026, 6, 30), rules.TERM)
+		assert [row["name"] for row in found] == ["last day", "first day"]
 
 	def test_overlapping_pairs_ignore_rows_without_a_start(self):
 		rows = [officer("A"), {"officer_name": "A", "role": fields.MANAGING_DIRECTOR, "from_date": None}]
@@ -303,6 +313,20 @@ class TestOnADay:
 		rows = [{"from_date": D(2026, 1, 1), "to_date": D(2026, 12, 31), "small_business": True}]
 		assert rules.regime_on(rows, D(2026, 12, 31))["small_business"]
 		assert rules.regime_on(rows, D(2027, 1, 1)) is None
+
+	def test_the_regimes_of_a_range(self):
+		rows = [
+			{"from_date": D(2027, 1, 1), "to_date": None, "small_business": False},
+			{"from_date": D(2025, 1, 1), "to_date": D(2025, 12, 31), "small_business": True},
+			{"from_date": D(2026, 3, 1), "to_date": D(2026, 12, 31), "small_business": True},
+		]
+		found = rules.regimes_between(rows, D(2026, 1, 1), D(2027, 1, 31))
+		assert [row["from_date"] for row in found] == [D(2026, 3, 1), D(2027, 1, 1)]
+		assert rules.regime_on(found, D(2026, 2, 1)) is None
+		assert rules.regime_on(found, D(2026, 3, 1))["small_business"] is True
+		assert rules.regime_on(found, D(2027, 1, 31))["small_business"] is False
+		assert rules.regimes_between(rows, D(2028, 1, 1), D(2028, 1, 1))[0]["from_date"] == D(2027, 1, 1)
+		assert rules.regimes_between(rows[1:2], D(2026, 1, 1), D(2026, 12, 31)) == []
 
 	def test_a_day_without_a_regime_is_unknown_not_false(self):
 		rows = [{"from_date": D(2026, 1, 1), "to_date": D(2026, 12, 31), "small_business": False}]

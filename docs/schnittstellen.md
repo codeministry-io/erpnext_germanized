@@ -2,13 +2,13 @@
 
 Die App `erp_germany` ist die deutsche Grundlage der App-Familie: Sie hält die rechtliche und steuerliche Identität eines Unternehmens an einer Stelle, nummeriert Belege je Unternehmen und bringt die Grundeinstellungen, die jedes deutsche Unternehmen braucht, als Aktion mit Vorschau. Diese Seite beschreibt, was andere Apps von ihr lesen und aufrufen dürfen. Was hier nicht steht, ist keine Schnittstelle und kann sich ohne Ankündigung ändern.
 
-> **Stand.** Die Schnittstellen entstehen in drei Pull Requests. Solange ein Abschnitt „noch nicht gemergt“ trägt, gibt es ihn in keinem Release; Name und Form stehen aber fest, andere Apps können dagegen bauen. Ändert sich etwas, steht es hier, bevor es gemergt wird.
+> **Stand.** Alle drei Teile sind auf `main` gemergt, aber noch in keinem Release: Das letzte Release, 16.64.1-4, enthält sie nicht. Name und Form stehen fest, andere Apps können dagegen bauen. Ändert sich etwas, steht es hier, bevor es gemergt wird.
 >
 > | Teil | Abschnitt | Stand |
 > |---|---|---|
-> | Rechtliche und steuerliche Identität | [Identität des Unternehmens](#identität-des-unternehmens) | noch nicht gemergt, [#109](https://github.com/encircle360-oss/erp-germany/pull/109) |
-> | Nummernkreise je Unternehmen | [Nummernkreise](#nummernkreise) | noch nicht gemergt, [#110](https://github.com/encircle360-oss/erp-germany/pull/110) |
-> | Deutsche Grundeinstellungen | [Grundeinstellungen](#grundeinstellungen) | noch nicht gemergt, [#111](https://github.com/encircle360-oss/erp-germany/pull/111) |
+> | Rechtliche und steuerliche Identität | [Identität des Unternehmens](#identität-des-unternehmens) | auf `main`, in keinem Release |
+> | Nummernkreise je Unternehmen | [Nummernkreise](#nummernkreise) | auf `main`, in keinem Release |
+> | Deutsche Grundeinstellungen | [Grundeinstellungen](#grundeinstellungen) | auf `main`, in keinem Release |
 
 ## Regeln für Apps, die diese Schnittstellen nutzen
 
@@ -19,7 +19,6 @@ Die App `erp_germany` ist die deutsche Grundlage der App-Familie: Sie hält die 
 
 ## Identität des Unternehmens
 
-*Noch nicht gemergt: [#109](https://github.com/encircle360-oss/erp-germany/pull/109).*
 
 Die Identität liegt als Custom Fields und Kindtabellen am DocType `Company` von ERPNext, auf dem Reiter „Recht und Steuern“ (Legal and Tax). Sie vereinigt, was bisher Steuerbote (Einstellungen Jahreserklärungen, Einstellungen Umsatzsteuer-Voranmeldung), Briefbote (Einstellungen Geschäftspost) und Bankbote (Einstellungen Abgleich) je für sich hielten.
 
@@ -114,6 +113,8 @@ Mehrere Steuernummern desselben Geltungsbereichs dürfen gleichzeitig gelten, we
 
 Ein Tag ohne Zeile heißt **unbekannt**, nicht „kein Kleinunternehmer“: Die Funktionen geben dann `None` zurück, und eine App, die die Besteuerung braucht, meldet einen Befund, statt etwas anzunehmen.
 
+**Viele Tage auf einmal.** Braucht eine App die Besteuerung für viele Tage einer Liste, etwa für jede Rechnung eines Monats, holt sie mit `tax_regimes(company, from_date, to_date)` einmal die Zeilen des ganzen Zeitraums und fragt dann je Tag `erp_germany.identity_rules.regime_on(rows, day)` (`day` als `datetime.date`; das Modul braucht kein Frappe und wird erst in der Funktion importiert). Es gibt die Zeile des Tags zurück oder `None`, wenn keine Zeile den Tag abdeckt, nach derselben Regel wie `tax_regime`; ein solcher Tag ist unbekannt wie oben. Die Regel, wann eine Zeile einen Tag abdeckt, schreibt die App also nicht nach.
+
 ### Berechtigungen
 
 Gesellschafter, Betriebsstätten, steuerliche Registrierungen und das Kennzeichen „zugleich Gesellschafter“ der Organe enthalten personenbezogene und steuerliche Daten. Sie liegen auf der Berechtigungsstufe 1 des DocTypes `Company`: die Tabellenfelder am Unternehmen und jedes Feld der Kindtabellen Company Shareholder, Company Establishment und Company Tax Registration, damit auch Listen-, Berichts- und Wertabfragen auf die Kindtabellen nichts davon zeigen. `erp_germany` gibt bei der Installation den Rollen Accounts Manager und System Manager Lesen und Schreiben auf dieser Stufe; danach lässt die App diese Rechte in Ruhe, auch bei `bench migrate`, sodass ein Administrator sie ändern kann. Wer `Company` nur auf Stufe 0 lesen darf, etwa mit der Rolle Sales User, sieht diese Felder im Formular nicht. Wer Stufe 1 lesen darf, bekommt die privaten Zeilen über das Dokument `Company` und die Funktionen unten; Listen-, Berichts- und Wertabfragen auf die Kindtabellen (`frappe.get_list`, `frappe.client.get_list`, die Berichtsansicht, `frappe.client.get_value`) geben auch ihm nur die Namen der Zeilen zurück. Das zeigt der Site-Test, die Ursache in Frappe ist nicht geklärt; andere Apps bauen deshalb weder auf solche Abfragen noch auf einen Export der Kindtabellen. Frappe führt die Berechtigungen von `Company` ab dann als eigene Regeln der Site (Custom DocPerm), mit jeder Standardregel unverändert und nur den Regeln auf Stufe 1 dazu; spätere Änderungen von ERPNext an den Standardrechten von `Company` übernimmt die Site dann nicht mehr von selbst.
@@ -151,6 +152,7 @@ Alle Funktionen liegen im Modul `erp_germany.identity`, nehmen den Namen des Unt
 | `establishments(company, on)` | Liste der Betriebsstätten am Stichtag (Stufe 1) |
 | `tax_registration(company, kind, on, scope=None)` | die Registrierung dieser Art am Stichtag als Dictionary oder `None`, bei mehreren die erste der Tabelle (Stufe 1). Für `kind="VAT ID"` die USt-IdNr. aus `tax_id` (`{"kind": "VAT ID", "number": …}`), wenn sie die Form einer USt-IdNr. hat, für jeden Benutzer. Für eine Steuernummer mit `scope` die Zeile genau dieses Geltungsbereichs, sonst die mit All Taxes |
 | `tax_regime(company, on)` | die Zeile der Besteuerung am Stichtag als Dictionary (`small_business`, `vat_taxation`, `permanent_extension`, `from_date`, `to_date`) oder `None`, wenn sie unbekannt ist |
+| `tax_regimes(company, from_date, to_date)` | die Zeilen der Besteuerung, die mindestens einen Tag von `from_date` bis `to_date` (beide eingeschlossen) abdecken, nach ihrem ersten Tag, je ein Dictionary wie bei `tax_regime`; eine leere Liste, wenn keine Zeile in den Zeitraum fällt. Ein Zeitraum, der vor seinem Beginn endet, löst `frappe.ValidationError` aus |
 | `is_small_business(company, on)` | `True` oder `False`, wenn eine Zeile den Tag abdeckt, sonst `None` |
 | `legal_block(company, on, lang=None)` | die Pflichtangaben für Geschäftsbriefe (§ 35a GmbHG, § 80 AktG, §§ 37a, 125a, 177a HGB) und Rechnungen (§ 14 Abs. 4 Nr. 2 UStG), für jeden Benutzer, siehe unten |
 
@@ -223,7 +225,6 @@ Bewusst bei ihrer App bleiben, weil sie die Meldung oder den Druck einstellen un
 
 ## Nummernkreise
 
-*Noch nicht gemergt: [#110](https://github.com/encircle360-oss/erp-germany/pull/110).*
 
 ### Präfix des Unternehmens
 
@@ -255,7 +256,6 @@ Die Nummer vergibt der Hook `autoname` an Customer und Supplier nach dem eigenen
 
 ## Grundeinstellungen
 
-*Noch nicht gemergt: [#111](https://github.com/encircle360-oss/erp-germany/pull/111).*
 
 Der Single-DocType „German Baseline“ (Deutsche Grundeinstellungen, nur System Manager) zeigt die Grundeinstellungen als Liste, jede einzeln abschaltbar, mit einer Vorschau dessen, was sich ändern würde, und einer Aktion „Anwenden“, die erst nach einer Vorschau geht. Nichts davon geschieht beim Installieren oder bei `bench migrate`; ein zweites Anwenden ändert nur, was inzwischen abweicht.
 
