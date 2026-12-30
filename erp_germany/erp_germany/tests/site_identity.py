@@ -805,6 +805,93 @@ def check_recording() -> dict:
 		reset(COMPANY, IDENTITY)
 
 
+def check_own_vat_id() -> dict:
+	"""The company's own VAT ID as a row of the tax registrations: it comes before ERPNext's field tax_id, which here
+	holds the Steuernummer, for every user, in the legal block and in the e-invoice; tax_id and a row naming two VAT IDs
+	refuse saving."""
+	from drafthorse.models.document import Document
+
+	rows = [
+		*IDENTITY["tax_registrations"],
+		{"kind": fields.VAT_ID, "number": "DE136695976", "valid_from": "2026-03-01"},
+	]
+	reset(COMPANY, {**IDENTITY, "tax_id": "97/815/08154", "tax_registrations": rows})
+	try:
+		expect(identity.vat_id(COMPANY, "2026-05-01") == "DE136695976", "the VAT ID row is not the VAT ID")
+		expect(identity.vat_id(COMPANY, "2026-02-28") == "", "a day before the row has a VAT ID")
+		found = identity.tax_registration(COMPANY, fields.VAT_ID, "2026-05-01")
+		expect(found == {"kind": fields.VAT_ID, "number": "DE136695976"}, f"tax_registration gives {found}")
+		expect(identity.legal_identity(COMPANY)["vat_id"] == "DE136695976", "legal_identity misses the row")
+		block = identity.legal_block(COMPANY, "2026-07-01", lang="de")
+		expect("USt-IdNr.: DE136695976" in block["lines"], f"the legal block prints {block['lines']}")
+		reader = make_user("erp-germany-range-reader@example.com", "Sales User")
+		frappe.set_user(reader)
+		try:
+			expect(identity.vat_id(COMPANY, "2026-05-01") == "DE136695976", f"{reader} gets no VAT ID")
+		finally:
+			frappe.set_user("Administrator")
+
+		def seller_schemes(written: list[tuple[str, str]]) -> list[tuple[str, str]]:
+			"""The seller's registrations after the hook, starting from those eu_einvoice wrote."""
+			document = Document()
+			registrations = document.trade.agreement.seller.tax_registrations
+			for scheme, value in written:
+				item = registrations.empty_element()
+				item.id = (scheme, value)
+				registrations.add(item)
+			invoice = frappe._dict(
+				company=COMPANY, posting_date="2026-07-01", language="de", einvoice_profile="EN 16931"
+			)
+			einvoice.write_seller(invoice, "after_einvoice_generation", document)
+			ram = "{urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100}"
+			seller = document.trade.agreement.seller.to_etree()
+			return [
+				(node.get("schemeID"), node.text) for node in seller.iter(f"{ram}ID") if node.get("schemeID")
+			]
+
+		replaced = seller_schemes([("VA", "DE999999995")])
+		expect(
+			replaced == [("VA", "DE136695976"), ("FC", "97/815/08154")], f"the e-invoice carries {replaced}"
+		)
+		left_out = seller_schemes([("FC", "97/815/08154")])
+		expect(
+			left_out == [("FC", "97/815/08154")], f"the hook added a VAT ID eu_einvoice left out: {left_out}"
+		)
+		conflict = refused(frappe.get_doc("Company", COMPANY), lambda doc: doc.set("tax_id", "DE999999995"))
+		expect(
+			"DE999999995" in conflict and "DE136695976" in conflict,
+			f"two VAT IDs were refused with {conflict}",
+		)
+		company = frappe.get_doc("Company", COMPANY)
+		company.tax_id = "DE136695976"
+		company.save(ignore_permissions=True)
+		expect(
+			identity.vat_id(COMPANY, "2026-02-28") == "", "tax_id gives a VAT ID before the row was granted"
+		)
+		february = identity.legal_block(COMPANY, "2026-02-28", lang="de")["lines"]
+		expect(not any("USt-IdNr." in line for line in february), f"February prints {february}")
+		return {"replaced": replaced, "left_out": left_out, "conflict": conflict[:80]}
+	finally:
+		reset(COMPANY, IDENTITY)
+
+
+def check_schema() -> dict:
+	"""describe() tells another app what it may rely on, and ensure_identity_schema() may be called again and again."""
+	from erp_germany import install
+
+	described = identity.describe()
+	expect(
+		described["interface"] == identity.INTERFACE and described["schema"], f"describe() gives {described}"
+	)
+	missing = [name for name in described["functions"] if not callable(getattr(identity, name, None))]
+	expect(not missing, f"describe() names functions that do not exist: {missing}")
+	install.ensure_identity_schema()
+	install.ensure_identity_schema()
+	meta = frappe.get_meta("Company")
+	expect(all(meta.has_field(table) for table in fields.TABLES), "ensure_identity_schema lost a table")
+	return {"interface": described["interface"], "functions": len(described["functions"])}
+
+
 def check_einvoice() -> dict:
 	"""The seller's legal data written into a drafthorse document, the one eu_einvoice hands to the hook, and read back
 	from its XML."""
@@ -853,6 +940,8 @@ def run() -> dict:
 			"functions": check_functions(),
 			"ranges": check_ranges(),
 			"recording": check_recording(),
+			"own_vat_id": check_own_vat_id(),
+			"schema": check_schema(),
 			"rules": check_rules_kept(),
 			"reader": check_reader(),
 			"einvoice": check_einvoice(),

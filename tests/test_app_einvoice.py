@@ -27,8 +27,18 @@ class Identifier:
 
 
 class Registration:
+	"""Like drafthorse, setting the id to a pair of scheme and text makes an identifier of it."""
+
 	def __init__(self, scheme: str = "", text: str = ""):
 		self.id = Identifier(scheme, text)
+
+	@property
+	def id(self):
+		return self._id
+
+	@id.setter
+	def id(self, value):
+		self._id = Identifier(*value) if isinstance(value, tuple) else value
 
 
 class Registrations:
@@ -39,8 +49,6 @@ class Registrations:
 		return Registration()
 
 	def add(self, item):
-		if isinstance(item.id, tuple):
-			item.id = Identifier(*item.id)
 		self.children.append(item)
 
 
@@ -61,6 +69,7 @@ class TestSellerLegal:
 			registration_id="HRB 12345",
 			description="Sitz: Musterstadt; Registergericht: Amtsgericht Musterstadt, HRB 12345; "
 			"Geschäftsführer: Erika Mustermann",
+			vat_id="DE136695976",
 		)
 
 	def test_an_empty_block(self):
@@ -81,8 +90,42 @@ class TestWrite:
 
 	def test_a_tax_number_eu_einvoice_wrote_stays_alone(self):
 		einvoice = document(Registration("FC", "97/815/08154"))
-		einvoice_seller.write(einvoice, einvoice_seller.seller_legal(BLOCK))
+		einvoice_seller.write(einvoice, einvoice_seller.seller_legal({**BLOCK, "vat_id": ""}))
 		assert len(einvoice.trade.agreement.seller.tax_registrations.children) == 1
+
+	def test_the_vat_id_of_the_tax_registrations_replaces_the_one_from_tax_id(self):
+		einvoice = document(Registration("VA", "DE999999995"))
+		einvoice_seller.write(einvoice, einvoice_seller.seller_legal(BLOCK))
+		registrations = einvoice.trade.agreement.seller.tax_registrations.children
+		assert [(item.id._scheme_id, item.id._text) for item in registrations] == [
+			("VA", "DE136695976"),
+			("FC", "97/815/08154"),
+		]
+
+	def test_a_vat_id_not_yet_granted_is_removed(self):
+		einvoice = document(Registration("VA", "DE136695976"), Registration("FC", "97/815/08154"))
+		einvoice_seller.write(
+			einvoice, einvoice_seller.seller_legal({**BLOCK, "vat_id": ""}), vat_id_decided=True
+		)
+		registrations = einvoice.trade.agreement.seller.tax_registrations.children
+		assert [(item.id._scheme_id, item.id._text) for item in registrations] == [("FC", "97/815/08154")]
+
+	def test_without_vat_id_rows_the_vat_id_from_tax_id_stays(self):
+		einvoice = document(Registration("VA", "DE136695976"))
+		einvoice_seller.write(einvoice, einvoice_seller.seller_legal({**BLOCK, "vat_id": ""}))
+		registrations = einvoice.trade.agreement.seller.tax_registrations.children
+		assert ("VA", "DE136695976") in [(item.id._scheme_id, item.id._text) for item in registrations]
+
+	def test_a_vat_id_is_added_only_where_the_caller_allows_it(self):
+		einvoice = document(Registration("FC", "97/815/08154"))
+		einvoice_seller.write(einvoice, einvoice_seller.seller_legal(BLOCK))
+		registrations = einvoice.trade.agreement.seller.tax_registrations.children
+		assert [(item.id._scheme_id, item.id._text) for item in registrations] == [("FC", "97/815/08154")]
+		einvoice_seller.write(einvoice, einvoice_seller.seller_legal(BLOCK), may_add_vat_id=True)
+		assert [(item.id._scheme_id, item.id._text) for item in registrations] == [
+			("FC", "97/815/08154"),
+			("VA", "DE136695976"),
+		]
 
 	def test_nothing_to_write(self):
 		einvoice = document()

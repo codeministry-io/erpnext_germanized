@@ -31,6 +31,24 @@ def sync_custom_fields():
 	sync_register_types()
 
 
+def ensure_identity_schema() -> None:
+	"""For a patch of another app that writes the identity in the same bench migrate in which this app's fields on
+	Company would only come in after_migrate: create them now, as after_migrate does. Idempotent. It needs the child
+	DocTypes of this app, which Frappe creates in the model sync, so it belongs in a post_model_sync patch; called
+	before the model sync, it refuses with a message instead of creating fields that point nowhere."""
+	missing = [
+		doctype for doctype, _label in fields.TABLES.values() if not frappe.db.exists("DocType", doctype)
+	]
+	if missing:
+		frappe.throw(
+			frappe._(
+				"The DocTypes {0} of ERP-Germany do not exist yet; call ensure_identity_schema in a post_model_sync patch."
+			).format(", ".join(missing))
+		)
+	sync_custom_fields()
+	frappe.clear_cache(doctype=fields.COMPANY)
+
+
 def sync_register_types():
 	"""erpnext_germany's register types lack the Gesellschaftsregister of the eingetragene GbR; a Property Setter of
 	this app adds it to that field's options."""

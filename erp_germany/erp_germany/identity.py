@@ -55,6 +55,43 @@ def _day(on) -> datetime.date:
 		frappe.throw(_("{0} is no day; use the form 2027-01-31.").format(on), frappe.ValidationError)
 
 
+INTERFACE = 1
+FUNCTIONS = (
+	"legal_identity",
+	"officers",
+	"officers_between",
+	"managing_directors",
+	"shareholders",
+	"shareholders_between",
+	"establishments",
+	"establishments_between",
+	"tax_registration",
+	"vat_id",
+	"tax_regime",
+	"tax_regimes",
+	"is_small_business",
+	"legal_block",
+	"record_tax_regime",
+	"may_read_private",
+)
+
+
+def describe() -> dict:
+	"""What another app may rely on: the interface number, which grows only with a change a caller must know about, the
+	functions of this module it offers, and whether the fields and child tables of the identity exist on Company (they
+	come in after_migrate, or earlier with install.ensure_identity_schema)."""
+	from erp_germany import __version__
+
+	meta = frappe.get_meta(fields.COMPANY)
+	return {
+		"app": "erp_germany",
+		"version": __version__,
+		"interface": INTERFACE,
+		"functions": list(FUNCTIONS),
+		"schema": all(meta.has_field(table) for table in fields.TABLES),
+	}
+
+
 def may_read_private() -> bool:
 	"""Whether the current user may read permission level 1 of Company."""
 	return fields.PRIVATE_LEVEL in frappe.get_meta("Company").get_permlevel_access("read")
@@ -97,9 +134,21 @@ def validate_company(doc, method=None):
 
 
 def vat_id_of(doc) -> str:
-	"""ERPNext's field tax_id where it holds something in the form of a VAT ID; a Steuernummer typed there is no VAT ID."""
-	value = (doc.get("tax_id") or "").strip()
-	return value if rules.looks_like_vat_id(value) else ""
+	"""The company's own VAT ID without a day: the VAT ID row of the tax registrations that starts last, else ERPNext's
+	field tax_id where it holds something in the form of a VAT ID; a Steuernummer typed there is no VAT ID."""
+	return rules.newest_vat_id(_tables(doc)["tax_registrations"], doc.get("tax_id"))
+
+
+def vat_id_by_registrations(company: str) -> bool:
+	"""Whether the tax registrations name the company's VAT ID, so that they alone decide it and tax_id does not count."""
+	return bool(rules.vat_id_rows(_tables(_company(company))["tax_registrations"]))
+
+
+def vat_id(company: str, on) -> str:
+	"""The company's own VAT ID on the day, for every user, since every invoice prints it: the VAT ID row of the tax
+	registrations that holds on the day, else ERPNext's field tax_id where it has the form of a VAT ID, else empty."""
+	doc = _company(company)
+	return rules.vat_id_on(_tables(doc)["tax_registrations"], doc.get("tax_id"), _day(on))
 
 
 def legal_identity(company: str) -> dict:
@@ -181,8 +230,8 @@ def establishments_between(company: str, from_date, to_date, ignore_permissions:
 def _registration(company: str, kind: str, on, scope: str | None) -> dict | None:
 	doc, day = _company(company), _day(on)
 	if kind == fields.VAT_ID:
-		vat_id = vat_id_of(doc)
-		return {"kind": fields.VAT_ID, "number": vat_id} if vat_id else None
+		number = rules.vat_id_on(_tables(doc)["tax_registrations"], doc.get("tax_id"), day)
+		return {"kind": fields.VAT_ID, "number": number} if number else None
 	return rules.registration_on(_tables(doc)["tax_registrations"], kind, day, scope)
 
 
@@ -298,6 +347,7 @@ def record_tax_regime(
 		planned, changes = rules.record_regime(rows, start, end, values)
 	except rules.RegimeRefused as refused:
 		raise _refusal(refused.code, *refused.args_of_message) from None
+	warnings: list[str] = []
 	if changes:
 		messages = len(frappe.local.message_log)
 		frappe.db.savepoint(SAVEPOINT)
@@ -308,6 +358,9 @@ def record_tax_regime(
 			frappe.db.rollback(save_point=SAVEPOINT)
 			del frappe.local.message_log[messages:]
 			raise _refusal("tax_regime.company_not_saved", strip_html(str(error))) from None
+		# Warnings of the save about other rows belong to the caller's result, not to its user's screen.
+		warnings = [_message_text(entry) for entry in frappe.local.message_log[messages:]]
+		del frappe.local.message_log[messages:]
 		doc.add_comment(
 			"Comment",
 			"<br>".join(
@@ -320,6 +373,7 @@ def record_tax_regime(
 		frappe.db.release_savepoint(SAVEPOINT)
 	return {
 		"changed": bool(changes),
+		"company_warnings": warnings,
 		"changes": [
 			{
 				"from_date": change.from_date,
@@ -332,6 +386,15 @@ def record_tax_regime(
 		],
 		"rows": rules.regimes_between(_tables(doc)["tax_regimes"], start, end),
 	}
+
+
+def _message_text(entry) -> str:
+	"""The text of an entry of Frappe's message log, which holds JSON or plain text."""
+	try:
+		message = frappe.parse_json(entry)
+	except ValueError:
+		message = entry
+	return strip_html(message.get("message", "") if isinstance(message, dict) else str(message))
 
 
 def _refusal(code: str, *args) -> TaxRegimeRefused:
@@ -348,6 +411,7 @@ def legal_block(company: str, on, lang: str | None = None) -> dict:
 	Steuernummer is the one for VAT, else the one for all taxes, as an invoice names it."""
 	identity = legal_identity(company)
 	day = _day(on)
+	identity["vat_id"] = vat_id(company, day)
 	registration = _registration(company, fields.TAX_NUMBER, day, "VAT")
 	in_office = rules.officers_on(_tables(_company(company))["officers"], day)
 

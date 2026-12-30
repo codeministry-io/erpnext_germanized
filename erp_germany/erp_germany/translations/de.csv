@@ -269,3 +269,6 @@ open end,offenes Ende
 {0} from {1} to {2}: {3} instead of {4},{0} vom {1} bis {2}: {3} statt {4}
 "The company states no tax regime for the days from {0}. Enter the tax regime of those days on the company first, under Legal and Tax.","Das Unternehmen nennt für die Tage ab dem {0} keine Besteuerung. Tragen Sie die Besteuerung dieser Tage zuerst am Unternehmen ein, unter Recht und Steuern."
 "The company cannot be saved as it is, so the tax regime was not recorded: {0}","Das Unternehmen lässt sich so nicht speichern, deshalb wurde die Besteuerung nicht festgehalten: {0}"
+"The DocTypes {0} of ERP-Germany do not exist yet; call ensure_identity_schema in a post_model_sync patch.","Die DocTypes {0} von ERP-Germany gibt es noch nicht; rufen Sie ensure_identity_schema in einem Patch nach dem Modell-Sync (post_model_sync) auf."
+"The field Tax ID holds the VAT ID {0}, the tax registrations name {1}; enter the same number or clear Tax ID.","Das Feld Steuernummer (Tax ID) enthält die USt-IdNr. {0}, die steuerlichen Registrierungen nennen {1}; tragen Sie dieselbe Nummer ein oder leeren Sie das Feld."
+"Row {0} of {1}: {2} is no German VAT ID (DE and nine digits).","Zeile {0} von {1}: {2} ist keine deutsche USt-IdNr. (DE und neun Ziffern)."
