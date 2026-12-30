@@ -173,6 +173,17 @@ def tax_regime(company: str, on) -> dict | None:
 	return rules.regime_on(_tables(_company(company))["tax_regimes"], _day(on))
 
 
+def tax_regimes(company: str, from_date, to_date) -> list[dict]:
+	"""The tax regime rows that cover any day from from_date to to_date, both included, by their first day; a day that
+	no row covers is unknown. identity_rules.regime_on(rows, day) gives the row of each day, or None."""
+	start, end = _day(from_date), _day(to_date)
+	if end < start:
+		frappe.throw(
+			_("The range ends on {0}, before it starts on {1}.").format(end, start), frappe.ValidationError
+		)
+	return rules.regimes_between(_tables(_company(company))["tax_regimes"], start, end)
+
+
 def is_small_business(company: str, on) -> bool | None:
 	"""True or False where a row covers the day; None where the regime of the day is unknown."""
 	return rules.small_business_on(_tables(_company(company))["tax_regimes"], _day(on))

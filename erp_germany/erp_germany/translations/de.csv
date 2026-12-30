@@ -137,6 +137,7 @@ outstanding contributions,ausstehende Einlagen
 {0} is no German VAT ID (DE and nine digits).,{0} ist keine deutsche USt-IdNr. (DE und neun Ziffern).
 The check digit of the VAT ID {0} does not fit; please check the number.,Die Prüfziffer der USt-IdNr. {0} passt nicht; bitte die Nummer prüfen.
 "A day is needed, such as 2027-01-31.","Ein Tag wird gebraucht, etwa 2027-01-31."
+"The range ends on {0}, before it starts on {1}.","Der Zeitraum endet am {0}, vor seinem Beginn am {1}."
 Address Supplement,Adresszusatz
 Address for Tax Returns,Anschrift für Steuererklärungen
 Company,Unternehmen

@@ -9,7 +9,7 @@ from datetime import date
 
 from erp_germany import identity_fields as fields
 from erp_germany import tax_ids
-from erp_germany.periods import Period, change_days, overlapping_pairs, valid_on
+from erp_germany.periods import Period, change_days, overlapping_pairs, valid_between, valid_on
 
 Row = dict
 
@@ -294,6 +294,12 @@ def regime_on(rows: Sequence[Row], day: date) -> Row | None:
 	"""The tax regime on the day; None where no row covers it, which means unknown, not 'none'."""
 	found = valid_on(rows, day, TERM)
 	return found[0] if found else None
+
+
+def regimes_between(rows: Sequence[Row], start: date, end: date) -> list[Row]:
+	"""The tax regimes that cover at least one day from start to end, by their first day. A day of the range that none
+	of them covers is unknown; regime_on on the result tells it for each day."""
+	return sorted(valid_between(rows, start, end, TERM), key=lambda row: row["from_date"])
 
 
 def small_business_on(rows: Sequence[Row], day: date) -> bool | None:
