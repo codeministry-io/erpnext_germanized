@@ -30,7 +30,7 @@ fi
 image=$1
 here=$(cd "$(dirname "$0")" && pwd)
 apps_json="$here/../../apps.json"
-app_init="$here/../../erp_germany/erp_germany/__init__.py"
+app_init="$here/../../erp_germany/__init__.py"
 export SITE_TEST_IMAGE="$image"
 compose=(docker compose --file "$here/compose.yaml" --ansi never --progress plain)
 
@@ -130,8 +130,8 @@ done
 app_version=$(sed -n 's/^__version__ = "\(.*\)"$/\1/p' "$app_init")
 built_version=$(jq -r '.erp_germany.version' <<<"$manifest")
 [[ -n "$app_version" && "$built_version" == "$app_version" ]] ||
-	fail "the image has erp_germany $built_version, erp_germany/erp_germany/__init__.py has ${app_version:-no version}"
-printf '  %-16s %-10s %s\n' erp_germany "$app_version" "the folder erp_germany of this repository"
+	fail "the image has erp_germany $built_version, erp_germany/__init__.py has ${app_version:-no version}"
+printf '  %-16s %-10s %s\n' erp_germany "$app_version" "the root of this repository"
 
 step "Ghostscript for the PDF/A-3 invoices of eu_einvoice"
 docker run --rm --quiet --entrypoint gs "$image" --version
@@ -328,14 +328,14 @@ done
 erp_germany_checks "after two migrations"
 
 # The legal and tax identity on Company: its fields and child tables, erpnext_germany's register fields used as they
-# are, the check before saving and the functions the other apps call (erp_germany/erp_germany/tests/site_identity.py).
+# are, the check before saving and the functions the other apps call (erp_germany/tests/site_identity.py).
 step "ERP-Germany: the legal and tax identity of a company"
 identity=$(bench_output --site "$SITE" execute erp_germany.tests.site_identity.run 2>&1) ||
 	fail "the legal and tax identity on $SITE is not as it should be: $identity"
 tail -n 1 <<<"$identity"
 
 # Document numbering per company: DOCPREFIX, the Document Naming Rules of the Document Numbering Settings, the counter
-# of a deleted draft and the customer numbers within a range (erp_germany/erp_germany/tests/site_numbering.py).
+# of a deleted draft and the customer numbers within a range (erp_germany/tests/site_numbering.py).
 step "ERP-Germany: document numbering per company and customer numbers"
 numbering=$(bench_output --site "$SITE" execute erp_germany.tests.site_numbering.run 2>&1) ||
 	fail "the document numbering on $SITE is not as it should be: $numbering"
@@ -753,7 +753,7 @@ if [[ " ${names[*]} " == *" automatisierungsbote "* ]]; then
 fi
 
 # The register fields of erpnext_germany: removing that app hands them back to erp_germany with their values, and
-# installing it again maps each court written as text onto its list (erp_germany/erp_germany/tests/site_register.py).
+# installing it again maps each court written as text onto its list (erp_germany/tests/site_register.py).
 if [[ " ${names[*]} " == *" erpnext_germany "* ]]; then
 	step "ERP-Germany: the register fields when erpnext_germany goes and comes back"
 	removed=$(in_bench bench --site "$SITE" uninstall-app erpnext_germany --yes 2>&1) ||
@@ -770,17 +770,64 @@ fi
 
 # The German baseline changes rights and settings that the checks above rely on, so it comes after them: nothing applied on
 # install, a preview with the day of the fiscal years, applying only the items switched on, the role that adds only
-# deleting, and nothing left on a second run (erp_germany/erp_germany/tests/site_baseline.py).
+# deleting, and nothing left on a second run (erp_germany/tests/site_baseline.py).
 step "ERP-Germany: the German baseline"
 baseline=$(bench_output --site "$SITE" execute erp_germany.tests.site_baseline.run 2>&1) ||
 	fail "the German baseline on $SITE is not as it should be: $baseline"
 tail -n 1 <<<"$baseline"
 
 # The seller's legal data in real e-invoices of eu_einvoice, in every profile it offers; it adds the test company, customer and
-# item of eu_einvoice, so this comes last (erp_germany/erp_germany/tests/site_einvoice.py).
+# item of eu_einvoice, so this comes last (erp_germany/tests/site_einvoice.py).
 if [[ " ${names[*]} " == *" eu_einvoice "* ]]; then
 	step "ERP-Germany: the seller's legal data in the e-invoices of eu_einvoice"
 	einvoices=$(bench_output --site "$SITE" execute erp_germany.tests.site_einvoice.run 2>&1) ||
 		fail "the e-invoices on $SITE are not as they should be: $einvoices"
 	tail -n 1 <<<"$einvoices"
 fi
+
+# bench get-app installs the app from the root of this repository, as on a bench of one's own: in a container of the
+# image with a sites folder of its own, the image's own copy of erp_germany goes, bench get-app takes a git clone of
+# the checkout, a new site gets ERPNext only, and installing a stand-in for a sister app that declares
+# required_apps = ["erp_germany"] installs erp_germany first; the identity and numbering checks of the app then run on
+# that site.
+# shellcheck disable=SC2016
+plain_script='
+set -euo pipefail
+cd /home/frappe/frappe-bench
+git config --global --add safe.directory "*"
+for key in redis_cache redis_queue redis_socketio; do bench set-config -g "$key" redis://redis:6379 >/dev/null; done
+bench set-config -g db_host db >/dev/null
+env/bin/python -m pip uninstall --quiet --yes erp_germany
+rm -rf apps/erp_germany
+sed -i "/^erp_germany$/d" sites/apps.txt
+jq "del(.erp_germany)" sites/apps.json >/tmp/apps.json && mv /tmp/apps.json sites/apps.json
+git clone --quiet /mnt/checkout/erp-germany /tmp/repos/erp-germany
+bench get-app --skip-assets /tmp/repos/erp-germany
+(cd apps/erp_germany && test -f pyproject.toml && test -f erp_germany/hooks.py)
+grep -qx erp_germany sites/apps.txt
+env/bin/python -c "import erp_germany; print(\"fetched erp_germany\", erp_germany.__version__, erp_germany.__file__)"
+mkdir -p apps/stand_in/stand_in/stand_in
+printf "[project]\nname = \"stand_in\"\nversion = \"0.0.1\"\n" >apps/stand_in/pyproject.toml
+printf "__version__ = \"0.0.1\"\n" >apps/stand_in/stand_in/__init__.py
+printf "app_name = \"stand_in\"\napp_title = \"Stand In\"\napp_publisher = \"ERP-Germany site test\"\napp_description = \"A sister app that requires erp_germany\"\napp_license = \"Apache-2.0\"\nrequired_apps = [\"erp_germany\"]\n" >apps/stand_in/stand_in/hooks.py
+printf "Stand In\n" >apps/stand_in/stand_in/modules.txt
+printf "[pre_model_sync]\n\n[post_model_sync]\n" >apps/stand_in/stand_in/patches.txt
+touch apps/stand_in/stand_in/stand_in/__init__.py
+site_packages=$(env/bin/python -c "import sysconfig; print(sysconfig.get_paths()[\"purelib\"])")
+echo /home/frappe/frappe-bench/apps/stand_in >"$site_packages/stand_in.pth"
+if [ -n "$(tail -c 1 sites/apps.txt)" ]; then echo >>sites/apps.txt; fi
+echo stand_in >>sites/apps.txt
+bench new-site plain.localhost --mariadb-user-host-login-scope=% --db-root-username root \
+	--db-root-password "$DB_ROOT_PASSWORD" --admin-password "$ADMIN_PASSWORD" --install-app erpnext >/dev/null
+bench --site plain.localhost install-app stand_in
+apps=$(bench --site plain.localhost list-apps --format json | sed -n "/^{/,\$p")
+echo "apps on plain.localhost: $(jq -c ".[\"plain.localhost\"]" <<<"$apps")"
+jq -e ".[\"plain.localhost\"] | (index(\"erp_germany\") != null and index(\"stand_in\") != null)" <<<"$apps" >/dev/null
+bench --site plain.localhost execute erp_germany.tests.site_identity.run | tail -n 1 | cut -c1-200
+bench --site plain.localhost execute erp_germany.tests.site_numbering.run | tail -n 1 | cut -c1-200
+'
+step "ERP-Germany: bench get-app installs the app from the repository root, and a sister app requires it"
+plain=$("${compose[@]}" run --rm --no-deps --quiet-pull -T plain bash -c "$plain_script" 2>&1) ||
+	fail "bench get-app of the repository root on a bench without erp_germany failed: $plain"
+grep -E "^(fetched erp_germany|apps on plain.localhost)" <<<"$plain"
+tail -n 2 <<<"$plain"
