@@ -208,7 +208,7 @@ def check_roles() -> dict:
 		frappe.clear_messages()
 	frappe.set_user(clerk)
 	try:
-		found["clerk reads"] = bool(frappe.has_permission("German Baseline", "read", print_logs=False))
+		found["clerk reads"] = bool(frappe.has_permission("German Baseline", "read"))
 		try:
 			baseline.preview(AS_OF)
 		except frappe.PermissionError as error:
