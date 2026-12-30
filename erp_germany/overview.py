@@ -51,6 +51,8 @@ WORKSPACES = (
 	Shortcut("steuerbote", "Steuerbote", "Steuern"),
 	Shortcut("briefbote", "Briefbote", "Geschäftspost"),
 	Shortcut("bankbote", "Bankbote", "Bankbote"),
+	Shortcut("forderungsbote", "Forderungsbote", "Forderungsbote"),
+	Shortcut("versandbote", "Versandbote", "Versandbote"),
 	Shortcut("automatisierungsbote", "Automatisierungsbote", "Automatisierungsbote"),
 )
 
