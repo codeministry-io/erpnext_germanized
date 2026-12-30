@@ -26,7 +26,7 @@ kennt upstream nicht; sie kollidiert deshalb bei keinem Abgleich.
 > 033, T48): jedes neue upstream-Release kommt nach `fork` und wird als `-ist1` gebaut.
 >
 > **Seit dem 2026-12-13** hängt der Fork wieder eine App an: **Stempelwerk** (codeministry-io/stempelwerk, eigene App
-> von codeministry), zuerst am annotierten Tag `v0.2.1`, jetzt an `v0.4.1` (cm-k8s-cluster Spec 035, Abschnitt „Angehängte Apps“). Damit ist der
+> von codeministry), zuerst am annotierten Tag `v0.2.1`, jetzt an `v0.4.2` (cm-k8s-cluster Spec 035, Abschnitt „Angehängte Apps“). Damit ist der
 > Fork **dauerhaft**: der Inhaber hat am 2026-12-13 entschieden, dass er für die eigene App bleibt („Fork bleibt“).
 
 ## Warum es den Fork gibt
