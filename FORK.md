@@ -108,8 +108,9 @@ Zahlung über `erp_germany.vat_share` auf; dieses Modul liegt im Fork selbst, bi
 - **Ist-Versteuerung im Site-Test:** Nach upstreams Site-Test legt `fork/site-test-ist.sh` eine zweite frische Site mit
   jeder App des Images an, lässt `bench migrate` laufen und rechnet mit `fork/site_test_ist.py` ein Unternehmen nach
   vereinnahmten Entgelten durch: Besteuerung am Unternehmen, Teilzahlungen über Bankbote, Voranmeldungen in Steuerbote.
-  Danach laufen die Ist-Testmodule der beiden Apps auf einer dritten frischen Site. Ein fehlendes, leeres oder
-  übersprungenes Modul ist ein Fehler.
+  Danach laufen die Ist-Testmodule der beiden Apps auf einer dritten frischen Site ohne
+  Automatisierungsbote, dessen Vorschläge je Bankzeile zwei Abfragen kosten und den Test der Abfragezahl von Bankbote
+  verfälschen. Ein fehlendes, leeres oder unerwartet übersprungenes Modul ist ein Fehler.
 - **Python-Pakete wie upstream:** Der Planungsschritt erzeugt `fork-constraints.txt` in jedem Lauf aus `pip freeze` des
   upstream-Images derselben Version (Eingabe `reference-image`, sonst aus `fork/upstream-tag` mit dem arm64-Digest).
   Verlangt eine ersetzte App ein Paket, das dieses Image nicht oder anders trägt, endet der Lauf vor dem Bau mit

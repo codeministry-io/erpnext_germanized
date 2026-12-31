@@ -3,10 +3,11 @@
 #
 #   fork/site-test-ist.sh IMAGE
 #
-# Two sites with every app of the image, on the services of tests/site/compose.yaml. On the first fork/site_test_ist.py runs
+# Two sites, on the services of tests/site/compose.yaml. On the first, with every app of the image, fork/site_test_ist.py runs
 # one company through Bankbote, ERP-Germany and Steuerbote together, which no test of a single app does. On the second the
 # tests that Bankbote and Steuerbote bring for it run against the versions of the image; they use the same company and want
-# it without the regime and the accounts the first one gives it. The test packages Frappe wants for them go into
+# it without the regime and the accounts the first one gives it. The second has every app but Automatisierungsbote: Bankbote
+# asks it for a proposal per bank row, which costs two queries a row, and a test of Bankbote counts the queries of its list. The test packages Frappe wants for them go into
 # the throwaway container alone. Every container and volume is removed at the end.
 set -euo pipefail
 
@@ -37,9 +38,11 @@ bench set-config -g db_host db
 for key in redis_cache redis_queue redis_socketio; do bench set-config -g "$key" redis://redis:6379; done
 bench set-config -g chromium_path /usr/lib/chromium/chromium-headless-shell
 
-mapfile -t apps < <(jq -r "to_entries | sort_by(.value.idx) | .[1:] | .[].key" sites/apps.json)
+mapfile -t all < <(jq -r "to_entries | sort_by(.value.idx) | .[1:] | .[].key" sites/apps.json)
 for site in "$SITE" "$TESTS"; do
-	echo "==> $site with every app of the image"
+	apps=("${all[@]}")
+	[[ "$site" = "$SITE" ]] || mapfile -t apps < <(printf "%s\n" "${all[@]}" | grep -vx automatisierungsbote)
+	echo "==> $site with ${#apps[@]} of ${#all[@]} apps of the image"
 	bench new-site "$site" --mariadb-user-host-login-scope=% --db-root-username root \
 		--db-root-password "$DB_ROOT_PASSWORD" --admin-password "$ADMIN_PASSWORD" "${apps[@]/#/--install-app=}" \
 		>/tmp/site.log 2>&1 || { cat /tmp/site.log; exit 1; }
@@ -66,6 +69,9 @@ PY
 uv pip install --quiet --no-cache --python env/bin/python "${packages[@]}"
 bench --site "$TESTS" set-config allow_tests true
 failed=()
+without="setUpClass \([a-z_.]+\.WithoutErpGermanyTest\)"
+without+="|test_the_box_without_erp_germany_needs_no_pair_and_the_section_stays_hidden"
+without+="|test_without_received_consideration_rows_that_break_a_rule_are_saved_and_stay"
 for module in \
 	bankbote.tests.test_reconciliation_tax_regime_site \
 	bankbote.tests.test_reconciliation_vat_share_site \
@@ -78,10 +84,10 @@ for module in \
 	steuerbote.steuerbote.doctype.vat_return.test_ist_open_items; do
 	status=0
 	bench --site "$TESTS" run-tests --module "$module" >/tmp/tests.log 2>&1 || status=$?
-	# A module that runs nothing or skips proves nothing. Only the class for a site without ERP-Germany has to be skipped.
+	# A module that runs nothing or skips proves nothing. Only what is for a site without ERP-Germany has to be skipped.
 	ran=$(grep -oE "Ran [0-9]+ tests?" /tmp/tests.log | tail -n 1 || true)
 	skipped=$(grep -oE "skipped=[0-9]+" /tmp/tests.log | tail -n 1 | cut -d = -f 2 || true)
-	expected=$(grep -cE "setUpClass \([a-z_.]+\.WithoutErpGermanyTest\)" /tmp/tests.log || true)
+	expected=$(grep -cE " = .*($without)" /tmp/tests.log || true)
 	if [[ $status -ne 0 || ! "$ran" =~ [1-9] || "${skipped:-0}" -ne "$expected" ]]; then
 		cat /tmp/tests.log
 		echo "$module failed: exit $status, ${ran:-no count}, skipped ${skipped:-0}, expected $expected"
