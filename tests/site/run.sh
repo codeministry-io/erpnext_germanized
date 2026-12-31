@@ -27,7 +27,7 @@ if [[ -z "${SITE_TEST_UNDER_TIME_LIMIT:-}" ]]; then
 	exec timeout --kill-after=1m "$TIME_LIMIT" "$BASH" "$0" "$@"
 fi
 
-image=$1
+readonly image=$1
 here=$(cd "$(dirname "$0")" && pwd)
 apps_json="$here/../../apps.json"
 app_init="$here/../../erp_germany/__init__.py"
@@ -661,16 +661,16 @@ step "frontend: the icons and logos the hooks of the apps name"
 hook_values() {
 	bench_output --site "$SITE" execute frappe.get_hooks --args "[\"$1\"]" | sed -n '/^\[/p' | tail -n 1
 }
-mapfile -t images < <(
+mapfile -t assets < <(
 	hook_values app_include_icons | jq -r '.[]'
 	hook_values add_to_apps_screen | jq -r '.[].logo // empty'
 )
-mapfile -t images < <(printf '%s\n' "${images[@]}" | grep '^/assets/' | sort -u)
-[[ ${#images[@]} -gt 0 ]] || fail "the hooks of the apps name no icon or logo under /assets; the search has gone stale"
-for image in "${images[@]}"; do
-	"${compose[@]}" exec -T frontend curl -fsS -o /dev/null -H "Host: $SITE" "http://localhost:8080$image" ||
-		fail "nginx does not serve $image"
-	echo "nginx serves $image"
+mapfile -t assets < <(printf '%s\n' "${assets[@]}" | grep '^/assets/' | sort -u)
+[[ ${#assets[@]} -gt 0 ]] || fail "the hooks of the apps name no icon or logo under /assets; the search has gone stale"
+for asset in "${assets[@]}"; do
+	"${compose[@]}" exec -T frontend curl -fsS -o /dev/null -H "Host: $SITE" "http://localhost:8080$asset" ||
+		fail "nginx does not serve $asset"
+	echo "nginx serves $asset"
 done
 
 step "frontend: the pictures of the workspace ERP-Germany"
