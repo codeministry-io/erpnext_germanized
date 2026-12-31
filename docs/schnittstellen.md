@@ -290,6 +290,20 @@ def execute():
 
 Das ist neben `record_tax_regime` der einzige vorgesehene Weg, auf dem eine andere App die Identität schreibt, und er gilt nur für diese einmalige Übernahme.
 
+## Steueranteil einer Zahlung
+
+Bei Ist-Versteuerung (§ 20 UStG) wird die Umsatzsteuer mit der Zahlung fällig. Wie viel Steuer in einer Zahlung steckt, rechnet das Modul `erp_germany.vat_share`, damit die App, die den Anteil bucht, und die App, die ihn meldet, auf den Cent dasselbe Ergebnis haben. Es braucht weder Frappe noch ein Unternehmen; ob ein Unternehmen nach vereinnahmten Entgelten versteuert, sagt `tax_regime`. Beträge und Steuersatz (in Prozent) sind `decimal.Decimal`, alles andere löst `TypeError` aus.
+
+| Funktion | Ergebnis |
+|---|---|
+| `tax_share(amount, rate)` | die im Betrag enthaltene Steuer, Betrag × Satz / (100 + Satz), einmal kaufmännisch auf den Cent gerundet |
+| `tax_of_payment(amount, rate, *, tax, transferred, settles)` | der Teil der Steuer `tax` einer Rechnung, den diese Zahlung trägt: ihr Anteil oder, wenn sie die Rechnung ausgleicht (`settles`), der Rest, den die früheren Zahlungen (`transferred`) übrig ließen. Wäre das mehr als der Rest oder weniger als nichts, löst sie `BeyondTax` mit `amount` und `rest` aus |
+
+- **Nur für Rechnungen mit einem Steuersatz.** Teilzahlungen auf Rechnungen mit mehreren Sätzen, Skonto, Anzahlungen und Gutschriften lehnt die aufrufende App selbst ab; das Modul kennt sie nicht.
+- **Rundung.** Eine Vorschrift, die die Rundung des Anteils nennt, ist uns nicht bekannt; kaufmännisch auf den Cent ist eine Annahme. Weil die ausgleichende Zahlung den Rest trägt, ergeben die Teile zusammen immer die Steuer der Rechnung.
+- **Eine App, die auch ohne `erp_germany` läuft,** ruft die Funktionen erst auf, wenn die App auf der Site ist, und sagt sonst, dass der Anteil nicht gebucht wird.
+- **Testfälle.** `tests/vat_share_cases.json` enthält erfundene Fälle mit Ergebnis; andere Apps dürfen die Datei für ihre Tests übernehmen.
+
 ## Nummernkreise
 
 
