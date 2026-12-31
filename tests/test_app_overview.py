@@ -33,6 +33,7 @@ EVERY_SIBLING = (
 	"bankbote",
 	"forderungsbote",
 	"versandbote",
+	"kanzleibote",
 	"automatisierungsbote",
 	"erp_germany",
 )
@@ -66,6 +67,7 @@ def test_the_messengers_have_their_workspaces_by_the_names_their_apps_ship():
 		("bankbote", "Bankbote", "Bankbote"),
 		("forderungsbote", "Forderungsbote", "Forderungsbote"),
 		("versandbote", "Versandbote", "Versandbote"),
+		("kanzleibote", "Kanzleibote", "Kanzleibote"),
 		("automatisierungsbote", "Automatisierungsbote", "Automatisierungsbote"),
 	]
 
@@ -100,6 +102,7 @@ def test_leads_to_the_workspace_of_each_messenger_the_site_has():
 		("Bankbote", "/desk/bankbote"),
 		("Forderungsbote", "/desk/forderungsbote"),
 		("Versandbote", "/desk/versandbote"),
+		("Kanzleibote", "/desk/kanzleibote"),
 		("Automatisierungsbote", "/desk/automatisierungsbote"),
 	]
 	lines = Markup(german_overview()).lines()
@@ -119,6 +122,7 @@ def test_leads_nowhere_for_a_workspace_the_user_may_not_open():
 		"bankbote",
 		"forderungsbote",
 		"versandbote",
+		"kanzleibote",
 		"automatisierungsbote",
 	]
 

@@ -291,6 +291,30 @@ Meldet bench dabei „App versandbote not in apps.txt“, fehlt die App in der L
 
 Im Image: Der Site-Test installiert die App mit allen anderen auf einer frischen Site und prüft, dass sie mit der Version des gepinnten Tags installiert ist und dass der DocType Dispatch Rule da ist.
 
+## Kanzleibote
+
+- **Repository:** [encircle360-oss/kanzleibote](https://github.com/encircle360-oss/kanzleibote) von der encircle360 GmbH, Lizenz AGPL-3.0-or-later
+- **Name in bench:** `kanzleibote`
+- **Dokumentation:** [README](https://github.com/encircle360-oss/kanzleibote/blob/v0.1.0/README.de.md) und [docs](https://github.com/encircle360-oss/kanzleibote/tree/v0.1.0/docs/de) im Repository, auf Deutsch und Englisch
+- **Versionen:** eine eigene Versionsreihe ab v0.1.0, im Image v0.1.0. Die App steht wie die anderen Boten in `INDEPENDENTLY_VERSIONED` und in `OWN_APPS`.
+- **Voraussetzungen:** Frappe ab 16.52.0 und ERPNext ab 16.52.0 (`[tool.bench.frappe-dependencies]`), Python 3.14 wie im Image; Installation und `bench migrate` lehnen eine ältere Version ab. Das Image enthält Frappe v16.68.0 und ERPNext v16.64.1. Ihr Formatpaket kanzleibote-format kommt aus dem Ordner `format/` desselben Repositories, in `pyproject.toml` auf einen Commit gepinnt, bis es ein eigenes Release hat; der Bau des Images holt es von GitHub.
+- **Optional.** Kanzleibote ist im Image, aber die Beispiele installieren es nicht, siehe unten.
+- **Status:** vor 1.0, noch in Entwicklung und nicht einsatzfähig.
+
+Kanzleibote übergibt die Buchhaltung eines Unternehmens an seine Steuerkanzlei. Nach seinem [README](https://github.com/encircle360-oss/kanzleibote/blob/v0.1.0/README.de.md) entsteht je Unternehmen und Zeitraum eine Übergabe (Handover) mit dem Buchungsstapel im DATEV-Format, den Belegbildern und einer Beleg-ID je Beleg, die jede Buchung mit ihrem Bild verknüpft. Die App baut sie in Hintergrundjobs aus den gebuchten Ausgangs- und Eingangsrechnungen, Buchungssätzen und Zahlungen und ihren Hauptbucheinträgen und lehnt je Beleg ab, was sie nicht ohne Raten übergeben kann; die Nummern des Unternehmens, Konten und Kostenstellen stehen in den Einstellungen Steuerkanzlei (Tax Adviser Settings). Sie braucht das unveränderliche Hauptbuch (Accounts Settings, `enable_immutable_ledger`) und schreibt keine Steuerschlüssel, sondern die Steuer als eigene Zeilen auf den Steuerkonten; wer die Umsatzsteuer-Voranmeldung aus welchen Zahlen erstellt, klärt das Unternehmen deshalb mit seiner Kanzlei, siehe [ERPNext](https://github.com/encircle360-oss/kanzleibote/blob/v0.1.0/docs/de/erpnext.md). Die Rollen Kanzleibote Manager und Kanzleibote User sind per User Permission auf das Unternehmen beschränkt; Website-Benutzer der Kanzlei laden die gebuchten Übergaben der Unternehmen, für die sie einen Zugang haben, auf der Seite `/tax-office` herunter. Es braucht nur ERPNext.
+
+Jede Übergabe wird gegen das Schema des Herstellers für `document.xml` geprüft. Das Schema ist nicht im Image: Installation und jedes `bench migrate` holen es in den Ordner `kanzleibote-xsd` im Ordner `sites`, wenn es dort noch nicht liegt; erreicht der Server die Seite des Herstellers nicht, läuft die Installation trotzdem durch und meldet das, und `bench kanzleibote-fetch-schema` holt es später. Ohne das Schema lehnt die App jede Übergabe mit dem Ausweg ab. Der Kanzleibote Connector und der Desktop für das Upload-Programm des Herstellers aus demselben Repository sind eigene Container und nicht im Image; ohne Connector bietet die App die Dateien jeder Übergabe zum Download an. Kanzleibote ist unabhängig und kein Produkt des Herstellers, siehe den [Haftungsausschluss](https://github.com/encircle360-oss/kanzleibote/blob/v0.1.0/docs/de/haftungsausschluss.md).
+
+Installieren und entfernen: Wer Kanzleibote ausprobieren will, nimmt `--install-app kanzleibote` nach `versandbote` in `create-site` von [examples/compose.yaml](../examples/compose.yaml) oder `kanzleibote` in die Liste des Helm-Beispiels in [Betrieb](betrieb.md#auf-kubernetes) auf, oder installiert es auf einer bestehenden Site:
+
+```bash
+docker compose exec backend bench --site <site> install-app kanzleibote
+```
+
+Meldet bench dabei „App kanzleibote not in apps.txt“, fehlt die App in der Liste im Volume `sites`, siehe [Updates](betrieb.md#updates). Entfernen geht mit `bench --site <site> uninstall-app kanzleibote`; die App lehnt es ab, solange Übergaben vorhanden sind, es sei denn, `kanzleibote_remove_handovers` ist in der Site-Konfiguration gesetzt; vorher die Übergaben herunterladen und aufbewahren. Das Entfernen nimmt die Rollen, die gespeicherten Dateien der Übergaben und den geplanten Job der App mit; der Ordner des Schemas bleibt.
+
+Im Image: Der Site-Test installiert die App mit allen anderen auf einer frischen Site, prüft, dass sie mit der Version des gepinnten Tags installiert ist und dass der DocType Handover da ist, und entfernt sie am Ende wieder: Danach hat die Site keinen DocType, keine Rolle und keinen Arbeitsbereich der App mehr, und `bench migrate` läuft durch.
+
 ## Automatisierungsbote
 
 - **Repository:** [encircle360-oss/automatisierungsbote](https://github.com/encircle360-oss/automatisierungsbote) von der encircle360 GmbH, Lizenz AGPL-3.0-or-later
@@ -466,7 +490,7 @@ Die App zeigt in ERPNext, dass die Site mit ERP-Germany läuft. Sie bringt den A
 - das Gruppenbild der vier Boten,
 - die Überschrift „Digitale Souveränität für deutsche Unternehmen.“ und den Satz „Diese Installation läuft mit ERP-Germany, der Distribution von ERPNext für deutsche Unternehmen.“,
 - „Version der Distribution:“ mit dem Tag des Images, etwa `16.61.0-29`, und darunter „Apps auf dieser Site“ mit dem Titel und der Version jeder installierten App,
-- „Arbeitsbereiche der Boten“ mit Verweisen auf die Arbeitsbereiche „Steuern“ (Steuerbote), „Geschäftspost“ (Briefbote), „Bankbote“, „Forderungsbote“, „Versandbote“ und „Automatisierungsbote“, jeweils nur, wenn die App auf der Site installiert ist und der Benutzer den Arbeitsbereich öffnen darf,
+- „Arbeitsbereiche der Boten“ mit Verweisen auf die Arbeitsbereiche „Steuern“ (Steuerbote), „Geschäftspost“ (Briefbote), „Bankbote“, „Forderungsbote“, „Versandbote“, „Kanzleibote“ und „Automatisierungsbote“, jeweils nur, wenn die App auf der Site installiert ist und der Benutzer den Arbeitsbereich öffnen darf,
 - den Kasten „Über ERP-Germany“ wie bei den Boten: „ERP-Germany“ mit der Version, „ERP-Germany ist freie Software (Apache-2.0) der encircle360 GmbH und aller Mitwirkenden.“, die Verweise Quelltext, Dokumentation, Fehler melden, Community (Matrix) und Haftungsausschluss und „Einführung, Betrieb und Unterstützung: encircle360.com“.
 
 Die Texte stehen im Code englisch und kommen mit deutscher Übersetzung; Benutzer mit der Sprache Deutsch sehen sie wie oben. Die Seite lädt nichts von anderen Seiten, nur ihre Bilder aus den Assets der App; Verweise nach außen öffnen in einem neuen Tab und geben die Adresse der Site nicht weiter.
@@ -504,6 +528,7 @@ Neue Sites aus den Beispielen bekommen die App als letzte installiert. Eine best
 - **Briefbote und Steuerbote:** Briefbote druckt den Hinweis zum Steuerfall, den Steuerbote an der Steuervorlage führt.
 - **Versandbote und Briefbote:** Versandbote versendet die Belege, die Briefbote druckt, als gespeicherte Datei oder als Druckformat.
 - **Versandbote und Forderungsbote:** Versandbote ist dafür gedacht, die Erklärung der Zahlungsarten von Forderungsbote zu lesen und die Mahnung über den Weg ihrer Stufe zu versenden.
+- **Kanzleibote und Versandbote:** Als Belegbild einer Ausgangsrechnung nimmt Kanzleibote ihr gespeichertes PDF im Feld `invoice_pdf`, das die Voreinstellung von Versandbote anlegt; die anderen Belege übergibt es mit ihren Anhängen, siehe [ERPNext](https://github.com/encircle360-oss/kanzleibote/blob/v0.1.0/docs/de/erpnext.md).
 
 ## Nicht im Image
 

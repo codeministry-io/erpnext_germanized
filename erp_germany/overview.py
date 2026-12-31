@@ -53,6 +53,7 @@ WORKSPACES = (
 	Shortcut("bankbote", "Bankbote", "Bankbote"),
 	Shortcut("forderungsbote", "Forderungsbote", "Forderungsbote"),
 	Shortcut("versandbote", "Versandbote", "Versandbote"),
+	Shortcut("kanzleibote", "Kanzleibote", "Kanzleibote"),
 	Shortcut("automatisierungsbote", "Automatisierungsbote", "Automatisierungsbote"),
 )
 

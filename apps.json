@@ -48,6 +48,10 @@
     "branch": "v0.1.1"
   },
   {
+    "url": "https://github.com/encircle360-oss/kanzleibote",
+    "branch": "v0.1.0"
+  },
+  {
     "url": "https://github.com/encircle360-oss/automatisierungsbote",
     "branch": "v0.12.0"
   },

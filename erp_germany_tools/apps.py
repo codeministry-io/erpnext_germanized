@@ -21,6 +21,7 @@ INDEPENDENTLY_VERSIONED = frozenset(
 		"https://github.com/encircle360-oss/automatisierungsbote",
 		"https://github.com/encircle360-oss/forderungsbote",
 		"https://github.com/encircle360-oss/versandbote",
+		"https://github.com/encircle360-oss/kanzleibote",
 		"https://github.com/frappe/insights",
 	}
 )
@@ -35,6 +36,7 @@ OWN_APPS = frozenset(
 		"https://github.com/encircle360-oss/automatisierungsbote",
 		"https://github.com/encircle360-oss/forderungsbote",
 		"https://github.com/encircle360-oss/versandbote",
+		"https://github.com/encircle360-oss/kanzleibote",
 	}
 )
 # Forks the image is built from until a release of their upstream repository contains their fixes, each with its
