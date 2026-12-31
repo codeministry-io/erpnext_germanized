@@ -285,8 +285,9 @@ if [[ " ${names[*]} " == *" bankbote "* ]]; then
 	echo "the role Bankbote has the rules $custom in Custom DocPerm"
 fi
 
-# Forderungsbote and Versandbote make their DocTypes on install; each must be installed in the version of its pin.
-for app_check in "forderungsbote|SEPA Mandate" "versandbote|Dispatch Rule"; do
+# Forderungsbote, Versandbote and Kanzleibote make their DocTypes on install; each must be installed in the version of
+# its pin.
+for app_check in "forderungsbote|SEPA Mandate" "versandbote|Dispatch Rule" "kanzleibote|Handover"; do
 	app=${app_check%%|*}
 	doctype=${app_check#*|}
 	if [[ " ${names[*]} " == *" $app "* ]]; then
@@ -793,6 +794,36 @@ if [[ " ${names[*]} " == *" automatisierungsbote "* ]]; then
 	login=$("${compose[@]}" exec -T backend curl -fsS -H "Host: $SITE" http://localhost:8000/login) ||
 		fail "the backend does not serve the login page after Automatisierungsbote was removed"
 	grep -qi '<html' <<<"$login" || fail "the login page is no HTML after Automatisierungsbote was removed"
+	echo "the backend answers the ping and serves the login page"
+fi
+
+# Removing Kanzleibote, which is optional, must leave a site that migrates and serves: Frappe drops the tables and the
+# module with its workspace, and the app removes its roles and its scheduled job (kanzleibote/install.py).
+kanzleibote_parts() {
+	sorted_values DocType '{"module": "Kanzleibote"}' name &&
+		sorted_values Role '{"name": ["like", "Kanzleibote %"]}' name &&
+		sorted_values Workspace '{"name": "Kanzleibote"}' name &&
+		sorted_values "Scheduled Job Type" '{"method": ["like", "kanzleibote.%"]}' name
+}
+
+if [[ " ${names[*]} " == *" kanzleibote "* ]]; then
+	step "Kanzleibote: uninstall-app and bench migrate leave a working site"
+	removed=$(in_bench bench --site "$SITE" uninstall-app kanzleibote --yes 2>&1) ||
+		fail "bench uninstall-app kanzleibote failed: $removed"
+	installed=$(bench_output --site "$SITE" list-apps --format json | sed -n '/^{/,$p')
+	if jq -e --arg site "$SITE" '.[$site] | index("kanzleibote")' <<<"$installed" >/dev/null; then
+		fail "Kanzleibote is still installed on $SITE: $removed"
+	fi
+	parts=$(kanzleibote_parts) || fail "the parts of Kanzleibote on $SITE could not be read"
+	[[ "$parts" == $'[]\n[]\n[]\n[]' ]] ||
+		fail "$SITE still holds DocTypes, roles, workspace or scheduled jobs of Kanzleibote: $parts"
+	echo "$SITE holds no DocType, role, workspace or scheduled job of Kanzleibote"
+	migrate=$(in_bench bench --site "$SITE" migrate 2>&1) || fail "bench migrate after the removal failed: $migrate"
+	echo "bench migrate ran through"
+	expect_backend_answers "after Kanzleibote was removed"
+	login=$("${compose[@]}" exec -T backend curl -fsS -H "Host: $SITE" http://localhost:8000/login) ||
+		fail "the backend does not serve the login page after Kanzleibote was removed"
+	grep -qi '<html' <<<"$login" || fail "the login page is no HTML after Kanzleibote was removed"
 	echo "the backend answers the ping and serves the login page"
 fi
 

@@ -2,6 +2,20 @@
 
 Alle nennenswerten Änderungen an ERP-Germany stehen in dieser Datei. Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), die Versionen dem Schema `v<ERPNext-Version>-<Revision>` aus [Versionierung](docs/versionierung.md). Ein Release bekommt einen Abschnitt `## [16.60.0-1] - JJJJ-MM-TT`; der Workflow Release übernimmt ihn in die Release-Notes.
 
+## [16.64.1-7] - 2026-12-31
+
+### Hinzugefügt
+
+- [Kanzleibote v0.1.0](https://github.com/encircle360-oss/kanzleibote/releases/tag/v0.1.0), neu im Image, optional: übergibt die Buchhaltung eines Unternehmens an seine Steuerkanzlei, je Unternehmen und Zeitraum eine Übergabe (Handover) mit dem Buchungsstapel im DATEV-Format, den Belegbildern und einer Beleg-ID je Beleg, gebaut aus den gebuchten Belegen und Hauptbucheinträgen von ERPNext. Die App braucht Frappe und ERPNext ab 16.52.0 und das unveränderliche Hauptbuch; beim Installieren und bei jedem `bench migrate` holt sie das Schema des Herstellers für `document.xml` in den Ordner `sites`, ohne das sie jede Übergabe ablehnt. Connector und Desktop aus demselben Repository sind nicht im Image. Siehe [Apps](docs/apps.md#kanzleibote).
+
+### Geändert
+
+- Die Werkzeuge kennen Kanzleibote als App mit eigener Versionsreihe in `INDEPENDENTLY_VERSIONED` und `OWN_APPS`. `apps.json` führt Kanzleibote nach Versandbote; es braucht nur ERPNext.
+- Der Site-Test prüft, dass Kanzleibote in der Version seines Pins mit dem DocType Handover auf einer frischen Site steht, und entfernt es am Ende wieder: Danach bleiben kein DocType, keine Rolle und kein Arbeitsbereich der App, und `bench migrate` läuft durch.
+- Die Übersicht im Arbeitsbereich ERP-Germany führt auch zum Arbeitsbereich „Kanzleibote“, nur wenn die App auf der Site installiert ist und der Benutzer den Arbeitsbereich öffnen darf.
+- Die Beispiele für docker compose und Helm nennen Kanzleibote wie Versandbote und Automatisierungsbote als optionale App.
+- Alles andere wie in 16.64.1-6. Die App `erp_germany` trägt die Version `16.64.1.7`; der Hinweis zum Status im README nennt das Image `ghcr.io/encircle360-oss/erp-germany:16.64.1-7`.
+
 ## [16.64.1-6] - 2026-12-30
 
 ### Geändert
