@@ -97,6 +97,9 @@ Zahlung über `erp_germany.vat_share` auf; dieses Modul liegt im Fork selbst, bi
   `git clone --branch`, das keinen Commit nimmt; der Runner holt den Commit deshalb nach `fork-pins/<app>.git`, gibt ihm
   dort einen Tag mit dem SHA als Namen, und `fork/containerfile.patch` lässt den Bau von dort klonen. Auf `fork` endet
   der Lauf mit einem Commit-Pin vor dem Bau: erst die Tags setzen, dann `commit` durch `branch` ersetzen.
+- **Image für eine lokale Probe:** `gh workflow run fork-image.yml --ref <Testzweig> -f keep-image=true` legt das geprüfte
+  Image drei Tage als Artefakt `tested-image` am Lauf ab (öffentlich ladbar), auf `fork` nie. Lokal: `gh run download`,
+  Prüfsumme vergleichen, `zstd -dc image.tar.zst | docker load`.
 - **Suffix:** `fork/image-suffix` sagt `ist`. Ersetzt die Datei Apps, muss das Suffix `ist` sein und umgekehrt, sonst
   baut der Lauf nicht. Das Image trägt URL, Tag, Commit und Version je App im Label `io.codeministry.erpnext.app-pins`,
   weil `bench version` keinen Commit zeigt.
