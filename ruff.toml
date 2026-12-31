@@ -1,0 +1,35 @@
+# The settings of ruff for the app, the tools and the tests; pyproject.toml holds only the app's package data, so
+# that a change here does not build the app's layer of the image again.
+line-length = 110
+target-version = "py314"
+# The tests import their helpers from tests.
+src = [".", "tests"]
+
+[lint]
+select = [
+  "F",   # pyflakes
+  "E",   # pycodestyle errors
+  "W",   # pycodestyle warnings
+  "I",   # import order
+  "UP",  # modern syntax
+  "B",   # bugbear
+  "RUF", # ruff's own rules
+  "S",   # bandit security checks
+  "SIM", # simplifications
+  "C4",  # comprehensions
+  "T20", # no print statements in library code
+]
+ignore = [
+  "E101", # indentation contains mixed spaces and tabs (the code uses tabs, like Frappe)
+  "W191", # indentation contains tabs
+  "E501", # line length is enforced by the formatter
+]
+
+[lint.per-file-ignores]
+"erp_germany_tools/__main__.py" = ["T201"] # the command line prints its results
+"tests/*.py" = ["S101", "S314"] # assert is fine in tests, and they parse the app's own SVG
+
+[format]
+quote-style = "double"
+indent-style = "tab"
+docstring-code-format = true

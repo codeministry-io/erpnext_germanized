@@ -1,0 +1,109 @@
+{
+ "actions": [],
+ "creation": "2026-12-29 12:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "establishment_name",
+  "municipality",
+  "postal_code",
+  "municipality_key",
+  "trade_tax_number",
+  "column_break_1",
+  "address",
+  "from_date",
+  "to_date",
+  "first_day_derived"
+ ],
+ "fields": [
+  {
+   "fieldname": "establishment_name",
+   "fieldtype": "Data",
+   "label": "Name",
+   "in_list_view": 1,
+   "permlevel": 1
+  },
+  {
+   "fieldname": "municipality",
+   "fieldtype": "Data",
+   "label": "Municipality",
+   "reqd": 1,
+   "in_list_view": 1,
+   "permlevel": 1
+  },
+  {
+   "fieldname": "postal_code",
+   "fieldtype": "Data",
+   "label": "Postal Code",
+   "reqd": 1,
+   "permlevel": 1
+  },
+  {
+   "fieldname": "municipality_key",
+   "fieldtype": "Data",
+   "label": "Municipality Key",
+   "reqd": 1,
+   "in_list_view": 1,
+   "description": "The Amtlicher Gemeindeschlüssel, eight digits",
+   "permlevel": 1
+  },
+  {
+   "fieldname": "trade_tax_number",
+   "fieldtype": "Data",
+   "label": "Trade Tax Number",
+   "description": "The Hebenummer the municipality gave the establishment",
+   "permlevel": 1
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break",
+   "permlevel": 1
+  },
+  {
+   "fieldname": "address",
+   "fieldtype": "Link",
+   "label": "Address",
+   "options": "Address",
+   "permlevel": 1
+  },
+  {
+   "fieldname": "from_date",
+   "fieldtype": "Date",
+   "label": "From Date",
+   "reqd": 1,
+   "in_list_view": 1,
+   "permlevel": 1
+  },
+  {
+   "fieldname": "to_date",
+   "fieldtype": "Date",
+   "label": "To Date",
+   "in_list_view": 1,
+   "permlevel": 1
+  },
+  {
+   "fieldname": "first_day_derived",
+   "fieldtype": "Check",
+   "label": "First Day Derived",
+   "default": "0",
+   "description": "Set by an app that took values over and had to derive the first day. Untick it once you have confirmed the first day; changing the first day clears it.",
+   "permlevel": 1
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "issingle": 0,
+ "istable": 1,
+ "links": [],
+ "modified": "2026-12-30 18:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "ERP-Germany",
+ "name": "Company Establishment",
+ "owner": "Administrator",
+ "permissions": [],
+ "row_format": "Dynamic",
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 0
+}

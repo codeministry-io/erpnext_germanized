@@ -1,75 +1,40 @@
 [project]
-name = "erp-germany-tools"
-version = "0.0.0"
+name = "erp_germany"
 authors = [{ name = "encircle360 GmbH", email = "oss@encircle360.com" }]
-description = "Tools that validate, tag and update the ERP-Germany image recipe"
+description = "German base of ERP-Germany: the legal and tax identity of a company, and the workspace that shows the distribution"
 requires-python = ">=3.14"
-readme = "README.md"
 license = "Apache-2.0"
-license-files = ["LICENSE"]
-# The tools run from the repository root with the standard library only; requirements-dev.txt pins the
-# tools that check them.
+dynamic = ["version"]
+# frappe and erpnext are installed and managed by bench, see [tool.bench.frappe-dependencies]
 dependencies = []
 
 [project.urls]
 Homepage = "https://github.com/encircle360-oss/erp-germany"
 Repository = "https://github.com/encircle360-oss/erp-germany.git"
-Documentation = "https://github.com/encircle360-oss/erp-germany#readme"
+Documentation = "https://github.com/encircle360-oss/erp-germany/blob/main/docs/apps.md#erp-germany"
 Issues = "https://github.com/encircle360-oss/erp-germany/issues"
 
-[tool.ruff]
-line-length = 110
-target-version = "py314"
-# The app erp_germany lives in its folder of the same name, and the tests import their helpers from tests.
-src = [".", "erp_germany", "tests"]
+# setuptools, because its editable install exposes only the package erp_germany: with package-dir naming the package,
+# it imports through a finder instead of putting the repository root on sys.path, so the tools, tests and docs next to
+# the package are no importable names on a bench that installed the app with bench get-app. flit_core's editable
+# install would put the root on sys.path. The upper bound is the major release the site test has proven; a new one
+# comes in through a pull request whose site test proves the editable install again.
+[build-system]
+requires = ["setuptools >=77,<85"]
+build-backend = "setuptools.build_meta"
 
-[tool.ruff.lint]
-select = [
-  "F",   # pyflakes
-  "E",   # pycodestyle errors
-  "W",   # pycodestyle warnings
-  "I",   # import order
-  "UP",  # modern syntax
-  "B",   # bugbear
-  "RUF", # ruff's own rules
-  "S",   # bandit security checks
-  "SIM", # simplifications
-  "C4",  # comprehensions
-  "T20", # no print statements in library code
-]
-ignore = [
-  "E101", # indentation contains mixed spaces and tabs (the code uses tabs, like Frappe)
-  "W191", # indentation contains tabs
-  "E501", # line length is enforced by the formatter
-]
+[tool.setuptools]
+package-dir = { erp_germany = "erp_germany" }
 
-[tool.ruff.lint.per-file-ignores]
-"erp_germany_tools/__main__.py" = ["T201"] # the command line prints its results
-"tests/*.py" = ["S101", "S314"] # assert is fine in tests, and they parse the app's own SVG
+[tool.setuptools.packages.find]
+include = ["erp_germany", "erp_germany.*"]
 
-[tool.ruff.format]
-quote-style = "double"
-indent-style = "tab"
-docstring-code-format = true
+[tool.setuptools.package-data]
+erp_germany = ["**/*"]
 
-[tool.pytest.ini_options]
-testpaths = ["tests"]
-# The tools and the app erp_germany are not installed; the tests import them from the repository and its folder
-# erp_germany.
-pythonpath = [".", "erp_germany"]
-addopts = "--strict-markers --cov --cov-fail-under=100"
+[tool.setuptools.dynamic]
+version = { attr = "erp_germany.__version__" }
 
-[tool.coverage.run]
-branch = true
-# The tools and the modules of the app without Frappe; the endpoints, the removal of the app and the checks the site
-# test runs import Frappe and are proven by the site test.
-source = ["erp_germany_tools", "erp_germany/erp_germany"]
-omit = [
-  "erp_germany/erp_germany/about_block.py",
-  "erp_germany/erp_germany/overview_block.py",
-  "erp_germany/erp_germany/install.py",
-  "erp_germany/erp_germany/tests/*",
-]
-
-[tool.coverage.report]
-show_missing = true
+[tool.bench.frappe-dependencies]
+frappe = ">=16.0.0,<17.0.0"
+erpnext = ">=16.0.0,<17.0.0"

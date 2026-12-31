@@ -1,0 +1,138 @@
+{
+ "actions": [],
+ "creation": "2026-12-29 12:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "kind",
+  "scope",
+  "state",
+  "country",
+  "number",
+  "column_break_1",
+  "tax_office",
+  "elster_number",
+  "tax_office_number",
+  "valid_from",
+  "valid_to",
+  "first_day_derived"
+ ],
+ "fields": [
+  {
+   "fieldname": "kind",
+   "fieldtype": "Select",
+   "label": "Kind",
+   "options": "Tax Number\nVAT ID\nEconomic ID\nForeign VAT ID",
+   "default": "Tax Number",
+   "reqd": 1,
+   "in_list_view": 1,
+   "permlevel": 1
+  },
+  {
+   "fieldname": "scope",
+   "fieldtype": "Select",
+   "label": "Scope",
+   "options": "All Taxes\nVAT\nIncome and Trade Taxes\nWage Tax",
+   "default": "All Taxes",
+   "depends_on": "eval:doc.kind=='Tax Number'",
+   "description": "The taxes the Steuernummer is for",
+   "permlevel": 1
+  },
+  {
+   "fieldname": "state",
+   "fieldtype": "Select",
+   "label": "Federal State",
+   "options": "\nBaden-Württemberg\nBayern\nBerlin\nBrandenburg\nBremen\nHamburg\nHessen\nMecklenburg-Vorpommern\nNiedersachsen\nNordrhein-Westfalen\nRheinland-Pfalz\nSaarland\nSachsen\nSachsen-Anhalt\nSchleswig-Holstein\nThüringen",
+   "depends_on": "eval:doc.kind=='Tax Number'",
+   "translatable": 0,
+   "description": "Needed for the form on the notice; the 13-digit form tells the state itself",
+   "permlevel": 1
+  },
+  {
+   "fieldname": "country",
+   "fieldtype": "Link",
+   "label": "Country",
+   "options": "Country",
+   "depends_on": "eval:doc.kind=='Foreign VAT ID'",
+   "mandatory_depends_on": "eval:doc.kind=='Foreign VAT ID'",
+   "permlevel": 1
+  },
+  {
+   "fieldname": "number",
+   "fieldtype": "Data",
+   "label": "Number",
+   "reqd": 1,
+   "in_list_view": 1,
+   "description": "As on the notice of the tax office, such as 21/815/08150",
+   "permlevel": 1
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break",
+   "permlevel": 1
+  },
+  {
+   "fieldname": "tax_office",
+   "fieldtype": "Data",
+   "label": "Tax Office",
+   "depends_on": "eval:doc.kind=='Tax Number'",
+   "permlevel": 1
+  },
+  {
+   "fieldname": "elster_number",
+   "fieldtype": "Data",
+   "label": "ELSTER Number",
+   "read_only": 1,
+   "depends_on": "eval:doc.kind=='Tax Number'",
+   "description": "The 13-digit form, filled on saving",
+   "permlevel": 1
+  },
+  {
+   "fieldname": "tax_office_number",
+   "fieldtype": "Data",
+   "label": "Tax Office Number",
+   "read_only": 1,
+   "depends_on": "eval:doc.kind=='Tax Number'",
+   "permlevel": 1
+  },
+  {
+   "fieldname": "valid_from",
+   "fieldtype": "Date",
+   "label": "Valid From",
+   "reqd": 1,
+   "in_list_view": 1,
+   "permlevel": 1
+  },
+  {
+   "fieldname": "valid_to",
+   "fieldtype": "Date",
+   "label": "Valid To",
+   "in_list_view": 1,
+   "permlevel": 1
+  },
+  {
+   "fieldname": "first_day_derived",
+   "fieldtype": "Check",
+   "label": "First Day Derived",
+   "default": "0",
+   "description": "Set by an app that took values over and had to derive the first day. Untick it once you have confirmed the first day; changing the first day clears it.",
+   "permlevel": 1
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "issingle": 0,
+ "istable": 1,
+ "links": [],
+ "modified": "2026-12-30 18:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "ERP-Germany",
+ "name": "Company Tax Registration",
+ "owner": "Administrator",
+ "permissions": [],
+ "row_format": "Dynamic",
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 0
+}

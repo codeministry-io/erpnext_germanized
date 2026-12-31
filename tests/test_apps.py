@@ -29,6 +29,9 @@ STEUERBOTE = App("https://github.com/encircle360-oss/steuerbote", "v0.1.1")
 BRIEFBOTE = App("https://github.com/encircle360-oss/briefbote", "v0.1.0")
 BANKBOTE = App("https://github.com/encircle360-oss/bankbote", "v0.4.0")
 AUTOMATISIERUNGSBOTE = App("https://github.com/encircle360-oss/automatisierungsbote", "v0.1.0")
+FORDERUNGSBOTE = App("https://github.com/encircle360-oss/forderungsbote", "v0.1.0")
+VERSANDBOTE = App("https://github.com/encircle360-oss/versandbote", "v0.1.0")
+KANZLEIBOTE = App("https://github.com/encircle360-oss/kanzleibote", "v0.1.0")
 INSIGHTS = App("https://github.com/frappe/insights", "v3.51.0")
 CRM = App("https://github.com/frappe/crm", "v16.5.0")
 GERMANY_URL = "https://github.com/alyf-de/erpnext_germany"
@@ -235,6 +238,21 @@ def test_automatisierungsbote_keeps_its_own_version_numbers():
 	assert validate((ERPNEXT, AUTOMATISIERUNGSBOTE), "v16.61.0") == []
 
 
+def test_forderungsbote_keeps_its_own_version_numbers():
+	assert FORDERUNGSBOTE.url in INDEPENDENTLY_VERSIONED
+	assert validate((ERPNEXT, FORDERUNGSBOTE), "v16.61.0") == []
+
+
+def test_versandbote_keeps_its_own_version_numbers():
+	assert VERSANDBOTE.url in INDEPENDENTLY_VERSIONED
+	assert validate((ERPNEXT, VERSANDBOTE), "v16.61.0") == []
+
+
+def test_kanzleibote_keeps_its_own_version_numbers():
+	assert KANZLEIBOTE.url in INDEPENDENTLY_VERSIONED
+	assert validate((ERPNEXT, KANZLEIBOTE), "v16.61.0") == []
+
+
 def test_insights_keeps_its_own_version_numbers():
 	assert INSIGHTS.url in INDEPENDENTLY_VERSIONED
 	assert validate((ERPNEXT, INSIGHTS), "v16.61.0") == []
@@ -309,7 +327,15 @@ def test_all_problems_are_reported_together():
 
 
 def test_the_own_apps_are_those_of_the_maintainers():
-	assert {STEUERBOTE.url, BRIEFBOTE.url, BANKBOTE.url, AUTOMATISIERUNGSBOTE.url} == OWN_APPS
+	assert {
+		STEUERBOTE.url,
+		BRIEFBOTE.url,
+		BANKBOTE.url,
+		AUTOMATISIERUNGSBOTE.url,
+		FORDERUNGSBOTE.url,
+		VERSANDBOTE.url,
+		KANZLEIBOTE.url,
+	} == OWN_APPS
 	assert OWN_APPS <= INDEPENDENTLY_VERSIONED
 
 

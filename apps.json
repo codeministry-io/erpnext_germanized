@@ -37,18 +37,30 @@
   },
   {
     "url": "https://github.com/encircle360-oss/bankbote",
-    "branch": "v0.17.0"
+    "branch": "v0.18.0"
+  },
+  {
+    "url": "https://github.com/encircle360-oss/forderungsbote",
+    "branch": "v0.1.0"
+  },
+  {
+    "url": "https://github.com/encircle360-oss/versandbote",
+    "branch": "v0.1.1"
+  },
+  {
+    "url": "https://github.com/encircle360-oss/kanzleibote",
+    "branch": "v0.1.1"
   },
   {
     "url": "https://github.com/encircle360-oss/automatisierungsbote",
-    "branch": "v0.11.4"
+    "branch": "v0.12.0"
   },
   {
     "url": "https://github.com/encircle360-oss/briefbote",
-    "branch": "v0.4.1"
+    "branch": "v0.5.0"
   },
   {
     "url": "https://github.com/encircle360-oss/steuerbote",
-    "branch": "v0.16.3"
+    "branch": "v0.17.1"
   }
 ]

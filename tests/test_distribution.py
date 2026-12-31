@@ -27,7 +27,7 @@ CHANGELOG = """\
 
 
 def test_the_app_lives_in_its_folder_of_this_repository():
-	assert str(APP_INIT) == "erp_germany/erp_germany/__init__.py"
+	assert str(APP_INIT) == "erp_germany/__init__.py"
 	assert APP_URL == "https://github.com/encircle360-oss/erp-germany/tree/main/erp_germany"
 
 
@@ -71,7 +71,7 @@ def test_a_release_with_the_version_of_the_app_and_a_section_in_the_changelog_ha
 def test_a_release_needs_the_app_in_its_version():
 	assert check("v16.61.0-29", "16.61.0.28", CHANGELOG) == [
 		"the app erp_germany has the version 16.61.0.28, the release v16.61.0-29 needs 16.61.0.29 "
-		"in erp_germany/erp_germany/__init__.py"
+		"in erp_germany/__init__.py"
 	]
 
 

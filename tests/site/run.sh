@@ -5,10 +5,10 @@
 #   tests/site/run.sh IMAGE        for example tests/site/run.sh erp-germany:local
 #
 # MariaDB, Redis and the containers of IMAGE come from compose.yaml next to this script. Every container and
-# volume of the test is removed when it ends, and it fails after 20 minutes.
+# volume of the test is removed when it ends, and it fails after 30 minutes.
 set -euo pipefail
 
-readonly TIME_LIMIT=20m
+readonly TIME_LIMIT=30m
 readonly SITE=test.localhost
 
 if [[ $# -ne 1 || -z "$1" ]]; then
@@ -27,10 +27,10 @@ if [[ -z "${SITE_TEST_UNDER_TIME_LIMIT:-}" ]]; then
 	exec timeout --kill-after=1m "$TIME_LIMIT" "$BASH" "$0" "$@"
 fi
 
-image=$1
+readonly image=$1
 here=$(cd "$(dirname "$0")" && pwd)
 apps_json="$here/../../apps.json"
-app_init="$here/../../erp_germany/erp_germany/__init__.py"
+app_init="$here/../../erp_germany/__init__.py"
 export SITE_TEST_IMAGE="$image"
 compose=(docker compose --file "$here/compose.yaml" --ansi never --progress plain)
 
@@ -98,6 +98,15 @@ trap cleanup EXIT
 trap 'echo "site test interrupted" >&2; exit 130' INT
 trap 'echo "site test stopped, the time limit is $TIME_LIMIT" >&2; exit 143' TERM
 
+# The version an app carries for its pin: the tag v0.18.0 and the branch release/0.18.0 of a release in preparation both
+# stand for 0.18.0. Any other branch has no version to compare, and the checks that need one fail.
+pinned_version() {
+	case "$1" in
+	v[0-9]*) echo "${1#v}" ;;
+	release/[0-9]*) echo "${1#release/}" ;;
+	esac
+}
+
 step "apps of $image against apps.json"
 mapfile -t pinned < <(jq -r '.[] | "\(.url) \(.branch)"' "$apps_json")
 # The module names bench installs are not always the repository names, and apps.txt does not always keep
@@ -105,7 +114,7 @@ mapfile -t pinned < <(jq -r '.[] | "\(.url) \(.branch)"' "$apps_json")
 # which it fetched the apps.
 manifest=$(docker run --rm --quiet --entrypoint cat "$image" sites/apps.json)
 mapfile -t names < <(jq -r 'to_entries | sort_by(.value.idx) | .[].key' <<<"$manifest")
-# The app erp_germany comes from the folder of this repository, not from apps.json, after every other app.
+# The app erp_germany comes from this repository, which is the app, not from apps.json, after every other app.
 if [[ ${#names[@]} -ne $((${#pinned[@]} + 2)) || "${names[0]}" != frappe || "${names[-1]}" != erp_germany ]]; then
 	fail "the image has the apps ${names[*]}, apps.json lists ${#pinned[@]} apps besides frappe and erp_germany"
 fi
@@ -127,11 +136,28 @@ for pin in "${pinned[@]}"; do
 	fi
 	printf '  %-16s %-10s %s\n' "$found" "$tag" "$url"
 done
+# Briefbote hands the SEPA mandates over to Forderungsbote when it migrates, so Forderungsbote is installed before it.
+position() {
+	local index
+	for index in "${!names[@]}"; do
+		[[ "${names[index]}" == "$1" ]] && echo "$index" && return
+	done
+}
+if [[ -n "$(position briefbote)" ]]; then
+	[[ -n "$(position forderungsbote)" && "$(position forderungsbote)" -lt "$(position briefbote)" ]] ||
+		fail "forderungsbote does not come before briefbote in ${names[*]}"
+fi
 app_version=$(sed -n 's/^__version__ = "\(.*\)"$/\1/p' "$app_init")
 built_version=$(jq -r '.erp_germany.version' <<<"$manifest")
 [[ -n "$app_version" && "$built_version" == "$app_version" ]] ||
-	fail "the image has erp_germany $built_version, erp_germany/erp_germany/__init__.py has ${app_version:-no version}"
-printf '  %-16s %-10s %s\n' erp_germany "$app_version" "the folder erp_germany of this repository"
+	fail "the image has erp_germany $built_version, erp_germany/__init__.py has ${app_version:-no version}"
+printf '  %-16s %-10s %s\n' erp_germany "$app_version" "the root of this repository"
+# Of the repository, only the app goes into the image: its pyproject.toml and its package, nothing of the tools, tests,
+# docs or workflows next to them.
+app_files=$(docker run --rm --quiet --entrypoint ls "$image" -A apps/erp_germany | tr '\n' ' ')
+[[ "$app_files" == "erp_germany pyproject.toml " ]] ||
+	fail "apps/erp_germany of the image holds $app_files, not only the package erp_germany and pyproject.toml"
+printf '  %-16s %s\n' apps/erp_germany "$app_files"
 
 step "Ghostscript for the PDF/A-3 invoices of eu_einvoice"
 docker run --rm --quiet --entrypoint gs "$image" --version
@@ -233,7 +259,7 @@ if [[ " ${names[*]} " == *" bankbote "* ]]; then
 	echo "$SITE has the page reconciliation-workbench"
 	release=$(jq -r '.[] | select(.url == "https://github.com/encircle360-oss/bankbote") | .branch' "$apps_json")
 	ping=$(bench_output --site "$SITE" execute bankbote.api.ping | tail -n 1)
-	jq -e --arg version "${release#v}" '.app == "bankbote" and .version == $version' <<<"$ping" >/dev/null ||
+	jq -e --arg version "$(pinned_version "$release")" '.app == "bankbote" and .version == $version' <<<"$ping" >/dev/null ||
 		fail "bankbote.api.ping answered $ping, not the version of the pinned tag $release"
 	jq -e '(.bank_transaction_fields | index("bankbote_end_to_end_id")) != null and (.bank_transaction_fields | index("bankbote_paypal_bank_reference_id")) != null' <<<"$ping" >/dev/null ||
 		fail "bankbote.api.ping names no structured fields of Bank Transaction: $ping"
@@ -258,6 +284,25 @@ if [[ " ${names[*]} " == *" bankbote "* ]]; then
 		fail "the role Bankbote has the rules $custom in Custom DocPerm, not $expected"
 	echo "the role Bankbote has the rules $custom in Custom DocPerm"
 fi
+
+# Forderungsbote, Versandbote and Kanzleibote make their DocTypes on install; each must be installed in the version of
+# its pin.
+for app_check in "forderungsbote|SEPA Mandate" "versandbote|Dispatch Rule" "kanzleibote|Handover"; do
+	app=${app_check%%|*}
+	doctype=${app_check#*|}
+	if [[ " ${names[*]} " == *" $app "* ]]; then
+		step "${app^}: its version and the DocType $doctype"
+		release=$(jq -r --arg url "https://github.com/encircle360-oss/$app" '.[] | select(.url == $url) | .branch' "$apps_json")
+		# bench execute prints a string it returns without its quotes.
+		version=$(bench_output --site "$SITE" execute frappe.db.get_value \
+			--args "[\"Installed Application\", {\"app_name\": \"$app\"}, \"app_version\"]" | tail -n 1)
+		[[ "$version" == "$(pinned_version "$release")" ]] ||
+			fail "$SITE has $app in the version $version, not the one of the pin $release"
+		exists=$(bench_output --site "$SITE" execute frappe.db.exists --args "[\"DocType\", \"$doctype\"]" | tail -n 1)
+		[[ "$exists" == "$doctype" ]] || fail "$SITE has no DocType $doctype: $exists"
+		echo "$SITE has $app $version with the DocType $doctype"
+	fi
+done
 
 # Automatisierungsbote makes the DocTypes, the Script Reports, the print format and the workspace of its module, its
 # three roles and the custom field automation_decision on Journal Entry, Payment Entry and Purchase Invoice on install and on every
@@ -295,9 +340,9 @@ if [[ " ${names[*]} " == *" automatisierungsbote "* ]]; then
 	# bench execute prints a string it returns without its quotes.
 	version=$(bench_output --site "$SITE" execute frappe.db.get_value \
 		--args '["Installed Application", {"app_name": "automatisierungsbote"}, "app_version"]' | tail -n 1)
-	[[ "$version" == "${release#v}" ]] ||
+	[[ "$version" == "$(pinned_version "$release")" ]] ||
 		fail "$SITE has Automatisierungsbote in the version $version, not the one of the pinned tag $release"
-	echo "$SITE has Automatisierungsbote ${release#v}"
+	echo "$SITE has Automatisierungsbote $(pinned_version "$release")"
 	parts=$(automatisierungsbote_parts) || fail "the parts of Automatisierungsbote on $SITE could not be read"
 	expected=$(printf '%s\n' "$AUTOMATISIERUNGSBOTE_DOCTYPES" "$AUTOMATISIERUNGSBOTE_REPORTS" \
 		"$AUTOMATISIERUNGSBOTE_PRINT_FORMATS" "$AUTOMATISIERUNGSBOTE_ROLES" '["Automatisierungsbote"]' \
@@ -326,6 +371,20 @@ for run in 1 2; do
 	migrate=$(in_bench bench --site "$SITE" migrate 2>&1) || fail "bench migrate $run failed: $migrate"
 done
 erp_germany_checks "after two migrations"
+
+# The legal and tax identity on Company: its fields and child tables, erpnext_germany's register fields used as they
+# are, the check before saving and the functions the other apps call (erp_germany/tests/site_identity.py).
+step "ERP-Germany: the legal and tax identity of a company"
+identity=$(bench_output --site "$SITE" execute erp_germany.tests.site_identity.run 2>&1) ||
+	fail "the legal and tax identity on $SITE is not as it should be: $identity"
+tail -n 1 <<<"$identity"
+
+# Document numbering per company: DOCPREFIX, the Document Naming Rules of the Document Numbering Settings, the counter
+# of a deleted draft and the customer numbers within a range (erp_germany/tests/site_numbering.py).
+step "ERP-Germany: document numbering per company and customer numbers"
+numbering=$(bench_output --site "$SITE" execute erp_germany.tests.site_numbering.run 2>&1) ||
+	fail "the document numbering on $SITE is not as it should be: $numbering"
+tail -n 1 <<<"$numbering"
 
 step "making $SITE the default site"
 in_bench bench use "$SITE"
@@ -602,16 +661,16 @@ step "frontend: the icons and logos the hooks of the apps name"
 hook_values() {
 	bench_output --site "$SITE" execute frappe.get_hooks --args "[\"$1\"]" | sed -n '/^\[/p' | tail -n 1
 }
-mapfile -t images < <(
+mapfile -t assets < <(
 	hook_values app_include_icons | jq -r '.[]'
 	hook_values add_to_apps_screen | jq -r '.[].logo // empty'
 )
-mapfile -t images < <(printf '%s\n' "${images[@]}" | grep '^/assets/' | sort -u)
-[[ ${#images[@]} -gt 0 ]] || fail "the hooks of the apps name no icon or logo under /assets; the search has gone stale"
-for image in "${images[@]}"; do
-	"${compose[@]}" exec -T frontend curl -fsS -o /dev/null -H "Host: $SITE" "http://localhost:8080$image" ||
-		fail "nginx does not serve $image"
-	echo "nginx serves $image"
+mapfile -t assets < <(printf '%s\n' "${assets[@]}" | grep '^/assets/' | sort -u)
+[[ ${#assets[@]} -gt 0 ]] || fail "the hooks of the apps name no icon or logo under /assets; the search has gone stale"
+for asset in "${assets[@]}"; do
+	"${compose[@]}" exec -T frontend curl -fsS -o /dev/null -H "Host: $SITE" "http://localhost:8080$asset" ||
+		fail "nginx does not serve $asset"
+	echo "nginx serves $asset"
 done
 
 step "frontend: the pictures of the workspace ERP-Germany"
@@ -697,7 +756,7 @@ if [[ " ${names[*]} " == *" banking "* ]]; then
 	if [[ " ${names[*]} " == *" bankbote "* ]]; then
 		release=$(jq -r '.[] | select(.url == "https://github.com/encircle360-oss/bankbote") | .branch' "$apps_json")
 		ping=$(bench_output --site "$SITE" execute bankbote.api.ping | tail -n 1)
-		jq -e --arg version "${release#v}" '.app == "bankbote" and .version == $version' <<<"$ping" >/dev/null ||
+		jq -e --arg version "$(pinned_version "$release")" '.app == "bankbote" and .version == $version' <<<"$ping" >/dev/null ||
 			fail "bankbote.api.ping answered $ping after banking was removed, not the version of the pinned tag $release"
 		page=$(bench_output --site "$SITE" execute frappe.db.exists --args '["Page", "reconciliation-workbench"]' | tail -n 1)
 		[[ "$page" == reconciliation-workbench ]] || fail "$SITE has no page reconciliation-workbench after banking was removed: $page"
@@ -737,3 +796,123 @@ if [[ " ${names[*]} " == *" automatisierungsbote "* ]]; then
 	grep -qi '<html' <<<"$login" || fail "the login page is no HTML after Automatisierungsbote was removed"
 	echo "the backend answers the ping and serves the login page"
 fi
+
+# Removing Kanzleibote, which is optional, must leave a site that migrates and serves: Frappe drops the tables and the
+# module with its workspace, and the app removes its roles and its scheduled job (kanzleibote/install.py).
+kanzleibote_parts() {
+	sorted_values DocType '{"module": "Kanzleibote"}' name &&
+		sorted_values Role '{"name": ["like", "Kanzleibote %"]}' name &&
+		sorted_values Workspace '{"name": "Kanzleibote"}' name &&
+		sorted_values "Scheduled Job Type" '{"method": ["like", "kanzleibote.%"]}' name
+}
+
+if [[ " ${names[*]} " == *" kanzleibote "* ]]; then
+	step "Kanzleibote: uninstall-app and bench migrate leave a working site"
+	removed=$(in_bench bench --site "$SITE" uninstall-app kanzleibote --yes 2>&1) ||
+		fail "bench uninstall-app kanzleibote failed: $removed"
+	installed=$(bench_output --site "$SITE" list-apps --format json | sed -n '/^{/,$p')
+	if jq -e --arg site "$SITE" '.[$site] | index("kanzleibote")' <<<"$installed" >/dev/null; then
+		fail "Kanzleibote is still installed on $SITE: $removed"
+	fi
+	parts=$(kanzleibote_parts) || fail "the parts of Kanzleibote on $SITE could not be read"
+	[[ "$parts" == $'[]\n[]\n[]\n[]' ]] ||
+		fail "$SITE still holds DocTypes, roles, workspace or scheduled jobs of Kanzleibote: $parts"
+	echo "$SITE holds no DocType, role, workspace or scheduled job of Kanzleibote"
+	migrate=$(in_bench bench --site "$SITE" migrate 2>&1) || fail "bench migrate after the removal failed: $migrate"
+	echo "bench migrate ran through"
+	expect_backend_answers "after Kanzleibote was removed"
+	login=$("${compose[@]}" exec -T backend curl -fsS -H "Host: $SITE" http://localhost:8000/login) ||
+		fail "the backend does not serve the login page after Kanzleibote was removed"
+	grep -qi '<html' <<<"$login" || fail "the login page is no HTML after Kanzleibote was removed"
+	echo "the backend answers the ping and serves the login page"
+fi
+
+# The register fields of erpnext_germany: removing that app hands them back to erp_germany with their values, and
+# installing it again maps each court written as text onto its list (erp_germany/tests/site_register.py).
+if [[ " ${names[*]} " == *" erpnext_germany "* ]]; then
+	step "ERP-Germany: the register fields when erpnext_germany goes and comes back"
+	removed=$(in_bench bench --site "$SITE" uninstall-app erpnext_germany --yes 2>&1) ||
+		fail "bench uninstall-app erpnext_germany failed: $removed"
+	register=$(bench_output --site "$SITE" execute erp_germany.tests.site_register.after_removal 2>&1) ||
+		fail "the register fields after removing erpnext_germany are not as they should be: $register"
+	tail -n 1 <<<"$register"
+	added=$(in_bench bench --site "$SITE" install-app erpnext_germany 2>&1) ||
+		fail "bench install-app erpnext_germany failed: $added"
+	register=$(bench_output --site "$SITE" execute erp_germany.tests.site_register.after_return 2>&1) ||
+		fail "the register fields after installing erpnext_germany again are not as they should be: $register"
+	tail -n 1 <<<"$register"
+fi
+
+# The German baseline changes rights and settings that the checks above rely on, so it comes after them: nothing applied on
+# install, a preview with the day of the fiscal years, applying only the items switched on, the role that adds only
+# deleting, and nothing left on a second run (erp_germany/tests/site_baseline.py).
+step "ERP-Germany: the German baseline"
+baseline=$(bench_output --site "$SITE" execute erp_germany.tests.site_baseline.run 2>&1) ||
+	fail "the German baseline on $SITE is not as it should be: $baseline"
+tail -n 1 <<<"$baseline"
+
+# The seller's legal data in real e-invoices of eu_einvoice, in every profile it offers; it adds the test company, customer and
+# item of eu_einvoice, so this comes last (erp_germany/tests/site_einvoice.py).
+if [[ " ${names[*]} " == *" eu_einvoice "* ]]; then
+	step "ERP-Germany: the seller's legal data in the e-invoices of eu_einvoice"
+	einvoices=$(bench_output --site "$SITE" execute erp_germany.tests.site_einvoice.run 2>&1) ||
+		fail "the e-invoices on $SITE are not as they should be: $einvoices"
+	tail -n 1 <<<"$einvoices"
+fi
+
+# bench get-app installs the app from the root of this repository, as on a bench of one's own: in a container of the
+# image with a sites folder of its own, the image's own copy of erp_germany goes, bench get-app takes a git clone of
+# the checkout and its package is the one Python imports, while the tools and tests next to it are no importable names, a new site gets ERPNext only, and installing a stand-in for a sister app that declares
+# required_apps = ["erp_germany"] installs erp_germany first; the identity and numbering checks of the app then run on
+# that site.
+# shellcheck disable=SC2016
+plain_script='
+set -euo pipefail
+cd /home/frappe/frappe-bench
+git config --global --add safe.directory "*"
+for key in redis_cache redis_queue redis_socketio; do bench set-config -g "$key" redis://redis:6379 >/dev/null; done
+bench set-config -g db_host db >/dev/null
+env/bin/python -m pip uninstall --quiet --yes erp_germany
+rm -rf apps/erp_germany
+sed -i "/^erp_germany$/d" sites/apps.txt
+jq "del(.erp_germany)" sites/apps.json >/tmp/apps.json && mv /tmp/apps.json sites/apps.json
+git clone --quiet /mnt/checkout/erp-germany /tmp/repos/erp-germany
+bench get-app --skip-assets /tmp/repos/erp-germany
+(cd apps/erp_germany && test -f pyproject.toml && test -f erp_germany/hooks.py)
+grep -qx erp_germany sites/apps.txt
+env/bin/python - <<"PY"
+import importlib.util
+import erp_germany
+assert erp_germany.__file__.startswith("/home/frappe/frappe-bench/apps/erp_germany/erp_germany/"), erp_germany.__file__
+print("fetched erp_germany", erp_germany.__version__, erp_germany.__file__)
+for name in ("erp_germany_tools", "tests", "docs", "examples", "image"):
+	spec = importlib.util.find_spec(name)
+	origin = (spec.origin or str(list(spec.submodule_search_locations or []))) if spec else ""
+	assert "/apps/erp_germany/" not in origin, f"{name} resolves to the repository: {origin}"
+print("not importable from the repository: erp_germany_tools, tests, docs, examples, image")
+PY
+mkdir -p apps/stand_in/stand_in/stand_in
+printf "[project]\nname = \"stand_in\"\nversion = \"0.0.1\"\n" >apps/stand_in/pyproject.toml
+printf "__version__ = \"0.0.1\"\n" >apps/stand_in/stand_in/__init__.py
+printf "app_name = \"stand_in\"\napp_title = \"Stand In\"\napp_publisher = \"ERP-Germany site test\"\napp_description = \"A sister app that requires erp_germany\"\napp_license = \"Apache-2.0\"\nrequired_apps = [\"erp_germany\"]\n" >apps/stand_in/stand_in/hooks.py
+printf "Stand In\n" >apps/stand_in/stand_in/modules.txt
+printf "[pre_model_sync]\n\n[post_model_sync]\n" >apps/stand_in/stand_in/patches.txt
+touch apps/stand_in/stand_in/stand_in/__init__.py
+site_packages=$(env/bin/python -c "import sysconfig; print(sysconfig.get_paths()[\"purelib\"])")
+echo /home/frappe/frappe-bench/apps/stand_in >"$site_packages/stand_in.pth"
+if [ -n "$(tail -c 1 sites/apps.txt)" ]; then echo >>sites/apps.txt; fi
+echo stand_in >>sites/apps.txt
+bench new-site plain.localhost --mariadb-user-host-login-scope=% --db-root-username root \
+	--db-root-password "$DB_ROOT_PASSWORD" --admin-password "$ADMIN_PASSWORD" --install-app erpnext >/dev/null
+bench --site plain.localhost install-app stand_in
+apps=$(bench --site plain.localhost list-apps --format json | sed -n "/^{/,\$p")
+echo "apps on plain.localhost: $(jq -c ".[\"plain.localhost\"]" <<<"$apps")"
+jq -e ".[\"plain.localhost\"] | (index(\"erp_germany\") != null and index(\"stand_in\") != null)" <<<"$apps" >/dev/null
+bench --site plain.localhost execute erp_germany.tests.site_identity.run | tail -n 1 | cut -c1-200
+bench --site plain.localhost execute erp_germany.tests.site_numbering.run | tail -n 1 | cut -c1-200
+'
+step "ERP-Germany: bench get-app installs the app from the repository root, and a sister app requires it"
+plain=$("${compose[@]}" run --rm --no-deps --quiet-pull -T plain bash -c "$plain_script" 2>&1) ||
+	fail "bench get-app of the repository root on a bench without erp_germany failed: $plain"
+grep -E "^(fetched erp_germany|not importable from the repository|apps on plain.localhost)" <<<"$plain"
+tail -n 2 <<<"$plain"

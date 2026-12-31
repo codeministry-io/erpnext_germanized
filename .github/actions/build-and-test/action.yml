@@ -111,7 +111,7 @@ runs:
           ${{ inputs.push-to && format('type=image,name={0},push-by-digest=true,name-canonical=true,push=true', inputs.push-to) || '' }}
 
     - name: Install every app on a fresh site
-      # Composite steps have no timeout-minutes; the site test stops itself after 20 minutes.
+      # Composite steps have no timeout-minutes; the site test stops itself after 30 minutes.
       shell: bash
       env:
         LOCAL_TAG: ${{ inputs.local-tag }}

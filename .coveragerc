@@ -1,0 +1,21 @@
+# The tools and the modules of the app without Frappe; the endpoints, the removal of the app and the checks the site
+# test runs import Frappe and are proven by the site test.
+[run]
+branch = true
+source =
+    erp_germany_tools
+    erp_germany
+omit =
+    erp_germany/about_block.py
+    erp_germany/display.py
+    erp_germany/overview_block.py
+    erp_germany/install.py
+    erp_germany/identity.py
+    erp_germany/einvoice.py
+    erp_germany/numbering.py
+    erp_germany/baseline.py
+    erp_germany/erp_germany/doctype/*
+    erp_germany/tests/*
+
+[report]
+show_missing = true

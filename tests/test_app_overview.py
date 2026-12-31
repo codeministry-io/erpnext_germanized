@@ -17,6 +17,7 @@ from erp_germany.overview import (
 	shortcuts,
 	workspace_route,
 )
+from erp_germany_tools.apps import OWN_APPS
 
 APPS = (
 	InstalledApp("Frappe Framework", "16.61.0"),
@@ -30,6 +31,9 @@ EVERY_SIBLING = (
 	"steuerbote",
 	"briefbote",
 	"bankbote",
+	"forderungsbote",
+	"versandbote",
+	"kanzleibote",
 	"automatisierungsbote",
 	"erp_germany",
 )
@@ -61,6 +65,9 @@ def test_the_messengers_have_their_workspaces_by_the_names_their_apps_ship():
 		("steuerbote", "Steuerbote", "Steuern"),
 		("briefbote", "Briefbote", "Geschäftspost"),
 		("bankbote", "Bankbote", "Bankbote"),
+		("forderungsbote", "Forderungsbote", "Forderungsbote"),
+		("versandbote", "Versandbote", "Versandbote"),
+		("kanzleibote", "Kanzleibote", "Kanzleibote"),
 		("automatisierungsbote", "Automatisierungsbote", "Automatisierungsbote"),
 	]
 
@@ -93,6 +100,9 @@ def test_leads_to_the_workspace_of_each_messenger_the_site_has():
 		("Steuerbote", "/desk/steuern"),
 		("Briefbote", "/desk/gesch%C3%A4ftspost"),
 		("Bankbote", "/desk/bankbote"),
+		("Forderungsbote", "/desk/forderungsbote"),
+		("Versandbote", "/desk/versandbote"),
+		("Kanzleibote", "/desk/kanzleibote"),
 		("Automatisierungsbote", "/desk/automatisierungsbote"),
 	]
 	lines = Markup(german_overview()).lines()
@@ -110,6 +120,9 @@ def test_leads_nowhere_for_a_workspace_the_user_may_not_open():
 	assert [shortcut.app for shortcut in shortcuts(EVERY_SIBLING, lambda name: name != "Steuern")] == [
 		"briefbote",
 		"bankbote",
+		"forderungsbote",
+		"versandbote",
+		"kanzleibote",
 		"automatisierungsbote",
 	]
 
@@ -171,3 +184,8 @@ def test_each_messenger_is_an_app_of_the_image():
 	"""The site test checks that each of these workspaces is on a site with all apps."""
 	repositories = {entry["url"].rpartition("/")[2] for entry in json.loads((ROOT / "apps.json").read_text())}
 	assert {shortcut.app for shortcut in WORKSPACES} <= repositories
+
+
+def test_every_own_app_of_the_image_has_its_workspace_in_the_overview():
+	own = {url.rpartition("/")[2] for url in OWN_APPS}
+	assert {shortcut.app for shortcut in WORKSPACES} == own

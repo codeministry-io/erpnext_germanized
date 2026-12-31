@@ -1,0 +1,164 @@
+{
+ "actions": [],
+ "creation": "2026-12-29 12:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "officer_name",
+  "officer_kind",
+  "role",
+  "officer_title",
+  "representation",
+  "column_break_1",
+  "from_date",
+  "to_date",
+  "first_day_derived",
+  "is_shareholder",
+  "signs_annual_accounts",
+  "firm_section",
+  "firm_registered_office",
+  "firm_register_type",
+  "firm_register_number",
+  "column_break_2",
+  "firm_register_court",
+  "firm_managing_directors"
+ ],
+ "fields": [
+  {
+   "fieldname": "officer_name",
+   "fieldtype": "Data",
+   "label": "Name or Firm",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "officer_kind",
+   "fieldtype": "Select",
+   "label": "Kind",
+   "options": "Natural Person\nCompany",
+   "default": "Natural Person",
+   "reqd": 1
+  },
+  {
+   "fieldname": "role",
+   "fieldtype": "Select",
+   "label": "Function",
+   "options": "Managing Director\nExecutive Board Chair\nExecutive Board Member\nSupervisory Board Chair\nSupervisory Board Member\nAuthorised Officer\nLiquidator\nPersonally Liable Partner\nOwner",
+   "default": "Managing Director",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "officer_title",
+   "fieldtype": "Data",
+   "label": "Designation",
+   "description": "How the function is to be written, such as Geschäftsführerin; the legal particulars of business letters name the function"
+  },
+  {
+   "fieldname": "representation",
+   "fieldtype": "Select",
+   "label": "Power of Representation",
+   "options": "Sole Representation\nJoint Representation\nNo Representation",
+   "default": "Sole Representation",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "from_date",
+   "fieldtype": "Date",
+   "label": "From Date",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "to_date",
+   "fieldtype": "Date",
+   "label": "To Date",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "first_day_derived",
+   "fieldtype": "Check",
+   "label": "First Day Derived",
+   "default": "0",
+   "description": "Set by an app that took values over and had to derive the first day. Untick it once you have confirmed the first day; changing the first day clears it."
+  },
+  {
+   "fieldname": "is_shareholder",
+   "fieldtype": "Check",
+   "label": "Also a Shareholder",
+   "default": "0",
+   "permlevel": 1
+  },
+  {
+   "fieldname": "signs_annual_accounts",
+   "fieldtype": "Check",
+   "label": "Signs the Annual Accounts",
+   "default": "1"
+  },
+  {
+   "fieldname": "firm_section",
+   "fieldtype": "Section Break",
+   "label": "Partner That Is a Company",
+   "depends_on": "eval:doc.officer_kind=='Company'",
+   "description": "For a personally liable partner that is itself a company, such as the GmbH of a GmbH & Co. KG: business letters name its particulars too (sections 125a and 177a HGB)"
+  },
+  {
+   "fieldname": "firm_registered_office",
+   "fieldtype": "Data",
+   "label": "Registered Office",
+   "depends_on": "eval:doc.officer_kind=='Company'"
+  },
+  {
+   "fieldname": "firm_register_type",
+   "fieldtype": "Select",
+   "label": "Register Type",
+   "options": "\nHRA\nHRB\nGnR\nGsR\nPR\nVR",
+   "depends_on": "eval:doc.officer_kind=='Company'",
+   "translatable": 0
+  },
+  {
+   "fieldname": "firm_register_number",
+   "fieldtype": "Data",
+   "label": "Register Number",
+   "depends_on": "eval:doc.officer_kind=='Company'"
+  },
+  {
+   "fieldname": "column_break_2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "firm_register_court",
+   "fieldtype": "Data",
+   "label": "Register Court",
+   "depends_on": "eval:doc.officer_kind=='Company'"
+  },
+  {
+   "fieldname": "firm_managing_directors",
+   "fieldtype": "Small Text",
+   "label": "Its Managing Directors",
+   "depends_on": "eval:doc.officer_kind=='Company'",
+   "description": "One name per line"
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "issingle": 0,
+ "istable": 1,
+ "links": [],
+ "modified": "2026-12-30 18:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "ERP-Germany",
+ "name": "Company Officer",
+ "owner": "Administrator",
+ "permissions": [],
+ "row_format": "Dynamic",
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 0
+}

@@ -21,8 +21,8 @@ SIDEBAR = MODULE / "sidebar" / "erp_germany" / "erp_germany.json"
 DOCK = APP / "dock" / "erp_germany" / "erp_germany.json"
 FIXTURE = APP / "fixtures" / "custom_html_block.json"
 SVG = "{http://www.w3.org/2000/svg}"
-# The symbols of Frappe 16.61.0 that the menu uses, from frappe/public/icons/lucide/icons.svg.
-DESK_SYMBOLS = {"icon-house", "icon-layers"}
+# The symbols of Frappe 16 that the menu uses, from frappe/public/icons/lucide/icons.svg.
+DESK_SYMBOLS = {"icon-house", "icon-layers", "icon-hash", "icon-shield-check"}
 BLOCKS = {
 	overview.BLOCK: "erp_germany.overview_block.render",
 	about.BLOCK: "erp_germany.about_block.render",
@@ -74,7 +74,9 @@ class TestPackage:
 		assert project["project"]["dynamic"] == ["version"]
 		assert project["project"]["dependencies"] == []
 		assert project["project"]["requires-python"] == ">=3.14"
-		assert project["build-system"]["build-backend"] == "flit_core.buildapi"
+		assert project["build-system"]["build-backend"] == "setuptools.build_meta"
+		assert project["tool"]["setuptools"]["package-dir"] == {"erp_germany": "erp_germany"}
+		assert set(project["tool"]) == {"setuptools", "bench"}
 		assert project["tool"]["bench"]["frappe-dependencies"] == {
 			"frappe": ">=16.0.0,<17.0.0",
 			"erpnext": ">=16.0.0,<17.0.0",
@@ -87,17 +89,16 @@ class TestPackage:
 	def test_the_version_is_one_pip_accepts(self):
 		assert re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+\.[1-9][0-9]*", __version__)
 
-	def test_the_app_only_shows_a_page(self):
-		"""No DocType, no settings, no scheduled job and no hook on documents; only the blocks as fixtures and the
-		removal of what has no module when the app goes."""
+	def test_the_hooks_of_the_app(self):
+		"""The fields of the identity come on install and migrate, follow erpnext_germany's register fields, and a
+		Company is checked before saving; the blocks are fixtures. Nothing runs on a schedule, nothing overrides a
+		class or a method of another app."""
 		names = {name for name in vars(hooks) if not name.startswith("_")}
 		assert (
 			sorted(
 				names
 				& {
-					"doc_events",
 					"scheduler_events",
-					"doctype_js",
 					"doctype_list_js",
 					"app_include_js",
 					"app_include_css",
@@ -105,22 +106,46 @@ class TestPackage:
 					"override_whitelisted_methods",
 					"permission_query_conditions",
 					"has_permission",
-					"after_install",
-					"after_migrate",
 					"boot_session",
 					"website_route_rules",
 				}
 			)
 			== []
 		)
-		assert list(MODULE.glob("doctype")) == []
 		assert hooks.fixtures == [
 			{"dt": "Custom HTML Block", "filters": [["name", "in", [overview.BLOCK, about.BLOCK]]]}
 		]
+		assert hooks.after_install == ["erp_germany.install.after_install"]
+		assert hooks.after_migrate == ["erp_germany.install.after_migrate"]
+		assert hooks.after_app_install == ["erp_germany.install.after_app_install"]
+		assert hooks.after_app_uninstall == ["erp_germany.install.after_app_uninstall"]
 		assert hooks.after_uninstall == ["erp_germany.install.after_uninstall"]
+		assert hooks.doc_events == {
+			"Company": {
+				"validate": [
+					"erp_germany.identity.validate_company",
+					"erp_germany.numbering.validate_company",
+				]
+			},
+			"Customer": {"autoname": "erp_germany.numbering.number_party"},
+			"Supplier": {"autoname": "erp_germany.numbering.number_party"},
+			"*": {
+				"on_trash": ["erp_germany.baseline.guard_delete", "erp_germany.numbering.revert_counter"],
+				"after_delete": "erp_germany.numbering.keep_counter",
+			},
+			"Sales Invoice": {"after_einvoice_generation": "erp_germany.einvoice.write_seller"},
+		}
+		assert hooks.naming_series_variables == {"DOCPREFIX": "erp_germany.numbering.document_prefix"}
+		assert hooks.jinja == {"methods": ["erp_germany.identity.erp_germany_legal_block"]}
 
-	def test_the_endpoints_only_read(self):
-		assert whitelisted() == {method: {"GET"} for method in BLOCKS.values()}
+	def test_the_endpoints_read_and_only_counters_and_baseline_change_with_a_post(self):
+		assert whitelisted() == {
+			**{method: {"GET"} for method in BLOCKS.values()},
+			"erp_germany.numbering.proposed_document_types": {"GET"},
+			"erp_germany.numbering.align_party_counters": {"POST"},
+			"erp_germany.baseline.preview": {"GET"},
+			"erp_germany.baseline.apply": {"POST"},
+		}
 
 
 class TestPictures:
@@ -180,7 +205,7 @@ class TestMenu:
 			"ERP-Germany",
 		)
 
-	def test_the_sidebar_belongs_to_the_module_and_links_the_workspace(self):
+	def test_the_sidebar_belongs_to_the_module_and_links_the_workspace_and_the_settings(self):
 		sidebar = read_json(SIDEBAR)
 		assert {key: sidebar[key] for key in ("name", "module", "app", "standard", "title")} == {
 			"name": "ERP-Germany",
@@ -191,7 +216,11 @@ class TestMenu:
 		}
 		assert [
 			(item["type"], item["link_type"], item["link_to"], item["label"]) for item in sidebar["items"]
-		] == [("Link", "Workspace", "ERP-Germany", "ERP-Germany")]
+		] == [
+			("Link", "Workspace", "ERP-Germany", "ERP-Germany"),
+			("Link", "DocType", "Document Numbering Settings", "Document Numbering"),
+			("Link", "DocType", "German Baseline", "German Baseline"),
+		]
 
 	def test_the_workspace_is_public_for_every_user_of_the_desk(self):
 		workspace = read_json(WORKSPACE)
@@ -281,4 +310,4 @@ class TestTranslations:
 
 	def test_a_german_row_says_it_in_german(self):
 		same = {english for english, german in translations().items() if english == german}
-		assert same <= {"ERP-Germany", "Community (Matrix)"}
+		assert same <= {"ERP-Germany", "Community (Matrix)", "Name", "Liquidator"}

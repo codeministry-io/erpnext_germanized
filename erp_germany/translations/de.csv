@@ -1,0 +1,287 @@
+ERP-Germany,ERP-Germany
+About ERP-Germany,Über ERP-Germany
+ERP-Germany is free software (Apache-2.0) by encircle360 GmbH and all contributors.,ERP-Germany ist freie Software (Apache-2.0) der encircle360 GmbH und aller Mitwirkenden.
+"Introduction, Operation and Support: {0}","Einführung, Betrieb und Unterstützung: {0}"
+Source Code,Quelltext
+Documentation,Dokumentation
+Report a Problem,Fehler melden
+Community (Matrix),Community (Matrix)
+Disclaimer,Haftungsausschluss
+ERP-Germany overview,Übersicht ERP-Germany
+"Bankbote, Automatisierungsbote, Steuerbote and Briefbote hand their work on from hand to hand: bank statement, rule, tax return and letters, on the layered stack of ERP-Germany","Bankbote, Automatisierungsbote, Steuerbote und Briefbote reichen ihre Arbeit von Hand zu Hand weiter: Kontoauszug, Regel, Steuermeldung und Briefe, auf dem Schichtenstapel von ERP-Germany"
+Digital sovereignty for German companies.,Digitale Souveränität für deutsche Unternehmen.
+"This installation runs ERP-Germany, the distribution of ERPNext for German companies.","Diese Installation läuft mit ERP-Germany, der Distribution von ERPNext für deutsche Unternehmen."
+Version of the distribution: {0},Version der Distribution: {0}
+unknown (not running from an ERP-Germany image),unbekannt (läuft nicht aus einem Image von ERP-Germany)
+Apps on this site,Apps auf dieser Site
+Workspaces of the messengers,Arbeitsbereiche der Boten
+Address,Adresse
+Agreed Consideration,Vereinbarte Entgelte (Soll-Versteuerung)
+All Taxes,Alle Steuern
+Also a Shareholder,Zugleich Gesellschafter
+"As on the notice of the tax office, such as 21/815/08150","Wie auf dem Bescheid des Finanzamts, etwa 21/815/08150"
+Authorised Officer,Prokurist
+Business Partnership,Personengesellschaft
+Business Purpose,Gegenstand des Unternehmens
+Capital stock,Grundkapital
+Cash contributions not yet paid in; business letters that state the capital must also state this,"Noch nicht eingezahlte Geldeinlagen; Geschäftsbriefe, die das Kapital nennen, müssen auch sie nennen"
+Chair,Vorsitz
+Chair of the supervisory board,Vorsitz des Aufsichtsrats
+Company Establishment,Betriebsstätte des Unternehmens
+Company Officer,Organ des Unternehmens
+Company Shareholder,Gesellschafter des Unternehmens
+Company Tax Regime,Besteuerung des Unternehmens
+Company Tax Registration,Steuerliche Registrierung des Unternehmens
+Company {0} not found,Unternehmen {0} nicht gefunden
+Corporation,Kapitalgesellschaft
+Country,Land
+ELSTER Number,Steuernummer für ELSTER
+Economic ID,Wirtschafts-Identifikationsnummer
+Establishments,Betriebsstätten
+Executive Board Chair,Vorsitz des Vorstands
+Executive Board Member,Mitglied des Vorstands
+Executive board,Vorstand
+Federal State,Bundesland
+Federal State of the Steuernummer,Bundesland der Steuernummer
+Foreign Tax Identifier,Ausländische Steuernummer
+Foreign VAT ID,Ausländische USt-IdNr.
+From Date,Von
+Function,Funktion
+Held From,Gehalten ab
+Held Until,Gehalten bis
+Income and Trade Taxes,Ertragsteuern (KSt und GewSt)
+Joint Representation,Gesamtvertretung
+Kind,Art
+Legal Form,Rechtsform
+Legal Identity,Rechtliche Angaben
+Legal and Tax,Recht und Steuern
+Liquidator,Liquidator
+Liquidators,Liquidatoren
+Managing Director,Geschäftsführer
+Managing Directors and Boards,Geschäftsführung und Organe
+Managing director,Geschäftsführer
+Managing directors,Geschäftsführer
+Municipality,Gemeinde
+Municipality Key,Amtlicher Gemeindeschlüssel
+Name,Name
+Name or Firm,Name oder Firma
+Natural Person,Natürliche Person
+No Representation,Keine Vertretungsbefugnis
+Nominal Amount,Nennbetrag
+Number,Nummer
+"On {0} the shares add up to {1} percent, more than 100.","Am {0} ergeben die Anteile zusammen {1} Prozent, mehr als 100."
+Only where the business is managed elsewhere than at the registered office (section 10 AO),"Nur, wenn die Geschäfte an einem anderen Ort als dem Sitz geleitet werden (§ 10 AO)"
+Outstanding Contributions,Ausstehende Einlagen
+Owner,Inhaber
+Permanent Extension (Dauerfristverlängerung),Dauerfristverlängerung
+Personally Liable Partner,Persönlich haftender Gesellschafter
+Place of Management,Ort der Geschäftsleitung
+Postal Code,Postleitzahl
+Power of Representation,Vertretungsbefugnis
+Received Consideration,Vereinnahmte Entgelte (Ist-Versteuerung)
+Received consideration is the Ist-Versteuerung of section 20 UStG,Vereinnahmte Entgelte sind die Ist-Versteuerung nach § 20 UStG
+Register Court,Registergericht
+Register Number,Registernummer
+Register Type,Registerart
+Register court,Registergericht
+Registered Office,Sitz
+Registered office,Sitz
+Row {0} of {1}: a foreign VAT ID needs its country.,Zeile {0} von {1}: Eine ausländische USt-IdNr. braucht ihr Land.
+Row {0} of {1}: the Amtlicher Gemeindeschlüssel has eight digits.,Zeile {0} von {1}: Der Amtliche Gemeindeschlüssel hat acht Ziffern.
+Row {0} of {1}: the end lies before the start.,Zeile {0} von {1}: Das Ende liegt vor dem Beginn.
+Row {0} of {1}: {2} is no Steuernummer of {3}.,Zeile {0} von {1}: {2} ist keine Steuernummer aus {3}.
+Row {0} of {1}: {2} is no VAT ID of {3}.,Zeile {0} von {1}: {2} ist keine USt-IdNr. aus {3}.
+"Row {0} of {1}: {2} is no Wirtschafts-Identifikationsnummer (DE, nine digits, optionally -00001).","Zeile {0} von {1}: {2} ist keine Wirtschafts-Identifikationsnummer (DE, neun Ziffern, optional -00001)."
+Row {0} of {1}: the check digit of {2} does not fit; please check the number.,Zeile {0} von {1}: Die Prüfziffer von {2} passt nicht; bitte die Nummer prüfen.
+Rows {0} and {1} of {2} overlap in time.,Die Zeilen {0} und {1} von {2} überschneiden sich zeitlich.
+Scope,Geltungsbereich
+Share (%),Anteil (%)
+Share Capital,Stamm- oder Grundkapital
+Share capital,Stammkapital
+Shareholders,Gesellschafter
+Signs the Annual Accounts,Unterschreibt den Jahresabschluss
+Small Business (Section 19 UStG),Kleinunternehmer (§ 19 UStG)
+Sole Representation,Einzelvertretung
+Stammkapital or Grundkapital as registered,Stamm- oder Grundkapital laut Register
+Street and House Number,Straße und Hausnummer
+Supervisory Board Chair,Vorsitz des Aufsichtsrats
+Supervisory Board Member,Mitglied des Aufsichtsrats
+Tax Identification Number,Steuerliche Identifikationsnummer
+Tax Identifiers,Steuerliche Kennzeichen
+Tax Number,Steuernummer
+Tax Office,Finanzamt
+Tax Office Number,Finanzamtsnummer
+Tax Regime,Besteuerung
+Tax Registrations,Steuerliche Registrierungen
+Tax number,Steuernummer
+"The 13-digit form, filled on saving","Die 13-stellige Form, beim Speichern ausgefüllt"
+"The Amtlicher Gemeindeschlüssel, eight digits","Der Amtliche Gemeindeschlüssel, acht Ziffern"
+The Hebenummer the municipality gave the establishment,"Die Hebenummer, die die Gemeinde der Betriebsstätte gegeben hat"
+"The local court that keeps the register, such as Amtsgericht Musterstadt","Das Amtsgericht, das das Register führt, etwa Amtsgericht Musterstadt"
+"The number without the register type, such as 12345","Die Nummer ohne Registerart, etwa 12345"
+The object of the company as in the articles of association,Der Gegenstand des Unternehmens laut Gesellschaftsvertrag oder Satzung
+"The steuerliche Identifikationsnummer of a natural person, eleven digits","Die steuerliche Identifikationsnummer einer natürlichen Person, elf Ziffern"
+The taxes the Steuernummer is for,"Die Steuern, für die die Steuernummer gilt"
+"The town named as the seat in the articles of association, such as Musterstadt","Der Ort, den Gesellschaftsvertrag oder Satzung als Sitz nennen, etwa Musterstadt"
+To Date,Bis
+Town,Ort
+Trade Tax Number,Hebenummer
+VAT,Umsatzsteuer
+VAT ID,USt-IdNr.
+VAT Taxation,Umsatzbesteuerung
+Valid From,Gültig ab
+Valid To,Gültig bis
+Wage Tax,Lohnsteuer
+"Wirtschafts-Identifikationsnummer, such as DE123456789-00001","Wirtschafts-Identifikationsnummer, etwa DE123456789-00001"
+outstanding contributions,ausstehende Einlagen
+{0} is no German VAT ID (DE and nine digits).,{0} ist keine deutsche USt-IdNr. (DE und neun Ziffern).
+The check digit of the VAT ID {0} does not fit; please check the number.,Die Prüfziffer der USt-IdNr. {0} passt nicht; bitte die Nummer prüfen.
+"A day is needed, such as 2027-01-31.","Ein Tag wird gebraucht, etwa 2027-01-31."
+"The range ends on {0}, before it starts on {1}.","Der Zeitraum endet am {0}, vor seinem Beginn am {1}."
+Address Supplement,Adresszusatz
+Address for Tax Returns,Anschrift für Steuererklärungen
+Company,Unternehmen
+"For a personally liable partner that is itself a company, such as the GmbH of a GmbH & Co. KG: business letters name its particulars too (sections 125a and 177a HGB)","Für eine persönlich haftende Gesellschafterin, die selbst ein Unternehmen ist, etwa die GmbH einer GmbH & Co. KG: Geschäftsbriefe nennen auch ihre Angaben (§§ 125a und 177a HGB)"
+House Number,Hausnummer
+House Number Suffix,Hausnummernzusatz
+Its Managing Directors,Ihre Geschäftsführer
+Needed for the form on the notice; the 13-digit form tells the state itself,Nötig für die Form auf dem Bescheid; die 13-stellige Form nennt das Bundesland selbst
+One name per line,Ein Name je Zeile
+Other Legal Form,Andere Rechtsform
+Other,Andere
+Partner That Is a Company,"Gesellschafterin, die ein Unternehmen ist"
+Personally liable partner,Persönlich haftende Gesellschafterin
+Row {0} of {1}: a partner that is a company needs its registered office.,"Zeile {0} von {1}: Eine Gesellschafterin, die ein Unternehmen ist, braucht ihren Sitz."
+Street,Straße
+The address of the company in the parts tax returns ask for,"Die Anschrift des Unternehmens in den Teilen, die Steuererklärungen verlangen"
+"The legal form as registered, such as a foreign form","Die Rechtsform laut Register, etwa eine ausländische"
+The register court of {0} matched no entry of erpnext_germany's list and was cleared.,Das Registergericht von {0} passte zu keinem Eintrag der Liste von erpnext_germany und wurde geleert.
+The register court {0} matches no entry of the list of register courts and was cleared; please choose it again.,Das Registergericht {0} passt zu keinem Eintrag der Liste der Registergerichte und wurde geleert; bitte erneut auswählen.
+managing directors,Geschäftsführer
+registered office,Sitz
+{0} is no day; use the form 2027-01-31.,{0} ist kein Tag; bitte in der Form 2027-01-31.
+"Row {0} of {1}: {2} is no steuerliche Identifikationsnummer (eleven digits, one digit twice or three times among the first ten, never three in a row).","Zeile {0} von {1}: {2} ist keine steuerliche Identifikationsnummer (elf Ziffern, unter den ersten zehn eine Ziffer zwei- oder dreimal, nie drei hintereinander)."
+"Row {0} of {1}: {2} starts with 0, which only test identification numbers do.","Zeile {0} von {1}: {2} beginnt mit 0, wie nur Test-Identifikationsnummern."
+Row {0} of {1}: a Steuernummer in the form of the notice needs its federal state; the 13-digit form does not.,Zeile {0} von {1}: Eine Steuernummer in der Form des Bescheids braucht ihr Bundesland; die 13-stellige Form nicht.
+Row {0} of {1}: {2} is no Steuernummer.,Zeile {0} von {1}: {2} ist keine Steuernummer.
+"Row {0} of {1}: the district of the Steuernummer {2} is not allowed (000, 998, 999, or below 100 in the states of the Bavarian group).","Zeile {0} von {1}: Der Bezirk der Steuernummer {2} ist nicht zulässig (000, 998, 999 oder unter 100 in den Ländern des bayerischen Verbunds)."
+Row {0} of {1}: the personal number of the Steuernummer {2} is not allowed.,Zeile {0} von {1}: Die Unterscheidungsnummer der Steuernummer {2} ist nicht zulässig.
+"Row {0} of {1}: {2} lacks the number of the tax office; enter the 13-digit form or the form with the tax office, such as 181/815/08155.","Zeile {0} von {1}: {2} fehlt die Nummer des Finanzamts; bitte die 13-stellige Form oder die Form mit dem Finanzamt eingeben, etwa 181/815/08155."
+"Shareholders, establishments and tax registrations of a company need the right to read them.","Gesellschafter, Betriebsstätten und steuerliche Registrierungen eines Unternehmens brauchen das Recht, sie zu lesen."
+Add All Document Types,Alle Belegarten hinzufügen
+Align Party Counters,Zähler ausrichten
+Customer and Supplier Numbers,Nummern für Kunden und Lieferanten
+Digits,Stellen
+Document Naming Rule,Regel der Dokumentenbenennung
+Document Numbering,Nummernkreise
+Document Numbering Settings,Einstellungen Nummernkreise
+Document Prefix,Präfix der Belegnummern
+Document Type,Belegart
+Document Types,Belegarten
+"Each enabled document type numbers per company: the document prefix of its company, then the series, then the counter. A disabled one numbers by its naming series again.","Jede eingeschaltete Belegart nummeriert je Unternehmen: das Präfix seines Unternehmens, dann die Serie, dann der Zähler. Eine ausgeschaltete nummeriert wieder nach ihrer Nummernserie."
+Enabled,Eingeschaltet
+First Customer Number,Erste Kundennummer
+First Supplier Number,Erste Lieferantennummer
+"Follows the document prefix of the company, such as SINV-.YYYY.-; the counter comes after it","Folgt auf das Präfix des Unternehmens, etwa SINV-.YYYY.-; danach kommt der Zähler"
+Last Customer Number,Letzte Kundennummer
+Last Supplier Number,Letzte Lieferantennummer
+Number Customers,Kunden nummerieren
+Number Suppliers,Lieferanten nummerieren
+Numbered Document Type,Nummerierte Belegart
+Party Counters,Zähler für Kunden und Lieferanten
+Row {0}: the series of {1} holds neither # nor DOCPREFIX; the settings add the company prefix and the counter.,Zeile {0}: Die Serie von {1} enthält weder # noch DOCPREFIX; Präfix des Unternehmens und Zähler fügen die Einstellungen an.
+Row {0}: {1} has no field company that links a Company.,"Zeile {0}: {1} hat kein Feld company, das auf ein Unternehmen verweist."
+Row {0}: {1} is listed twice.,Zeile {0}: {1} steht doppelt in der Liste.
+Row {0}: {1} needs 3 to 10 digits.,Zeile {0}: {1} braucht 3 bis 10 Stellen.
+Row {0}: {1} needs a series.,Zeile {0}: {1} braucht eine Serie.
+Save the settings first.,Bitte zuerst die Einstellungen speichern.
+Series,Serie
+"Starts every document number of this company where the Document Numbering Settings number a document type, such as MG-; empty: the abbreviation of the company and a hyphen","Beginnt jede Belegnummer dieses Unternehmens, wo die Einstellungen Nummernkreise eine Belegart nummerieren, etwa MG-; leer: das Kürzel des Unternehmens und ein Bindestrich"
+"The document prefix {0} may hold up to twelve letters, digits, /, _ or -, starting with a letter or digit.","Das Präfix {0} darf bis zu zwölf Buchstaben, Ziffern, /, _ oder - enthalten und beginnt mit einem Buchstaben oder einer Ziffer."
+The numbers of {0} need a range from a positive number to a larger one.,Die Nummern für {0} brauchen einen Bereich von einer positiven Zahl bis zu einer größeren.
+The range of {0} numbers up to {1} is used up.,Der Nummernbereich für {0} bis {1} ist ausgeschöpft.
+The ranges of customer and supplier numbers overlap.,Die Bereiche der Kunden- und Lieferantennummern überschneiden sich.
+next number {0},nächste Nummer {0}
+"{0} document types added, each disabled until you enable it.","{0} Belegarten hinzugefügt, jede ausgeschaltet, bis Sie sie einschalten."
+"A new customer or supplier gets the next free number of its range as its ID, such as the usual debtor and creditor number ranges. Links show its name.","Ein neuer Kunde oder Lieferant bekommt die nächste freie Nummer seines Bereichs als ID, etwa aus den üblichen Nummernbereichen für Debitoren und Kreditoren. Verknüpfungen zeigen seinen Namen."
+Row {0}: the Document Naming Rule {1} names every {2} without a condition at priority {3} or above; disable it or give it a condition before numbering {2} here.,"Zeile {0}: Die Regel der Dokumentenbenennung {1} benennt jedes {2} ohne Bedingung mit Priorität {3} oder höher; bitte deaktivieren oder mit einer Bedingung versehen, bevor {2} hier nummeriert wird."
+"Accounts Settings keep every ledger entry: a cancelled voucher is reversed, not deleted, and deleting a voucher deletes no ledger entries.","Die Kontoeinstellungen behalten jede Buchung: Ein stornierter Beleg wird gegengebucht, nicht gelöscht, und das Löschen eines Belegs löscht keine Buchungen."
+Applied,Angewendet
+Apply,Anwenden
+Apply the settings switched on now?,Die eingeschalteten Einstellungen jetzt anwenden?
+Attachments of submitted vouchers cannot be deleted.,Anhänge gebuchter Belege lassen sich nicht löschen.
+Calendar years as fiscal years for the year of the day the preview shows and the next.,"Kalenderjahre als Geschäftsjahre für das Jahr des Tags, den die Vorschau zeigt, und das nächste."
+Commercial rounding,Kaufmännisches Runden
+Create the fiscal year {0}.,Das Geschäftsjahr {0} anlegen.
+Create the payment term {0}.,Die Zahlungsbedingung {0} anlegen.
+Create the payment terms template {0}.,Die Vorlage für Zahlungsbedingungen {0} anlegen.
+Delete rights for vouchers,Löschrechte für Belege
+Fiscal years,Geschäftsjahre
+Fiscal years counted from {0},Geschäftsjahre gezählt ab {0}
+Frappe keeps the rights of these DocTypes as custom rules of the site from then on; later changes of their standard rights by the app that ships them no longer reach the site.,"Frappe führt die Rechte dieser DocTypes ab dann als eigene Regeln der Site; spätere Änderungen ihrer Standardrechte durch die App, die sie mitbringt, erreichen die Site nicht mehr."
+German Baseline,Deutsche Grundeinstellungen
+German Baseline Item,Punkt der deutschen Grundeinstellungen
+Immutable ledger,Unveränderliches Hauptbuch
+Import a code list of units first; eu_einvoice brings the EN 16931 list on install.,Zuerst eine Codeliste der Einheiten importieren; eu_einvoice bringt die Liste nach EN 16931 bei der Installation mit.
+Item,Punkt
+Nobody can delete vouchers until the role {0} is assigned to a user.,"Niemand kann Belege löschen, bis die Rolle {0} einem Benutzer zugewiesen ist."
+Nothing changed.,Nichts geändert.
+Nothing to change.,Nichts zu ändern.
+Payment terms,Zahlungsbedingungen
+Preview,Vorschau
+Protect the attachments of submitted {0}.,Die Anhänge gebuchter {0} schützen.
+Protected attachments,Geschützte Anhänge
+Setting,Einstellung
+Settings,Einstellungen
+Settings Every German Company Needs,"Einstellungen, die jedes deutsche Unternehmen braucht"
+Show the preview first; applying takes the day the preview counted the fiscal years from.,"Bitte zuerst die Vorschau zeigen; das Anwenden nimmt den Tag, ab dem die Vorschau die Geschäftsjahre gezählt hat."
+"Switch off what does not fit your company, save, look at the preview, then apply. Nothing here is applied on installing or updating the app; applying again changes only what differs.","Abschalten, was nicht zum Unternehmen passt, speichern, die Vorschau ansehen, dann anwenden. Beim Installieren oder Aktualisieren der App wird nichts davon angewendet; erneutes Anwenden ändert nur, was abweicht."
+"System Settings round half away from zero, as German tax law and commercial practice expect. Change this before the first posting.","Die Systemeinstellungen runden kaufmännisch, wie Steuerrecht und Praxis es erwarten. Vor der ersten Buchung ändern."
+"The codes of UN/ECE Recommendation 20 at the usual units of measure, which e-invoices name; needs an imported code list of units.","Die Codes der UN/ECE-Empfehlung 20 an den gängigen Maßeinheiten, die E-Rechnungen nennen; setzt eine importierte Codeliste der Einheiten voraus."
+"The payment terms Sofort ohne Abzug, 7 Tage netto, 14 Tage netto and 30 Tage netto with a text for the invoice.","Die Zahlungsbedingungen Sofort ohne Abzug, 7 Tage netto, 14 Tage netto und 30 Tage netto mit einem Text für die Rechnung."
+The site already has ledger entries; amounts posted from now on round differently from those before.,"Die Site hat schon Buchungen; was ab jetzt gebucht wird, rundet anders als das davor."
+The site lacks a setting of this item.,Der Site fehlt eine Einstellung dieses Punkts.
+Unit codes for e-invoices,Einheitencodes für E-Rechnungen
+Unit {0} gets the code {1}.,Die Einheit {0} bekommt den Code {1}.
+Voucher Deleter,Belege löschen
+What Applying Would Change,Was das Anwenden ändern würde
+switched off,ausgeschaltet
+"{0} is left out: an app names it as a booked voucher, but it is no submittable DocType.","{0} bleibt außen vor: Eine App nennt es als gebuchten Beleg, es ist aber kein buchbarer DocType."
+{0} is not created: the fiscal year {1} covers part of it.,{0} wird nicht angelegt: Das Geschäftsjahr {1} deckt einen Teil davon ab.
+{0}: {1} from {2} to {3},{0}: {1} von {2} auf {3}
+{0}: {1} may delete vouchers it can read.,"{0}: {1} darf Belege löschen, die der Benutzer lesen kann."
+{0}: {1} may no longer delete.,{0}: {1} darf nicht mehr löschen.
+"Only the role Voucher Deleter may delete vouchers, and only those its user may read through other roles, User Permissions per company included: deleting a voucher needs the right to read it, for every user. Frappe never deletes a submitted voucher; a cancelled one can still be deleted while the immutable ledger is off. Nobody can delete vouchers until the role is assigned.","Nur die Rolle Belege löschen darf Belege löschen, und nur die, die ihr Benutzer über andere Rollen lesen darf, Benutzerberechtigungen je Unternehmen eingeschlossen: Einen Beleg zu löschen setzt für jeden Benutzer das Recht voraus, ihn zu lesen. Einen gebuchten Beleg löscht Frappe nie; einen stornierten kann man löschen, solange das unveränderliche Hauptbuch aus ist. Niemand kann Belege löschen, bis die Rolle vergeben ist."
+Rights on personal and tax data,Rechte auf personenbezogene und steuerliche Daten
+"Shareholders, establishments and tax registrations of a company lie on permission level 1 of Company; where no role may read that level, Accounts Manager and System Manager get read and write on it.","Gesellschafter, Betriebsstätten und steuerliche Registrierungen eines Unternehmens liegen auf Berechtigungsstufe 1 von Company; wo keine Rolle diese Stufe lesen darf, bekommen Accounts Manager und System Manager Lesen und Schreiben darauf."
+"No role may read level 1 of Company, where shareholders, establishments and tax registrations lie.","Keine Rolle darf die Stufe 1 von Company lesen, auf der Gesellschafter, Betriebsstätten und steuerliche Registrierungen liegen."
+Accounts Manager and System Manager get read and write on level 1 of Company.,Accounts Manager und System Manager bekommen Lesen und Schreiben auf Stufe 1 von Company.
+You may not delete {0} {1}: deleting it needs the right to read it.,"Sie dürfen {0} {1} nicht löschen: Löschen setzt das Recht voraus, es zu lesen."
+Designation,Bezeichnung
+"How the function is to be written, such as Geschäftsführerin; the legal particulars of business letters name the function","Wie die Funktion geschrieben werden soll, etwa Geschäftsführerin; die Pflichtangaben auf Geschäftsbriefen nennen die Funktion"
+"Name at least one of small business, VAT taxation and permanent extension to record.","Nennen Sie mindestens eines von Kleinunternehmer, Versteuerung und Dauerfristverlängerung."
+"{0} is no VAT taxation; use Agreed Consideration or Received Consideration.","{0} ist keine Versteuerungsart; möglich sind Soll-Versteuerung und Ist-Versteuerung."
+Yes,Ja
+No,Nein
+no row,keine Zeile
+not stated,nicht angegeben
+open end,offenes Ende
+{0} from {1} to {2}: {3} instead of {4},{0} vom {1} bis {2}: {3} statt {4}
+"The company states no tax regime for the days from {0}. Enter the tax regime of those days on the company first, under Legal and Tax.","Das Unternehmen nennt für die Tage ab dem {0} keine Besteuerung. Tragen Sie die Besteuerung dieser Tage zuerst am Unternehmen ein, unter Recht und Steuern."
+"The company cannot be saved as it is, so the tax regime was not recorded: {0}","Das Unternehmen lässt sich so nicht speichern, deshalb wurde die Besteuerung nicht festgehalten: {0}"
+"The DocTypes {0} of ERP-Germany do not exist yet; call ensure_identity_schema in a post_model_sync patch.","Die DocTypes {0} von ERP-Germany gibt es noch nicht; rufen Sie ensure_identity_schema in einem Patch nach dem Modell-Sync (post_model_sync) auf."
+"The field Tax ID holds the VAT ID {0}, the tax registrations name {1}; enter the same number or clear Tax ID.","Das Feld Steuernummer (Tax ID) enthält die USt-IdNr. {0}, die steuerlichen Registrierungen nennen {1}; tragen Sie dieselbe Nummer ein oder leeren Sie das Feld."
+"Row {0} of {1}: {2} is no German VAT ID (DE and nine digits).","Zeile {0} von {1}: {2} ist keine deutsche USt-IdNr. (DE und neun Ziffern)."
+Legal and Tax: not saved,Recht und Steuern: nicht gespeichert
+Please also check:,Bitte prüfen Sie außerdem:
+The company is saved. Please check:,Das Unternehmen ist gespeichert. Bitte prüfen Sie:
+"Saved, please check","Gespeichert, bitte prüfen"
+Not permitted,Nicht gestattet
+The German Baseline is open to the roles System Manager and Accounts Manager.,Die Deutschen Grundeinstellungen sind für die Rollen System Manager und Accounts Manager geöffnet.
+Only the role System Manager may apply the German Baseline.,Nur die Rolle System Manager darf die Deutschen Grundeinstellungen anwenden.
+The page German Baseline is open to the roles System Manager and Accounts Manager; only System Manager may apply it.,Die Seite Deutsche Grundeinstellungen ist für die Rollen System Manager und Accounts Manager geöffnet; anwenden darf sie nur System Manager.
+First Day Derived,Erster Tag abgeleitet
+Set by an app that took values over and had to derive the first day. Untick it once you have confirmed the first day; changing the first day clears it.,"Gesetzt von einer App, die Werte übernommen und den ersten Tag dabei abgeleitet hat. Entfernen Sie den Haken, sobald Sie den ersten Tag bestätigt haben; ändern Sie den ersten Tag, verschwindet der Haken von selbst."
+Derived first days,Abgeleitete erste Tage
+"Rows of the legal and tax identity whose first day an app derived when it took values over. A person confirms each on the company by unticking First Day Derived, or corrects the first day. Nothing is applied here.","Zeilen der rechtlichen und steuerlichen Identität, deren ersten Tag eine App beim Übernehmen von Werten abgeleitet hat. Jede bestätigt ein Mensch am Unternehmen, indem er den Haken bei „Erster Tag abgeleitet“ entfernt, oder er korrigiert den ersten Tag. Hier wird nichts angewendet."
+"{0}: {1}, {2}, from {3}: the first day was derived; confirm it on the company by unticking First Day Derived.","{0}: {1}, {2}, ab {3}: der erste Tag ist abgeleitet; bestätigen Sie ihn am Unternehmen, indem Sie den Haken bei „Erster Tag abgeleitet“ entfernen."

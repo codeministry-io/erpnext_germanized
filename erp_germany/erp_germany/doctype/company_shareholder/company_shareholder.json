@@ -1,0 +1,188 @@
+{
+ "actions": [],
+ "creation": "2026-12-29 12:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "shareholder_name",
+  "kind",
+  "percent",
+  "nominal_amount",
+  "column_break_1",
+  "from_date",
+  "to_date",
+  "first_day_derived",
+  "address_section",
+  "street",
+  "postal_code",
+  "column_break_2",
+  "town",
+  "country",
+  "tax_section",
+  "tax_number_state",
+  "tax_number",
+  "tax_id_number",
+  "column_break_3",
+  "economic_id",
+  "foreign_tax_id"
+ ],
+ "fields": [
+  {
+   "fieldname": "shareholder_name",
+   "fieldtype": "Data",
+   "label": "Name or Firm",
+   "reqd": 1,
+   "in_list_view": 1,
+   "permlevel": 1
+  },
+  {
+   "fieldname": "kind",
+   "fieldtype": "Select",
+   "label": "Kind",
+   "options": "Natural Person\nCorporation\nBusiness Partnership",
+   "default": "Natural Person",
+   "reqd": 1,
+   "permlevel": 1
+  },
+  {
+   "fieldname": "percent",
+   "fieldtype": "Percent",
+   "label": "Share (%)",
+   "reqd": 1,
+   "in_list_view": 1,
+   "permlevel": 1
+  },
+  {
+   "fieldname": "nominal_amount",
+   "fieldtype": "Currency",
+   "label": "Nominal Amount",
+   "in_list_view": 1,
+   "permlevel": 1
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break",
+   "permlevel": 1
+  },
+  {
+   "fieldname": "from_date",
+   "fieldtype": "Date",
+   "label": "Held From",
+   "reqd": 1,
+   "in_list_view": 1,
+   "permlevel": 1
+  },
+  {
+   "fieldname": "to_date",
+   "fieldtype": "Date",
+   "label": "Held Until",
+   "in_list_view": 1,
+   "permlevel": 1
+  },
+  {
+   "fieldname": "first_day_derived",
+   "fieldtype": "Check",
+   "label": "First Day Derived",
+   "default": "0",
+   "description": "Set by an app that took values over and had to derive the first day. Untick it once you have confirmed the first day; changing the first day clears it.",
+   "permlevel": 1
+  },
+  {
+   "fieldname": "address_section",
+   "fieldtype": "Section Break",
+   "label": "Address",
+   "permlevel": 1
+  },
+  {
+   "fieldname": "street",
+   "fieldtype": "Data",
+   "label": "Street and House Number",
+   "permlevel": 1
+  },
+  {
+   "fieldname": "postal_code",
+   "fieldtype": "Data",
+   "label": "Postal Code",
+   "permlevel": 1
+  },
+  {
+   "fieldname": "column_break_2",
+   "fieldtype": "Column Break",
+   "permlevel": 1
+  },
+  {
+   "fieldname": "town",
+   "fieldtype": "Data",
+   "label": "Town",
+   "permlevel": 1
+  },
+  {
+   "fieldname": "country",
+   "fieldtype": "Link",
+   "label": "Country",
+   "options": "Country",
+   "permlevel": 1
+  },
+  {
+   "fieldname": "tax_section",
+   "fieldtype": "Section Break",
+   "label": "Tax Identifiers",
+   "permlevel": 1
+  },
+  {
+   "fieldname": "tax_number_state",
+   "fieldtype": "Select",
+   "label": "Federal State of the Steuernummer",
+   "options": "\nBaden-Württemberg\nBayern\nBerlin\nBrandenburg\nBremen\nHamburg\nHessen\nMecklenburg-Vorpommern\nNiedersachsen\nNordrhein-Westfalen\nRheinland-Pfalz\nSaarland\nSachsen\nSachsen-Anhalt\nSchleswig-Holstein\nThüringen",
+   "translatable": 0,
+   "permlevel": 1
+  },
+  {
+   "fieldname": "tax_number",
+   "fieldtype": "Data",
+   "label": "Tax Number",
+   "permlevel": 1
+  },
+  {
+   "fieldname": "tax_id_number",
+   "fieldtype": "Data",
+   "label": "Tax Identification Number",
+   "description": "The steuerliche Identifikationsnummer of a natural person, eleven digits",
+   "permlevel": 1
+  },
+  {
+   "fieldname": "column_break_3",
+   "fieldtype": "Column Break",
+   "permlevel": 1
+  },
+  {
+   "fieldname": "economic_id",
+   "fieldtype": "Data",
+   "label": "Economic ID",
+   "description": "Wirtschafts-Identifikationsnummer, such as DE123456789-00001",
+   "permlevel": 1
+  },
+  {
+   "fieldname": "foreign_tax_id",
+   "fieldtype": "Data",
+   "label": "Foreign Tax Identifier",
+   "permlevel": 1
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "issingle": 0,
+ "istable": 1,
+ "links": [],
+ "modified": "2026-12-30 18:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "ERP-Germany",
+ "name": "Company Shareholder",
+ "owner": "Administrator",
+ "permissions": [],
+ "row_format": "Dynamic",
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 0
+}

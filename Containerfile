@@ -38,8 +38,8 @@
 #   RUNs move the assets out of sites/assets, which upstream does in backend
 # - the stage debian-updates lists the updates Debian has for the packages of base, and backend installs them in
 #   a layer of their own; the publishing builds run that stage without the cache instead of base
-# - a RUN of its own in the stage own installs the app erp_germany of this repository from its folder erp_germany in
-#   the build context, like bench get-app installs an app, and the stage backend sets ERP_GERMANY_VERSION to the
+# - a RUN of its own in the stage own installs the app erp_germany of this repository, its pyproject.toml and its
+#   package erp_germany from the build context, like bench get-app installs an app, and the stage backend sets ERP_GERMANY_VERSION to the
 #   version of the label org.opencontainers.image.version, which the app shows
 # - the ENTRYPOINT runs image/erp-germany-entrypoint.sh of this repository after frappe_docker's entrypoint.sh, which
 #   execs it with the command: for the web server it runs Frappe's Flow server next to gunicorn, every other command
@@ -52,8 +52,9 @@
 # stays MIT like its upstream. The label org.opencontainers.image.licenses joins that license with those of
 # the software in the image: Frappe (MIT), ERPNext, HRMS, erpnext_germany, erpnext_datev and banking
 # (GPL-3.0-only), eu_einvoice and erpnext_pdf-on-submit (GPL-3.0-or-later), Insights and CRM (AGPL-3.0-only),
-# Steuerbote, Briefbote, Bankbote and Automatisierungsbote (AGPL-3.0-or-later), and the app erp_germany of this
-# repository (Apache-2.0). The Python, Node.js and Debian packages underneath keep their own licenses.
+# Steuerbote, Briefbote, Bankbote, Forderungsbote, Versandbote, Kanzleibote and Automatisierungsbote
+# (AGPL-3.0-or-later), and the app erp_germany of this repository (Apache-2.0). The Python, Node.js and Debian
+# packages underneath keep their own licenses.
 
 # The stages switch to the frappe user (uid 1000, gid 0) by name like the frappe images do, so the image
 # behaves the same under their compose files and Helm chart.
@@ -391,17 +392,22 @@ RUN --mount=type=bind,from=app-lists,source=/opt/app-lists/own.json,target=/opt/
   rm /tmp/own-start
 
 # Not in frappe_docker: the app erp_germany of this repository, which shows inside ERPNext that the site runs
-# ERP-Germany, from its folder in the build context instead of a repository, after the apps of OWN_APPS, so that a
-# change of it builds only this step and the next again. It is installed the way bench get-app installs an app: the
-# folder under apps, its package in editable mode in the environment of the bench, its line in sites/apps.txt and its
-# entry in the manifest sites/apps.json, without a branch because the folder is no git repository, then its assets.
+# ERP-Germany, from the build context instead of a repository, after the apps of OWN_APPS, so that a change of it
+# builds only this step and the next again. The repository root is the app, as bench get-app expects it; only its
+# pyproject.toml and its package erp_germany go into the folder apps/erp_germany, none of the tools, tests, docs or
+# workflows of the repository. It is installed the way bench get-app installs an app: the folder under apps, its
+# package in editable mode in the environment of the bench, its line in sites/apps.txt and its entry in the manifest
+# sites/apps.json, without a branch because the folder is no git repository, then its assets. The metadata setuptools
+# leaves next to the package while installing it goes; the installed metadata is in the environment.
 # The jq program reads $version from --arg, not from the shell.
 # hadolint ignore=SC2016
-RUN --mount=type=bind,source=erp_germany,target=/opt/erp_germany \
+RUN --mount=type=bind,source=pyproject.toml,target=/opt/erp_germany/pyproject.toml \
+  --mount=type=bind,source=erp_germany,target=/opt/erp_germany/erp_germany \
   touch /tmp/own-start && \
   cp -r /opt/erp_germany apps/erp_germany && \
   find apps/erp_germany -name __pycache__ -prune -exec rm -rf {} + && \
   uv pip install --quiet --no-cache --editable apps/erp_germany --python env/bin/python && \
+  rm -rf apps/erp_germany/erp_germany.egg-info && \
   if [ -n "$(tail -c 1 sites/apps.txt)" ]; then echo >> sites/apps.txt; fi && \
   echo erp_germany >> sites/apps.txt && \
   version=$(env/bin/python -c "import erp_germany; print(erp_germany.__version__)") && \

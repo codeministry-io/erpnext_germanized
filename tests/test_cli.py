@@ -54,8 +54,8 @@ def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 	(tmp_path / "apps.json").write_text(APPS_JSON, encoding="utf-8")
 	(tmp_path / "Containerfile").write_text(CONTAINERFILE, encoding="utf-8")
 	(tmp_path / "README.md").write_text(README, encoding="utf-8")
-	(tmp_path / "erp_germany" / "erp_germany").mkdir(parents=True)
-	(tmp_path / "erp_germany" / "erp_germany" / "__init__.py").write_text(APP_INIT, encoding="utf-8")
+	(tmp_path / "erp_germany").mkdir(parents=True)
+	(tmp_path / "erp_germany" / "__init__.py").write_text(APP_INIT, encoding="utf-8")
 	(tmp_path / "CHANGELOG.md").write_text(CHANGELOG, encoding="utf-8")
 	monkeypatch.chdir(tmp_path)
 	return tmp_path
@@ -155,7 +155,7 @@ def test_release_check_accepts_a_release_of_the_pinned_erpnext(repo, capsys):
 
 
 def test_release_check_refuses_another_erpnext_version(repo, capsys):
-	(repo / "erp_germany" / "erp_germany" / "__init__.py").write_text(
+	(repo / "erp_germany" / "__init__.py").write_text(
 		APP_INIT.replace("16.60.0.1", "16.61.0.1"), encoding="utf-8"
 	)
 	(repo / "CHANGELOG.md").write_text(CHANGELOG.replace("16.60.0-1", "16.61.0-1"), encoding="utf-8")
@@ -169,7 +169,7 @@ def test_release_check_refuses_another_erpnext_version(repo, capsys):
 def test_release_check_refuses_a_release_without_the_app_in_its_version_or_a_section_in_the_changelog(
 	repo, capsys
 ):
-	(repo / "erp_germany" / "erp_germany" / "__init__.py").write_text(
+	(repo / "erp_germany" / "__init__.py").write_text(
 		APP_INIT.replace("16.60.0.1", "16.60.0.2"), encoding="utf-8"
 	)
 	(repo / "CHANGELOG.md").write_text(CHANGELOG.replace("16.60.0-1", "16.60.0-2"), encoding="utf-8")
@@ -177,7 +177,7 @@ def test_release_check_refuses_a_release_without_the_app_in_its_version_or_a_sec
 	assert capsys.readouterr().err == (
 		"refs/tags/v16.60.0-1 cannot be released:\n"
 		"- the app erp_germany has the version 16.60.0.2, the release v16.60.0-1 needs 16.60.0.1 "
-		"in erp_germany/erp_germany/__init__.py\n"
+		"in erp_germany/__init__.py\n"
 		"- CHANGELOG.md has no section ## [16.60.0-1] for the release v16.60.0-1\n"
 	)
 
@@ -302,7 +302,7 @@ def test_readme_write_updates_the_versions(repo, capsys):
 def test_readme_write_updates_the_version_of_the_app_of_this_repository(repo, capsys):
 	(repo / "README.md").write_text(README.replace("| 16.60.0.1 |", "| 16.59.0.1 |"), encoding="utf-8")
 	assert main(["readme", "--check"]) == 1
-	assert "erp_germany has the version '16.59.0.1', erp_germany/erp_germany/__init__.py has 16.60.0.1" in (
+	assert "erp_germany has the version '16.59.0.1', erp_germany/__init__.py has 16.60.0.1" in (
 		capsys.readouterr().err
 	)
 	assert main(["readme", "--write"]) == 0
@@ -414,6 +414,23 @@ def test_pin_previous_moves_one_own_app_back(repo, monkeypatch, capsys):
 	assert main(["pin-previous", "steuerbote"]) == 0
 	assert capsys.readouterr().out == "steuerbote: v0.1.1 -> v0.1.0\n"
 	assert (repo / "apps.json").read_text(encoding="utf-8") == APPS_JSON.replace("v0.1.1", "v0.1.0")
+
+
+def test_pin_previous_moves_a_provisional_pin_to_the_newest_release(repo, monkeypatch, capsys):
+	(repo / "apps.json").write_text(APPS_JSON.replace("v0.1.1", "release/0.2.0"), encoding="utf-8")
+	releases = {"encircle360-oss/steuerbote": [release("v0.1.1"), release("v0.1.0")]}
+	monkeypatch.setattr(urllib.request, "urlopen", FakeReleases(releases))
+	assert main(["pin-previous", "steuerbote"]) == 0
+	assert capsys.readouterr().out == "steuerbote: release/0.2.0 -> v0.1.1\n"
+	assert (repo / "apps.json").read_text(encoding="utf-8") == APPS_JSON
+
+
+def test_pin_previous_of_a_provisional_pin_needs_a_release(repo, github, capsys):
+	(repo / "apps.json").write_text(APPS_JSON.replace("v0.1.1", "release/0.2.0"), encoding="utf-8")
+	assert main(["pin-previous", "steuerbote"]) == 1
+	assert (
+		capsys.readouterr().err == "error: encircle360-oss/steuerbote has no release before release/0.2.0\n"
+	)
 
 
 @pytest.mark.parametrize("app", ["hrms", "bankbote"])

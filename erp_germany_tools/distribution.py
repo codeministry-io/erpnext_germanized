@@ -1,6 +1,6 @@
 """The app erp_germany of this repository and how its version follows the releases of the image.
 
-The image builds the app from its folder erp_germany/ in the build context, not from apps.json. A release
+The image builds the app from the build context, the repository root with its pyproject.toml and package erp_germany/, not from apps.json. A release
 v<erpnext>-<revision> carries it in the version <erpnext>.<revision>, such as 16.61.0.29 for v16.61.0-29: a
 version that pip accepts and that orders like the releases. Until a release is tagged, the app has the version of
 the release that the changelog prepares, its newest section.
@@ -12,7 +12,7 @@ from pathlib import Path
 from erp_germany_tools.apps import App
 from erp_germany_tools.tags import Release, parse_release
 
-APP_INIT = Path("erp_germany") / "erp_germany" / "__init__.py"
+APP_INIT = Path("erp_germany") / "__init__.py"
 APP_URL = "https://github.com/encircle360-oss/erp-germany/tree/main/erp_germany"
 CHANGELOG = Path("CHANGELOG.md")
 
