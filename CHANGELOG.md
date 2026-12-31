@@ -2,6 +2,13 @@
 
 Alle nennenswerten Änderungen an ERP-Germany stehen in dieser Datei. Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), die Versionen dem Schema `v<ERPNext-Version>-<Revision>` aus [Versionierung](docs/versionierung.md). Ein Release bekommt einen Abschnitt `## [16.60.0-1] - JJJJ-MM-TT`; der Workflow Release übernimmt ihn in die Release-Notes.
 
+## [16.64.1-8] - 2026-12-31
+
+### Geändert
+
+- [Kanzleibote v0.1.1](https://github.com/encircle360-oss/kanzleibote/releases/tag/v0.1.1) (vorher v0.1.0): Einträge mit einer Partei, die weder Kunde noch Lieferant ist, etwa ein Mitarbeiter oder ein Gesellschafter, gehen auf ihrem eigenen Konto in die Übergabe, statt abgelehnt zu werden; so gehen Lohnbuchungen und Zahlungen an Mitarbeiter mit. Als Eröffnung markierte Einträge am ersten Tag eines Geschäftsjahres bleiben mit einem Hinweis draußen, und ein Zeitraum, in dem es nichts zu übergeben gibt, ergibt eine Übergabe ohne Dateien; damit lässt sich die erste Übergabe nach dem Start der Buchhaltung in ERPNext erstellen. Jede Ablehnung einer Übergabe nennt einen Code und einen Ausweg. Das Formatpaket bleibt bei 0.1.0.
+- Alles andere wie in 16.64.1-7. Die App `erp_germany` trägt die Version `16.64.1.8`; der Hinweis zum Status im README nennt das Image `ghcr.io/encircle360-oss/erp-germany:16.64.1-8`.
+
 ## [16.64.1-7] - 2026-12-31
 
 ### Hinzugefügt
