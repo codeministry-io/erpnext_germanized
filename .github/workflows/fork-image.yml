@@ -42,8 +42,9 @@ on:
 permissions:
   contents: read
 
+# Per branch: a run on a test branch, which publishes nothing, neither waits for a run on fork nor takes its place.
 concurrency:
-  group: fork-image
+  group: fork-image-${{ github.ref }}
   cancel-in-progress: false
 
 env:
@@ -110,10 +111,9 @@ jobs:
             exit 1
           fi
 
-          # The apps the fork replaces (fork/app-overrides.json, today Bankbote and Steuerbote from the branches
-          # feat/ist-versteuerung of their forks for cm-k8s-cluster spec 033, and Automatisierungsbote from the branch
-          # delivery-action of its fork for spec 037). Each entry names the app of upstream it
-          # replaces, the url of the fork, an annotated tag there and the __version__ of the app at that tag. Like the
+          # The apps the fork replaces (fork/app-overrides.json; FORK.md says why each one is there). Each entry names the
+          # app of upstream it replaces, the url of the fork, its pin there and the __version__ of the app at that pin:
+          # an annotated tag (branch), or on a test branch a full commit (commit) while there is no tag yet. Like the
           # extra apps, they go only into the runner's copy, after upstream's apps.json passed its own validation,
           # which refuses a fork url with such a tag; each takes the place of the app it replaces.
           pins='[]'
@@ -135,18 +135,18 @@ jobs:
           behind=()
           while IFS= read -r entry; do
             replaces=$(jq -r .replaces <<< "$entry")
-            tag=$(jq -r .branch <<< "$entry")
+            tag=$(jq -r '.branch // .commit' <<< "$entry")
             app=${replaces##*/}
             upstream_pin=$(jq -r --arg url "$replaces" '[.[] | select(.url == $url) | .branch][0] // empty' apps.json)
             if [[ -z $upstream_pin ]]; then
               echo "::error::pin $app $tag replaces $replaces, which apps.json does not list."
               exit 1
             fi
-            if [[ ! $tag =~ ^(v[0-9]+\.[0-9]+\.[0-9]+)-ist\.[1-9][0-9]*$ ]]; then
-              echo "::error::pin $app $tag is no tag like v0.14.0-ist.1; a branch or a commit is no pin."
+            # A commit is refused on fork, so what is published is always built from tags.
+            if ! base=$(bash fork/image-checks.sh pin-base "$entry" "$GITHUB_REF"); then
+              echo "$base"
               exit 1
             fi
-            base=${BASH_REMATCH[1]}
             if [[ $base != "$upstream_pin" && $(printf '%s\n' "$base" "$upstream_pin" | sort -V | tail -n 1) == "$upstream_pin" ]]; then
               echo "::error::pin $app $tag is behind upstream $upstream_pin"
               behind+=("$app $tag $upstream_pin")
@@ -160,37 +160,58 @@ jobs:
             } >> "$GITHUB_OUTPUT"
             exit 1
           fi
+          # bench clones an app by the name of a branch or tag and cannot take a commit. For an app pinned to a commit, the
+          # runner fetches exactly that commit into a repository of its own under fork-pins, where a tag named like the
+          # commit points at it; fork/containerfile.patch mounts fork-pins into the stage builder, and its gitconfig sends the
+          # clone of the url of the fork there. The commit is part of that name, so no moving branch is read.
+          mkdir -p fork-pins
+          git config --file fork-pins/gitconfig safe.directory '*'
           while IFS= read -r entry; do
             replaces=$(jq -r .replaces <<< "$entry")
             url=$(jq -r .url <<< "$entry")
-            tag=$(jq -r .branch <<< "$entry")
+            tag=$(jq -r '.branch // .commit' <<< "$entry")
+            commit=$(jq -r '.commit // empty' <<< "$entry")
             want=$(jq -r .version <<< "$entry")
             app=${replaces##*/}
-            # Annotated: ls-remote names the tag object and, with ^{}, the commit it points at; a lightweight tag
-            # has no second line. bench get-app clones by name, so the commit only goes into the label.
-            commit=$(git ls-remote "$url" "refs/tags/$tag^{}" | cut -f 1)
+            ref=$commit
             if [[ -z $commit ]]; then
-              echo "::error::pin $app $tag is no annotated tag of $url."
-              exit 1
+              ref=refs/tags/$tag
+              # Annotated: ls-remote names the tag object and, with ^{}, the commit it points at; a lightweight tag
+              # has no second line. bench get-app clones by name, so the commit only goes into the label.
+              commit=$(git ls-remote "$url" "refs/tags/$tag^{}" | cut -f 1)
+              if [[ -z $commit ]]; then
+                echo "::error::pin $app $tag is no annotated tag of $url."
+                exit 1
+              fi
+              # bench get-app clones with --branch, which takes a branch of the same name before the tag.
+              bash fork/image-checks.sh no-branch "$url" "$tag"
+            else
+              git init --quiet --bare "fork-pins/$app.git"
+              git -C "fork-pins/$app.git" fetch --quiet --depth 1 "$url" "$commit"
+              git -C "fork-pins/$app.git" tag "$commit" FETCH_HEAD
+              git config --file fork-pins/gitconfig "url.file:///opt/fork/pins/$app.git.insteadOf" "$url"
             fi
-            # bench get-app clones with --branch, which takes a branch of the same name before the tag.
-            bash fork/image-checks.sh no-branch "$url" "$tag"
-            # The checkout of the tag stays for the check against the constraints below.
+            # The checkout of the pin stays for the check against the constraints below.
             checkout="$RUNNER_TEMP/pins/$app"
             mkdir -p "$checkout"
             git -C "$checkout" init --quiet
-            git -C "$checkout" fetch --quiet --depth 1 "$url" "refs/tags/$tag"
+            git -C "$checkout" fetch --quiet --depth 1 "$url" "$ref"
+            if [[ $(git -C "$checkout" rev-parse 'FETCH_HEAD^{commit}') != "$commit" ]]; then
+              echo "::error::pin $app $tag of $url is not the commit $commit."
+              exit 1
+            fi
             have=$(git -C "$checkout" show "FETCH_HEAD:$app/__init__.py" \
               | sed -n "s/^__version__ *= *[\"']\([^\"']*\)[\"'].*/\1/p" | head -n 1)
             git -C "$checkout" checkout --quiet FETCH_HEAD
             if [[ $have != "$want" ]]; then
-              echo "::error::pin $app $tag says version $want, but $app/__init__.py at the tag has __version__ ${have:-none}."
+              echo "::error::pin $app $tag says version $want, but $app/__init__.py at the pin has __version__ ${have:-none}."
               exit 1
             fi
             pins=$(jq -c --arg app "$app" --arg url "$url" --arg tag "$tag" --arg commit "$commit" --arg version "$have" \
               '. + [{app: $app, url: $url, tag: $tag, commit: $commit, version: $version}]' <<< "$pins")
             echo "pin: $app $tag of $url at $commit, version $have"
           done < <(jq -c '.[]' <<< "$overrides")
+          chmod -R a+rX fork-pins
 
           # The apps the fork adds on top of upstream (fork/extra-apps.json, today Stempelwerk for cm-k8s-cluster spec
           # 035), pinned like the replaced apps: an annotated release tag, no branch of the same name, the __version__
@@ -304,11 +325,11 @@ jobs:
 
           jq --argjson overrides "$overrides" \
             'map(. as $app | ([$overrides[] | select(.replaces == $app.url)] | first) as $pin
-              | if $pin then {url: $pin.url, branch: $pin.branch} else $app end)' apps.json > apps.json.new
+              | if $pin then {url: $pin.url, branch: ($pin.branch // $pin.commit)} else $app end)' apps.json > apps.json.new
           mv apps.json.new apps.json
 
-          # upstream's site test finds the pin of Bankbote under the url of encircle360-oss and expects its tag as
-          # the version. fork/site-test.patch teaches it the replaced apps; like the pins it changes only the runner's
+          # upstream's site test finds the pins of its apps under the urls of encircle360-oss and reads their versions from
+          # the tags. fork/site-test.patch teaches it the replaced apps; like the pins it changes only the runner's
           # copy, so tests/site/run.sh on fork stays upstream's and the sync never conflicts on it. A patch that no
           # longer applies after an upstream release stops the run here, before the build.
           if [[ -s fork/site-test.patch ]]; then
@@ -320,7 +341,8 @@ jobs:
           fi
           # fork/containerfile.patch mounts fork-constraints.txt into the stages builder and own and, for bench init
           # and bench get-app, adds it to UV_CONSTRAINT next to upstream's constraints from Frappe's pyproject.toml
-          # and sets PIP_CONSTRAINT, again only in the runner's copy.
+          # and sets PIP_CONSTRAINT; for bench init it also mounts fork-pins and names its gitconfig. Again only in the
+          # runner's copy.
           if [[ -s fork/containerfile.patch ]]; then
             if ! git apply --check fork/containerfile.patch; then
               echo "::error::fork/containerfile.patch no longer applies to the Containerfile of $upstream; renew it."
@@ -364,7 +386,7 @@ jobs:
           if-no-files-found: error
 
       - name: Report a pin behind upstream
-        if: failure() && steps.plan.outputs.behind != ''
+        if: failure() && steps.plan.outputs.behind != '' && github.ref == 'refs/heads/fork'
         env:
           GH_TOKEN: ${{ github.token }}
           BEHIND: ${{ steps.plan.outputs.behind }}
@@ -419,6 +441,13 @@ jobs:
 
       - name: Install every app on a fresh site
         run: ./tests/site/run.sh "$LOCAL_TAG"
+
+      - name: Ist-Versteuerung on a fresh site
+        # Upstream's site test knows no company taxed on payments received with our apps. This one makes a site with every
+        # app of the image, lets Bankbote book part payments and Steuerbote compute the returns of the same company, and
+        # runs the tests the two apps bring for it.
+        if: steps.plan.outputs.pins != '[]'
+        run: ./fork/site-test-ist.sh "$LOCAL_TAG"
 
       - name: Compare with the reference image
         # For images that replace apps (cm-k8s-cluster spec 033, ISC-421) or add apps (spec 035, ISC-428; an image

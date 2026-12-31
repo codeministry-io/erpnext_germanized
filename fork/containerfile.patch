@@ -1,21 +1,24 @@
 diff --git a/Containerfile b/Containerfile
-index 64d99b0..7b5c375 100644
+index 2221fc3..199c99e 100644
 --- a/Containerfile
 +++ b/Containerfile
-@@ -265,6 +265,12 @@ ENV UV_CONSTRAINT=/home/frappe/frappe-constraints.txt
+@@ -298,6 +298,15 @@ ENV UV_CONSTRAINT=/home/frappe/frappe-constraints.txt
  # instead of a build secret: it changes into the bench directory that bench init has just created and removes the
  # .git paths of the apps, which contain no blanks, through a pipe.
 +# Fork codeministry-io/erpnext_germanized only (fork/containerfile.patch, applied in the runner by fork-image.yml):
 +# the Python packages are constrained to pip freeze of the upstream image at the pin (fork-constraints.txt), in
 +# addition to upstream's constraints from Frappe's pyproject.toml, which UV_CONSTRAINT already names (uv takes a
-+# space-separated list of files). The same file goes into the stage own below.
++# space-separated list of files). The same file goes into the stage own below. fork-pins holds the replaced apps that are
++# pinned to a commit, one repository each, and a gitconfig that sends the clone of their url there.
  # hadolint ignore=DL3003,DL4006,SC2038
  RUN --mount=type=bind,from=app-lists,source=/opt/app-lists/core.json,target=/opt/frappe/apps.json \
 +  --mount=type=bind,source=fork-constraints.txt,target=/opt/fork/constraints.txt \
++  --mount=type=bind,source=fork-pins,target=/opt/fork/pins \
 +  export UV_CONSTRAINT="${UV_CONSTRAINT:+${UV_CONSTRAINT} }/opt/fork/constraints.txt" PIP_CONSTRAINT=/opt/fork/constraints.txt && \
++  export GIT_CONFIG_GLOBAL=/opt/fork/pins/gitconfig && \
    export APP_INSTALL_ARGS="" && \
    if [ -f /opt/frappe/apps.json ] && [ -s /opt/frappe/apps.json ]; then \
-@@ -315,4 +321,6 @@ WORKDIR /home/frappe/frappe-bench
+@@ -378,4 +387,6 @@ COPY --from=own-deps --chown=frappe:0 /home/frappe/own-deps/bench/ /home/frappe/
  # hadolint ignore=SC2046
  RUN --mount=type=bind,from=app-lists,source=/opt/app-lists/own.json,target=/opt/frappe/own.json \
 +  --mount=type=bind,source=fork-constraints.txt,target=/opt/fork/constraints.txt \
