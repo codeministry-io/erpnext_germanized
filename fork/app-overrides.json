@@ -2,25 +2,25 @@
   {
     "replaces": "https://github.com/encircle360-oss/bankbote",
     "url": "https://github.com/codeministry-io/bankbote",
-    "commit": "a62fcdc5d21c5c98c7b49c26beb6dcdfd9de8150",
+    "commit": "071a23a123f4bdb7b03645504cf7aa0a84e32ebf",
     "version": "0.18.0"
   },
   {
     "replaces": "https://github.com/encircle360-oss/steuerbote",
     "url": "https://github.com/codeministry-io/steuerbote",
-    "commit": "8b53096049feac487c3dbcd6ecfaec93f52c569d",
+    "commit": "e0aae3017d2ca97a7fb07351bb63a9f8f313f49e",
     "version": "0.17.1"
   },
   {
     "replaces": "https://github.com/encircle360-oss/automatisierungsbote",
     "url": "https://github.com/codeministry-io/automatisierungsbote",
-    "commit": "3f51f21d7a3e2bee221d2397a3eedfe0ffe0a7c6",
+    "commit": "fe05366216bb8a0520660680cec83464813c4b40",
     "version": "0.12.0"
   },
   {
     "replaces": "https://github.com/encircle360-oss/versandbote",
     "url": "https://github.com/codeministry-io/versandbote",
-    "commit": "bccde896c0dca6d78951dc85bb3121a9eac658ba",
+    "commit": "652733180e77abbe4bed20e652bbdc89a7d17c0f",
     "version": "0.1.1"
   }
 ]
