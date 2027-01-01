@@ -14,7 +14,7 @@
   {
     "replaces": "https://github.com/encircle360-oss/automatisierungsbote",
     "url": "https://github.com/codeministry-io/automatisierungsbote",
-    "commit": "fe05366216bb8a0520660680cec83464813c4b40",
+    "commit": "5683f364c1bce070a3742fc82df9080632425ad2",
     "version": "0.12.0"
   },
   {
